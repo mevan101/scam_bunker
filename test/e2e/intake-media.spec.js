@@ -73,8 +73,16 @@ test('screenshot text is read on the device, can be corrected, and nothing is up
   await page.click('[data-im-recheck]');
   await expect.poll(async () => (await reasons(page)).join('\n'), { timeout: 60_000 }).not.toMatch(/suspended|verify your identity/i);
   await noSpinner(page);
-  // The corrected check replaces this image's own saved case, nothing else.
-  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases') || '[]').length)).toBe(1);
+  // Each corrected check (even a cleared one) replaces this image's own saved case, nothing else.
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases') || '[]').length);
+  expect(await saved()).toBe(1);
+  await page.fill('#im-ocr-edit', '');
+  await page.click('[data-im-recheck]');
+  await noSpinner(page);
+  await page.fill('#im-ocr-edit', 'See you at lunch tomorrow.');
+  await page.click('[data-im-recheck]');
+  await noSpinner(page);
+  await expect.poll(saved).toBe(1);
   // A different attachment retires the old reading, so its text can't be corrected for the new image.
   await page.setInputFiles('#s-fileinput', { name: 'other.png', mimeType: 'image/png', buffer: qrPng('https://example.org/', 4) });
   await expect(page.locator('#im-status')).toBeHidden();
