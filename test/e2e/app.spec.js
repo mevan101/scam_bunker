@@ -153,6 +153,13 @@ test('repeat offender: two cases sharing a wallet are linked', async ({ page }) 
   await expect(dlg.locator('#offender-index')).toContainText('Repeat offenders across your cases');
   await expect(dlg.locator('#offender-index li', { hasText: INVENTED_WALLET })).toContainText('in 2 cases');
   await expect(dlg.locator('.hist')).toHaveCount(2);
+
+  const latest = dlg.getByRole('button', { name: /InventedCoin anniversary giveaway/ });
+  await latest.focus();
+  await expect(latest).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('#text')).toHaveValue(/InventedCoin anniversary giveaway/);
 });
 
 test('theme toggle switches light and dark and persists', async ({ page }) => {
@@ -201,6 +208,18 @@ test.describe('390px viewport', () => {
       await tabs.nth(i).click();
       await expect.poll(overflow, { message: `section ${await tabs.nth(i).getAttribute('id')}`, timeout: 3000 }).toEqual([]);
     }
+  });
+  test('long fetched-page URLs wrap instead of widening the page', async ({ page }) => {
+    // In server mode with internet access the crypto sample's link is fetched and its redirect chain listed.
+    // Simulate that offline so the check runs everywhere.
+    await runSample(page, 'crypto');
+    await page.evaluate(() => {
+      const long = 'https://www.example.com/accounts/login/?next=https%3A%2F%2Fwww.example.com%2Finvented.support_desk%2F&source=a_very_long_unbroken_parameter_value_for_testing';
+      Object.assign(window.ScamBunker.current, { page: { via: 'direct', title: long, status: 200, redirects: [{ url: 'https://example.com/invented', status: 301 }, { url: long, status: 302 }], metadata: {}, markdown: 'x' } });
+      window.ScamBunker.renderAll();
+    });
+    await page.click('#tab-links');
+    await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
   });
 });
 

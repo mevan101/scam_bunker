@@ -338,7 +338,7 @@
   document.addEventListener('sb:case', e => {
     const c = e.detail; if (!c || contributed.has(c) || typeof SB.addActions !== 'function' || !caseDefaults(c).domains.length) return;
     contributed.add(c);
-    try { SB.addActions(c, [{ text: 'If the link looks fake, report it to Google so browsers warn other people.', href: 'https://safebrowsing.google.com/safebrowsing/report_phish/', label: 'Report a phishing site to Google' }]); } catch { }
+    try { SB.addActions(c, [{ key: 'act.reportFake', text: 'If the link looks fake, report it to Google so browsers warn other people.', href: 'https://safebrowsing.google.com/safebrowsing/report_phish/', label: 'Report a phishing site to Google' }]); } catch { }
   });
 
   document.addEventListener('click', e => {
