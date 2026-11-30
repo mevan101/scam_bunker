@@ -1,9 +1,9 @@
-// South Asia research phrases (docs/THREATS_SOUTH_ASIA.md appendix) end to end through analyze():
+// South Asia research phrases (docs/THREATS_SOUTH_ASIA.md appendix) and the Bangla / Banglish parity pack end to end through analyze():
 // every should-match phrase of a non-context rule is flagged, no should-not-match or genuine notice is.
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '../public/scam.js'), 'utf8'), ctx);
-const H = ctx.window.DeduceHeuristics, SA = require('./fixtures/south-asia-research.js');
+const H = ctx.window.DeduceHeuristics, SA = [...require('./fixtures/south-asia-research.js'), ...require('./fixtures/bangla-parity.js')];
 const NOT_FLAGGED = ['No strong red flags', 'Insufficient evidence'];
 let fails = 0, flagged = 0, total = 0;
 const bad = m => { fails++; console.error('✗ ' + m); };
@@ -20,5 +20,8 @@ for (const c of SA) {
 }
 const h = H.analyze({ text: SA[0].pos[0] }).hits.find(x => x.id === SA[0].id);
 if (!h || !h.plainBn) bad('hits carry plainBn');
-console.log(`${fails ? '✗' : '✓'} South Asia research: ${flagged}/${total} should-match phrases flagged, 0 false alarms required`);
+console.log(`${fails ? '✗' : '✓'} South Asia + Bangla parity: ${flagged}/${total} should-match phrases flagged, 0 false alarms required`);
+// Comment-ring testimonials in Bangla / Banglish count as a coordination signal, like the English one.
+for (const t of ['আমি ২০ হাজার টাকা লাভ পেয়েছি করিম স্যারের মাধ্যমে', 'Ami 3 din e 20k profit korsi, thanks @karim.trader']) if (!H.analyze({ text: t }).coordination.length) bad(`testimonial signal: ${t}`);
+for (const t of ['Ami 500 taka tulechi ATM theke', 'ধন্যবাদ ভাই, পার্সেল পেয়েছি']) if (H.analyze({ text: t }).coordination.length) bad(`no testimonial signal: ${t}`);
 process.exit(fails ? 1 : 0);

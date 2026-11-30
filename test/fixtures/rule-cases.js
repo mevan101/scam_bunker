@@ -98,4 +98,4 @@ module.exports = {
   'bn-scholarship': { pos: ['আপনি বিদেশে ফুল স্কলারশিপের জন্য নির্বাচিত, প্রসেসিং ফি ৮০০০ টাকা বিকাশে পাঠান', 'Scholarship confirm korte application fee 3000 tk nagad e pathan'], neg: ['স্কলারশিপের আবেদনে কোনো ফি লাগে না', 'Scholarship er result kal dibe'] },
 };
 // South Asia pack: research phrases + genuine-notice negatives.
-for (const c of require('./south-asia-research.js')) module.exports[c.id] = { pos: c.pos, neg: [...c.neg, ...(c.genuine || [])] };
+for (const c of [...require('./south-asia-research.js'), ...require('./bangla-parity.js')]) module.exports[c.id] = { pos: c.pos, neg: [...c.neg, ...(c.genuine || [])] };
