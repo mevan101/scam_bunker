@@ -45,9 +45,9 @@
       document.body.appendChild(dlg);
       dlg.addEventListener('click', e => { if (e.target === dlg || e.target.closest('[data-paid-close]')) dlg.close(); });
       dlg.addEventListener('change', e => { if (e.target.name === 's-paid-rail') { rail = e.target.value; dlg.querySelector('[data-paid-steps]').innerHTML = stepsHTML(); } });
-      dlg.addEventListener('close', () => { if (dlg._opener && document.contains(dlg._opener)) dlg._opener.focus(); });
+      dlg.addEventListener('close', () => { const o = dlg._opener && document.contains(dlg._opener) ? dlg._opener : document.querySelector(dlg._openerSel); if (o) o.focus(); });
     }
-    rail = null; dlg._opener = opener;
+    rail = null; dlg._opener = opener; dlg._openerSel = opener.closest('.s-paid-home') ? '.s-paid-home [data-paid-open]' : '.s-paid-row [data-paid-open]';
     dlg.innerHTML = body();
     if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', '');
     dlg.querySelector('h2').setAttribute('tabindex', '-1'); dlg.querySelector('h2').focus();
