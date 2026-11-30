@@ -560,6 +560,7 @@
     });
     return { h, obs, reasons, actions };
   }
+  const BASE = new WeakMap();
   function applyToCase(c, r) {
     const context = [c.text, r.ocr && r.ocr.text].filter(Boolean).join('\n');
     const H = window.DeduceHeuristics, ocr = ocrFindings(r, c);
@@ -571,27 +572,35 @@
       list.forEach(a => a.reasons.forEach(x => obs.push({ fact: x.text, inference: x.weight === 'strong' ? 'QR codes hide where they lead, which is why scammers stick them on parking meters, posters, letters and emails.' : 'Decoded on this device from the QR code in the image.', weight: WEIGHTS[x.weight] || 'weak', source: 'qr', intakeMedia: true })));
       c._intakeMediaObs = obs;
       [c.local, c.final].forEach(v => { if (!v) return; v.observations = (v.observations || []).filter(o => !o.intakeMedia); obs.slice().reverse().forEach(ob => addObs(v, ob)); });
-      if (ocr && c.local && ocr.h.score > (+c.local.risk || 0)) {
-        const v = c.local;
-        v.risk = ocr.h.score;
-        // Same verdict, stronger evidence: the screenshot's scheme decides the advice.
-        if (v.verdict === ocr.h.verdict && ocr.h.category) v.category = ocr.h.category;
-        if (v.verdict !== ocr.h.verdict && (['No strong red flags', 'Insufficient evidence', 'Edited image'].includes(v.verdict) || ['Scam', 'Likely scam'].includes(ocr.h.verdict))) {
-          v.verdict = ocr.h.verdict; v.category = ocr.h.category;
-          const scam = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
-          v.headline = scam ? 'The text in the screenshot follows a known scam pattern. Treat it as a scam until it is proven otherwise.' : 'The text in the screenshot uses known manipulation patterns.';
-          v.advice = scam ? 'Don’t pay, reply or open links from it. Check with the company or person through a number or app you already trust.' : 'Look for the original source before you believe or share it.';
-        }
-      }
       // A risky destination counts even when the image gives no reason (pay, park, log in) for scanning.
       const risky = list.find(a => a.kind === 'url' && a.reasons.some(x => x.weight === 'strong'));
       const q = list.find(a => a.quishing === 'strong') || list.find(a => a.quishing) || (risky && { ...risky, quishing: 'suspicious' });
-      if (q && c.local) {
-        const v = c.local, low = ['No strong red flags', 'Insufficient evidence', 'Suspicious', 'Edited image'];
-        if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
-        else { v.risk = Math.max(+v.risk || 0, 35); if (['No strong red flags', 'Insufficient evidence'].includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
-        if (q.actions[0]) v.advice = q.actions.map(a => a.text).join(' ') + (v.advice ? ' ' + v.advice : '');
-      }
+      // Raises a verdict with the image's own evidence. It starts from the verdict as it was before, so running it again
+      // (domain age, the AI agents' final verdict) never stacks advice.
+      const raise = v => {
+        if (!v) return;
+        if (!BASE.has(v)) BASE.set(v, { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline, advice: v.advice });
+        Object.assign(v, BASE.get(v));
+        if (ocr && ocr.h.score > (+v.risk || 0)) {
+          v.risk = ocr.h.score;
+          // Same verdict, stronger evidence: the screenshot's scheme decides the advice.
+          if (v.verdict === ocr.h.verdict && ocr.h.category) v.category = ocr.h.category;
+          if (v.verdict !== ocr.h.verdict && (['No strong red flags', 'Insufficient evidence', 'Edited image'].includes(v.verdict) || ['Scam', 'Likely scam'].includes(ocr.h.verdict))) {
+            v.verdict = ocr.h.verdict; v.category = ocr.h.category;
+            const scam = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
+            v.headline = scam ? 'The text in the screenshot follows a known scam pattern. Treat it as a scam until it is proven otherwise.' : 'The text in the screenshot uses known manipulation patterns.';
+            v.advice = scam ? 'Don’t pay, reply or open links from it. Check with the company or person through a number or app you already trust.' : 'Look for the original source before you believe or share it.';
+          }
+        }
+        if (q) {
+          const low = ['No strong red flags', 'Insufficient evidence', 'Suspicious', 'Edited image'];
+          if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
+          else { v.risk = Math.max(+v.risk || 0, 35); if (['No strong red flags', 'Insufficient evidence'].includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
+          if (q.actions[0]) v.advice = q.actions.map(a => a.text).join(' ') + (v.advice ? ' ' + v.advice : '');
+        }
+      };
+      Object.defineProperty(c, '_intakeMediaRaise', { value: raise, configurable: true, writable: true });
+      raise(c.local); raise(c.final);
       const sb = SB();
       const reasons = list.flatMap(a => a.reasons.map(x => ({ text: x.text, weight: WEIGHTS[x.weight] || 'weak', quote: a.host || '', source: 'qr', intakeMedia: true })));
       if (ocr) reasons.push(...ocr.reasons);
@@ -644,7 +653,11 @@
   document.addEventListener('sb:case-complete', e => {
     const c = e.detail; if (!c || !c._intakeMediaObs) return;
     c._intakeMediaObs.slice().reverse().forEach(ob => addObs(c.final, ob));
-    persist(c); if (SB().current === c && SB().renderAll) SB().renderAll();
+    // The AI agents never see the screenshot text or QR link, so their verdict gets the image's evidence here,
+    // and Simple mode redraws its reasons and actions against that final verdict.
+    if (c._intakeMediaRaise) c._intakeMediaRaise(c.final);
+    persist(c);
+    const sb = SB(); if (sb.current === c) { if (typeof sb.addReasons === 'function') sb.addReasons(c, []); if (sb.renderAll) sb.renderAll(); }
   });
 
   // ---------- Intake adapters (PRODUCT.md "Module contracts") ----------
