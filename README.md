@@ -73,8 +73,11 @@ Every push to `main` runs the tests, builds the browser app (`npm run build:page
 |---|---|---|
 | **Investigate with Claude** | None. The button packs the case and all five agent roles into one prompt and opens claude.ai | Your existing Claude plan |
 | **Ollama (local)** | Install [Ollama](https://ollama.com), then run `ollama pull gemma3`. Scam Bunker detects it on start | Free, offline, private |
+| **OmniRoute (local gateway)** | Run [OmniRoute](https://github.com/cheaper-inference/omniroute) (`npm install -g omniroute`), connect free providers in its dashboard, then set `LLM_BASE_URL=http://localhost:20128/v1`, `LLM_API_KEY=<OmniRoute key>`, `LLM_MODEL=auto`. It falls back automatically when one provider's free quota runs out | Free tiers |
 | **OpenAI-compatible API** | `LLM_BASE_URL`, `LLM_API_KEY`, `LLM_MODEL` (Groq, OpenRouter, LM Studio and others) | Free tiers available |
 | **Anthropic API** | `ANTHROPIC_API_KEY` | Pay per use |
+
+**Privacy and terms when routing through a gateway:** a case is only as private as the provider that answers it. In OmniRoute, build the combo from providers whose free tier does not train on prompts (for example Groq or Cerebras) and use their official API keys. Do not route Scam Bunker through connections that reuse a consumer chat subscription or another tool's login; that can break those services' terms and exposes case data to accounts you don't control.
 
 With a vision-capable model (Gemma 3, Llama 3.2 Vision, Qwen-VL, Claude), the Image Forensics agent looks at the image itself as well as the metadata. Text-only models fall back to the metadata automatically. Add `FIRECRAWL_API_KEY` to fetch pages and search the web for corroboration. See `.env.example`.
 
