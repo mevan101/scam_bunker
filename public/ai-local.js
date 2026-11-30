@@ -83,24 +83,46 @@
   const setPref = (k, v) => store().set(KEY, { ...prefs(), [k]: v });
   const supported = typeof Worker === 'function' && typeof WebAssembly === 'object';
   const state = { classifier: 'off', explainer: 'off', progress: {}, error: {}, gpu: false };
-  let worker = null, seq = 0;
-  const waiting = new Map();
+  // One worker per model, so stopping a download (terminate) never unloads the other model.
+  const workers = {}, waiting = new Map();
+  let seq = 0;
   const scriptUrl = (document.currentScript && document.currentScript.src) || location.href;
 
-  function getWorker() {
-    if (!worker) {
-      worker = new Worker(new URL('ai-local-worker.js', scriptUrl), { type: 'module', name: 'scambunker-ai-local' });
-      worker.onmessage = e => {
+  function getWorker(kind) {
+    if (!workers[kind]) {
+      const w = workers[kind] = new Worker(new URL('ai-local-worker.js', scriptUrl), { type: 'module', name: `scambunker-ai-local-${kind}` });
+      w.onmessage = e => {
         const m = e.data || {};
         if (m.type === 'progress') { state.progress[m.kind] = { loaded: m.loaded, total: m.total }; paintProgress(m.kind); return; }
-        const w = waiting.get(m.id); if (!w) return;
-        waiting.delete(m.id); m.ok ? w.resolve(m.result) : w.reject(new Error(m.error));
+        const p = waiting.get(m.id); if (!p) return;
+        waiting.delete(m.id); m.ok ? p.resolve(m.result) : p.reject(new Error(m.error));
       };
-      worker.onerror = e => { for (const w of waiting.values()) w.reject(new Error(e.message || 'AI worker failed')); waiting.clear(); worker = null; };
+      w.onerror = e => rejectAll(kind, new Error(e.message || 'AI worker failed'));
     }
-    return worker;
+    return workers[kind];
   }
-  function call(msg) { return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); getWorker().postMessage({ id, ...msg }); }); }
+  function rejectAll(kind, err) {
+    for (const [id, p] of waiting) if (p.kind === kind) { waiting.delete(id); p.reject(err); }
+    delete workers[kind];
+  }
+  function call(msg) {
+    const kind = msg.kind || msg.spec.kind;
+    return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { kind, resolve, reject }); getWorker(kind).postMessage({ id, ...msg }); });
+  }
+  // Stop: abort the worker's fetches, end the worker, and drop a half-downloaded model from the Cache API.
+  async function stopWorker(kind) {
+    const w = workers[kind]; if (!w) return;
+    try { w.postMessage({ type: 'abort' }); } catch {}
+    w.terminate();
+    rejectAll(kind, new Error('On-device AI was turned off'));
+  }
+  async function clearPartial(spec) {
+    try {
+      if (typeof caches === 'undefined' || await cached(spec)) return;
+      const cache = await caches.open('transformers-cache');
+      for (const req of await cache.keys()) if (String(req.url).includes(`/${spec.repo}/resolve/`)) await cache.delete(req);
+    } catch {}
+  }
 
   // True when the model is already in this browser's Cache API, so running it downloads nothing.
   async function cached(spec) {
@@ -118,13 +140,18 @@
     setPref(kind, true);
     state[kind] = 'loading'; state.error[kind] = ''; paint();
     try { await call({ type: 'load', kind, spec }); state[kind] = prefs()[kind] ? 'ready' : 'off'; }
-    catch (err) { state[kind] = 'error'; state.error[kind] = err.message; paint(); throw err; }
+    catch (err) { if (prefs()[kind]) { state[kind] = 'error'; state.error[kind] = err.message; } else state[kind] = 'off'; paint(); throw err; }
     paint();
     if (state[kind] !== 'ready') throw new Error('On-device AI was turned off');
     document.dispatchEvent(new CustomEvent('sb:ai-provider', { detail: { id: spec.id, available: true } }));
     return true;
   }
-  function disable(kind) { setPref(kind, false); if (state[kind] !== 'loading') state[kind] = 'off'; paint(); }
+  async function disable(kind) {
+    const spec = kind === 'explainer' ? EXPLAINER : CLASSIFIER, wasLoading = state[kind] === 'loading';
+    setPref(kind, false); state[kind] = 'off'; delete state.progress[kind];
+    await stopWorker(kind); paint();
+    if (wasLoading) await clearPartial(spec);
+  }
 
   async function classify(text) {
     if (!prefs().classifier) throw new Error('On-device AI is turned off');
@@ -137,7 +164,7 @@
     const messages = Array.isArray(prompt) ? prompt : [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: String(prompt || '') }];
     return call({ type: 'generate', spec: EXPLAINER, messages, maxTokens });
   }
-  Object.assign(api, { classify, generate, enable, disable, cached, state });
+  Object.assign(api, { classify, generate, enable, disable, cached, state, classifierHtml: () => classifierHtml(), setCurrent: c => { current = c; } });
 
   register({ id: CLASSIFIER.id, label: `On-device scam classifier (${CLASSIFIER.name}, ${CLASSIFIER.mb} MB)`, kind: 'local', capabilities: ['classify'],
     available: async () => supported && prefs().classifier && state.classifier === 'ready', classify: (text) => classify(text) });

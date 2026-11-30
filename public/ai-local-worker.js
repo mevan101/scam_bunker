@@ -6,6 +6,7 @@
 const TRANSFORMERS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/dist/transformers.min.js';
 const MAX_CHARS = 4000;
 let lib = null;
+const aborter = new AbortController();
 const pipes = {}; // kind -> Promise<pipeline>
 
 async function library() {
@@ -14,6 +15,9 @@ async function library() {
     lib.env.allowLocalModels = false;
     // Cache Storage only exists in secure contexts (https, localhost); on a plain-http LAN address run uncached.
     lib.env.useBrowserCache = typeof caches !== 'undefined';
+    // Every model fetch carries this signal, so "Stop" aborts a download in progress.
+    const base = lib.env.fetch || fetch.bind(self);
+    lib.env.fetch = (url, init = {}) => base(url, { ...init, signal: aborter.signal });
   }
   return lib;
 }
@@ -40,6 +44,7 @@ self.onmessage = async e => {
   const { id, type, kind, spec, text, messages, maxTokens } = e.data || {};
   try {
     let result = null;
+    if (type === 'abort') { aborter.abort(); return; }
     if (type === 'load') { await load(kind, spec); result = true; }
     else if (type === 'classify') {
       const clf = await load('classifier', spec);
