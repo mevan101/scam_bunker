@@ -383,6 +383,7 @@
           <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
           <button type="button" class="ghost s-btn" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
+        ${SB.aiFooter ? SB.aiFooter(c) : ''}
         </div>
         <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>`;
