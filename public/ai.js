@@ -197,9 +197,9 @@
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-      if (fresh) try { // update this case's saved entry in place so reopening it shows the new verdict
+      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
         const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
-        if (i >= 0) { list[i] = { ...list[i], final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline, agents: c.agents }; SB.store.set('scambunker.cases', list); }
+        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
       } catch { }
       return fresh;
     } finally { teamBusy = false; }
