@@ -93,6 +93,10 @@ test('a bare link is checked as a link; a forwarded "/start…" message is check
   assert.match(engine.check({ text: 'https://www.google.com.', languageCode: 'en' }).reply, /^Looks OK/, 'a full stop after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://[2001:db8::1]', languageCode: 'en' }).reply, /malformed|not a valid/i, 'an IPv6 host keeps its closing bracket');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top]', languageCode: 'en' }).reply, /^Looks OK/, 'a stray bracket after a link is not part of it');
+  assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top/x?ref=facebook.com', languageCode: 'en' }).reply, /Facebook/, 'the platform comes from the host, not the query');
+  const weak = engine.check({ text: 'Congratulations! You won a prize.', languageCode: 'en' }).reply;
+  assert.match(weak, /Only weak warning signs/, 'a weak rule hit is not called "no warning signs"');
+  assert.doesNotMatch(weak, /None of the scam/);
   const { b, api } = bot([[msg(15, '/start ' + EN_SCAM, { forward_origin: { type: 'hidden_user', sender_user_name: 'X', date: 0 } })]]);
   await b.pollOnce();
   assert.match(api.sent()[0].text, /^Danger: /);
