@@ -111,3 +111,7 @@ console.log('✓ phones after bullet hyphens and Bangla-word hyphens removed');
 // 00 + at most 15 digits is the longest international number; an 18-digit labelled reference stays.
 assert.strictEqual(X.redactText('Tracking #001234567890123456'), 'Tracking #001234567890123456');
 console.log('✓ 18-digit 00-led tracking reference kept');
+
+// Negative map coordinates in links are not phones.
+assert.strictEqual(X.redactText('https://www.openstreetmap.org/?mlat=-33.868820&mlon=151.209290#map=15/-33.868820/151.209290'), 'https://www.openstreetmap.org/?mlat=-33.868820&mlon=151.209290#map=15/-33.868820/151.209290');
+console.log('✓ negative coordinates in map links kept');
