@@ -591,7 +591,7 @@
       const CALM = ['Likely legitimate', 'No strong red flags', 'Insufficient evidence'];
       const raise = v => {
         if (!v) return;
-        if (!BASE.has(v)) BASE.set(v, { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline, advice: v.advice });
+        if (!BASE.has(v)) BASE.set(v, { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline, advice: v.advice, deduction: v.deduction });
         Object.assign(v, BASE.get(v));
         if (ocr && ocr.h.score > (+v.risk || 0)) {
           v.risk = ocr.h.score;
@@ -602,12 +602,15 @@
             const scam = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
             v.headline = scam ? 'The text in the screenshot follows a known scam pattern. Treat it as a scam until it is proven otherwise.' : 'The text in the screenshot uses known manipulation patterns.';
             v.advice = scam ? 'Don’t pay, reply or open links from it. Check with the company or person through a number or app you already trust.' : 'Look for the original source before you believe or share it.';
+            if (v.deduction) v.deduction = v.headline;
           }
         }
         if (q) {
-          const low = CALM.concat('Suspicious', 'Edited image');
+          const low = CALM.concat('Suspicious', 'Edited image'), calm = CALM.includes(v.verdict);
           if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
           else { v.risk = Math.max(+v.risk || 0, 35); if (CALM.includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
+          // A reassuring verdict the QR code overturned has reassuring advice ("go ahead and pay"): replace it, don't add to it.
+          if (calm && v.verdict !== BASE.get(v).verdict) { v.advice = ''; if (v.deduction) v.deduction = v.headline; }
           if (q.actions[0]) v.advice = q.actions.map(a => a.text).join(' ') + (v.advice ? ' ' + v.advice : '');
         }
       };
