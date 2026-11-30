@@ -54,6 +54,16 @@ test('c2pa: validated signed AI-generation assertion is proof', () => {
   assert(r.ai.generators.length);
 });
 
+test('c2pa: a validated AI edit is strong, not proof of AI generation', () => {
+  const st = JSON.parse(JSON.stringify(S.generatedAi));
+  st.manifests[st.active_manifest].assertions.forEach(a => (a.data && a.data.actions || []).forEach(x => { x.action = 'c2pa.edited'; x.digitalSourceType = 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia'; }));
+  const s = C.summarise(st);
+  assert.strictEqual(s.ai, 'edited');
+  const d = C.describe(s);
+  assert.strictEqual(d.signal.strength, 'strong'); assert.strictEqual(d.simple.weight, 'strong');
+  assert.strictEqual(C.apply(report(), s).ai.verdict, 'likely');
+});
+
 test('c2pa: an AI label inside failed credentials is downgraded from proof', () => {
   const r = C.apply(report(), C.summarise(S.dataHashMismatch));
   assert.strictEqual(r.ai.verdict, 'likely');

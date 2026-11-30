@@ -82,10 +82,10 @@
     const plain = s.ai === 'generated' ? `This picture carries a valid digital label (Content Credentials) signed by ${by}. It says the picture was made with AI.`
       : s.ai === 'edited' ? `This picture carries a valid digital label (Content Credentials) signed by ${by}. It says AI was used to change it.`
       : `This picture carries a valid digital label (Content Credentials) signed by ${by}, and it has not been changed since. It shows who signed it, not that the scene is real.`;
-    return { line, simple: { weight: s.ai ? 'proof' : 'info', quote: s.ai ? '' : (s.generator || ''), text: plain },
+    return { line, simple: { weight: s.ai === 'generated' ? 'proof' : s.ai ? 'strong' : 'info', quote: s.ai ? '' : (s.generator || ''), text: plain },
       limitation: `Content Credentials validated on this device (signature and file hashes match), ${trust}.`,
       obs: s.ai ? null : { fact: 'Content Credentials (validated)', inference: `Signed by ${by}${s.generator ? ` using ${s.generator}` : ''}; the file has not changed since signing. It ${what}. This shows who signed it, not that the content is true.`, weight: 'moderate', source: 'content credentials', provenance: true },
-      signal: s.ai ? { label: `Validated Content Credentials: signed ${s.ai === 'generated' ? 'AI-generation' : 'AI-edit'} assertion (${s.aiSourceType}) by ${s.signer || 'unnamed signer'}${s.aiAgent ? `, ${s.aiAgent}` : ''}`, strength: 'proof', c2pa: true } : null };
+      signal: s.ai ? { label: `Validated Content Credentials: signed ${s.ai === 'generated' ? 'AI-generation' : 'AI-edit'} assertion (${s.aiSourceType}) by ${s.signer || 'unnamed signer'}${s.aiAgent ? `, ${s.aiAgent}` : ''}`, strength: s.ai === 'generated' ? 'proof' : 'strong', c2pa: true } : null };
   }
 
   // Fold a validation result into the forensics report before the local verdict is computed.
