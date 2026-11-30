@@ -93,6 +93,12 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert(h1.includes('PARCEL DELIVERED') && h2.includes('PARCEL UNDELIVERABLE'), `${h1} | ${h2}`);
   assert.notStrictEqual(S.normalize(h1), S.normalize(h2));
 
+  // Next-line Title-Case headings like "Payment Required:" / "Payment Received:" after "Hello,\n" must not be erased
+  const payReq = S.stripPii('Hello,\nPayment Required:\nPlease check your invoice in the portal.');
+  const payRec = S.stripPii('Hello,\nPayment Received:\nPlease check your invoice in the portal.');
+  assert(payReq.includes('Payment Required:') && payRec.includes('Payment Received:'), `${payReq} | ${payRec}`);
+  assert.notStrictEqual(S.normHash(payReq), S.normHash(payRec), 'distinct headings must not collapse to the same normalised hash');
+
   // Wrapped recipient names (EN + Bangla) stripped across line breaks
   const wrapName1 = S.stripPii('Dear\nRahim Ahmed,\nPlease send money now.');
   assert(!/Rahim|Ahmed/.test(wrapName1) && wrapName1.includes('[NAME]'), wrapName1);

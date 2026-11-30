@@ -156,7 +156,7 @@
 
     // 4. Names after greetings:
     // 4a. Same-line names after greetings (Title Case, mixed Title+ALL-CAPS, or punctuation-delimited ALL-CAPS)
-    const NOT_ALLCAPS_NAME = new Set(['no', 'not', 'payment', 'required', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
+    const NOT_NAME_WORD = new Set(['no', 'not', 'payment', 'required', 'received', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'notice', 'delivery', 'parcel', 'invoice', 'confirmation', 'receipt', 'status', 'reminder', 'suspended', 'locked', 'expired', 'order', 'billing', 'refund', 'transfer', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
     s = s.replace(/(^|[\n.!?:;"'“‘(\s])((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b[,:]?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
       const trail = full[offset + m.length] || '';
       const words = cand.split(/\s+/);
@@ -164,7 +164,7 @@
         const low = w.toLowerCase();
         if (GENERIC_EN.has(low)) return false;
         if (/^[A-Z][a-z]{1,20}$/.test(w)) return true;
-        return /^[A-Z]{2,20}$/.test(w) && !NOT_ALLCAPS_NAME.has(low);
+        return /^[A-Z]{2,20}$/.test(w) && !NOT_NAME_WORD.has(low);
       });
       if (!validWords) return m;
       const allCapsOnly = words.every(w => /^[A-Z]{2,20}$/.test(w));
@@ -172,11 +172,13 @@
       counts.names++; return lead + greet + '[NAME]';
     });
     // 4b. Wrapped Title-Case recipient names across a line break (e.g. "Dear\nRahim Ahmed," or "Dear Rahim\nAhmed,")
-    // Strictly Title Case so next-line ALL-CAPS headings ("Hello,\nPARCEL DELIVERED:") are never erased.
-    s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,!\n:;]|$)/gim, (m, lead, greet, cand) => {
+    // Strictly Title Case and never notice/heading words or colon-terminated next-line headings after "Hello,\n".
+    s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,!\n:;]|$)/gim, (m, lead, greet, cand, offset, full) => {
       if (!/\r?\n/.test(m)) return m;
+      const trail = full[offset + m.length] || '';
+      if (trail === ':' && !/^\s*(?:dear|attn|attention)\b/i.test(greet)) return m;
       const words = cand.split(/\s+/);
-      if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
+      if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()) && !NOT_NAME_WORD.has(w.toLowerCase()))) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
     // Also catch a trailing wrapped surname after an already-redacted [NAME] (e.g. "Dear [NAME]\nAhmed,")
