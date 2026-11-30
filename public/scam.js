@@ -122,7 +122,8 @@
   const BN_NEG = String.raw`(না(?![\u0980-\u09FF])|নয়(?![\u0980-\u09FF])(?![ \t]*(হাজার|শ|শো|শত|লাখ|লক্ষ|কোটি|টাকা)(?![\u0980-\u09FF]))|\bnah?\b|\bnoy\b(?![ \t]*(hajar|sho|lakh|lac|koti|taka|tk)\b))`;
   const BN_NOT = String.raw`(?![ \t]*` + BN_NEG + ')';
   const MFS_WALLET = String.raw`(বিকাশ|রকেট|নগদ(?=[ \t]*(নম্বর|নাম্বার|একাউন্ট|অ্যাকাউন্ট|অ্যাপ|পার্সোনাল|এজেন্ট|ওয়ালেট))|নগদে(?=[ \t]*(পাঠান|পাঠাবেন|পাঠিয়ে|সেন্ড))|\bb-?kash\b|\bbikash\b|\bnagad\b|\brocket\b)`;
-  const BN_MFS_PAY = String.raw`(` + MFS_WALLET + BN_GAP + String.raw`{0,40}?` + BN_SEND + BN_NOT + '|' + BN_MFS_SEND + '|' + BN_SEND + BN_NOT + BN_GAP + String.raw`{0,30}?` + MFS_WALLET + String.raw`(?!` + BN_GAP + String.raw`{0,25}?` + BN_NEG + '))';
+  const BN_GAP_NONEG = String.raw`(?:(?!(?<![\u0980-\u09FF])না(?![\u0980-\u09FF])|\bnah?\b)` + BN_GAP + ')';
+  const BN_MFS_PAY = String.raw`(` + MFS_WALLET + BN_GAP_NONEG + String.raw`{0,40}?` + BN_SEND + BN_NOT + '|' + BN_MFS_SEND + '|' + BN_SEND + BN_NOT + BN_GAP + String.raw`{0,30}?` + MFS_WALLET + String.raw`(?!` + BN_GAP + String.raw`{0,25}?` + BN_NEG + '))';
   const BN_PAY = String.raw`(পাঠান|পাঠাও|পাঠাবেন|জমা|বিকাশ|নগদ|রকেট|পরিশোধ|দিতে হবে|\bpathan\b|\bpathao\b|\bjoma\b|\bb-?kash\b|\bnagad\b|\brocket\b|\bdite hobe\b|\bporishodh\b)`;
   RULES.push(
     ['Mobile-money fraud', 30, bn(MFS + String.raw`[^।.!?\n]{0,60}(পিন|\bpin\b|ওটিপি|\botp\b|কোড|\bcode\b)[^।.!?\n]{0,30}` + BN_ASK + '|' + String.raw`(পিন|\bpin\b|ওটিপি|\botp\b)[^।.!?\n]{0,25}` + BN_ASK + String.raw`[^।.!?\n]{0,60}` + MFS), 'Asks for a bKash / Nagad / Rocket PIN or code (the real services never ask)', { id: 'bn-mfs-pin', plain: 'It asks for your bKash, Nagad or Rocket PIN or code. These services never ask for your PIN.', advice: 'dont_share_code', lang: 'bn', signature: true, ask: true, unless: BN_NEVER }],
