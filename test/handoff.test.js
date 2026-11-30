@@ -86,3 +86,10 @@ assert((appJs.match(/data-handoff/g) || []).length >= 2 && /data-handoff>\$\{esc
 assert(/wasSent\(c\) \? t\(SB\.isStatic\(\) \? 'foot\.browser\.sent' : 'foot\.device\.sent'\)/.test(simple) && ['foot.browser.sent', 'foot.device.sent'].every(k => / You sent this case to claude\.ai\.$/.test(JSON.parse(read('public/locales/en.json'))[k])), 'Simple footer changes after a handoff');
 assert(/<script src="handoff\.js"><\/script>/.test(index), 'handoff.js is loaded');
 console.log('✓ every handoff button uses the consent dialog; navigation only on Send');
+
+// Coordinator repros: a phone glued to text by a hyphen is still removed; a labelled reference without a dialing prefix stays.
+assert.strictEqual(X.redactText('Call me on +8801712345678-ORDER#5521 now'), 'Call me on [phone number removed]-ORDER#5521 now');
+assert.strictEqual(X.redactText('Order #00000001234 was delivered'), 'Order #00000001234 was delivered');
+assert.strictEqual(X.redactText('Delivery #07700900123'), 'Delivery #[phone number removed]', 'national-format phone after a label still removed');
+assert.strictEqual(X.redactText('Ref #০১৭১২৩৪৫৬৭৮'), 'Ref #[phone number removed]', 'Bangla-digit national phone after a label removed');
+console.log('✓ hyphen-glued phone removed; zero-padded labelled reference kept');
