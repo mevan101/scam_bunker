@@ -20,6 +20,7 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     assert.strictEqual(K.normHost('*.wallet-claim.test.'), 'wallet-claim.test');
     assert.strictEqual(K.normHost('not a domain'), null);
     assert.strictEqual(K.normHost('localhost'), null);
+    assert.strictEqual(K.normHost('https://fake-bank-login.example/track?' + 'x'.repeat(600)), 'fake-bank-login.example');
     assert.strictEqual(K.urlKey('https://Parcel-Fee.example/Pay/now/?q=1#x'), 'parcel-fee.example/pay/now');
   });
 
@@ -73,6 +74,8 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const c = { url: 'https://fake-bank-login.example/a', heuristics: { links: [{ url: 'https://fake-bank-login.example/a/' }, { host: 'wallet-claim.test' }, { url: 'javascript:alert(1)' }, 'ftp://x.example/'] } };
     assert.deepStrictEqual(Array.from(K.caseLinks(c)), ['https://fake-bank-login.example/a', 'http://wallet-claim.test']);
     assert.strictEqual(K.caseLinks({}).length, 0);
+    const many = Array.from({ length: 16 }, (_, i) => `https://link-${i}.example/`);
+    assert.ok(K.caseLinks({ heuristics: { links: many.slice(0, 15).map(url => ({ url })), entities: { urls: many } } }).includes('https://link-15.example/'));
   });
 
   await t('evidence is graded C2 with list name and date; Simple wording is plain', () => {

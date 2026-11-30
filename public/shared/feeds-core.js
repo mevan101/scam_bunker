@@ -31,8 +31,9 @@ const byId = id => LISTS.find(l => l.id === id) || null;
 const HOST_RE = /^(?=.{1,253}$)([a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9])?\.)+(xn--[a-z0-9-]{1,59}|[a-z]{2,63})$/;
 function normHost(s) {
   let h = String(s || '').trim().toLowerCase();
-  if (!h || h.length > 300) return null;
+  if (!h || h.length > 8192) return null;
   if (/^[a-z][a-z0-9+.-]*:\/\//.test(h)) { try { h = new URL(h).hostname; } catch { return null; } }
+  if (h.length > 300) return null;
   h = h.replace(/^\*\./, '').replace(/[/?#].*$/, '').replace(/:\d+$/, '').replace(/\.$/, '');
   try { if (/[^\x00-\x7f]/.test(h)) h = new URL('http://' + h).hostname; } catch { return null; }
   return HOST_RE.test(h) ? h : null;
@@ -115,9 +116,10 @@ function matchHost(index, url) {
   return { host, listed: true, matched: m, via: 'host' };
 }
 
-// Links in a case: the case URL plus every link the rules engine found (http(s) only), at most 50 distinct URLs.
+// Links in a case: the case URL plus every link the rules engine found or extracted (http(s) only), at most 50 distinct URLs.
 function caseLinks(c) {
-  const raw = [c && c.url, ...((c && c.heuristics && c.heuristics.links) || []).map(l => (l && (l.url || l.host)) || l)].filter(x => typeof x === 'string' && x);
+  const H = (c && c.heuristics) || {};
+  const raw = [c && c.url, ...(H.links || []).map(l => (l && (l.url || l.host)) || l), ...((H.entities && H.entities.urls) || [])].filter(x => typeof x === 'string' && x);
   const out = [], seen = new Set();
   for (const u of raw) {
     const full = /^[a-z][a-z0-9+.-]*:\/\//i.test(u) ? u : 'http://' + u;
