@@ -122,3 +122,6 @@ console.log('✓ 00 phone inside a grouped reference removed');
 
 assert.strictEqual(X.redactText('Call 020.79460123 now'), 'Call [phone number removed] now', 'one-dot phone in text removed');
 console.log('✓ one-dot phone outside links removed');
+
+assert.strictEqual(X.redactText('Phone:-07700900123'), 'Phone:-[phone number removed]', 'label colon-hyphen');
+console.log('✓ Phone:- label doesn\'t hide a number');
