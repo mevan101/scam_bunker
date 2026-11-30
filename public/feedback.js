@@ -65,14 +65,14 @@
   // URL: keep the scheme and host (that is the evidence), drop user info, query and fragment, and mask personal path parts.
   function stripUrl(raw, bump = () => { }) {
     const m = String(raw || '').trim(); if (!m) return '';
-    const trail = (m.match(/[).,!?;:'"\]]+$/) || [''])[0], core = m.slice(0, m.length - trail.length);
+    const trail = (m.match(/[).,!?;:'"]+$/) || [''])[0], core = m.slice(0, m.length - trail.length);
     const schemed = /^https?:\/\//i.test(core);
     if (!schemed && /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(core)) return '';
     let u; try { u = new URL(schemed ? core : 'http://' + core); } catch { return core.replace(/[?#].*$/, '') + trail; }
     if (!/^https?:$/.test(u.protocol)) return '';
     const social = SOCIAL_HOST.test(u.hostname);
     const segs = u.pathname.split('/').map((seg, i) => {
-      if (!seg) return seg;
+      if (!seg || /^(%5B|\[)[A-Z]+(%5D|\])$/.test(seg)) return seg.replace(/%5B/g, '[').replace(/%5D/g, ']'); // already a placeholder
       let s; try { s = decodeURIComponent(seg); } catch { s = seg; }
       if (/@/.test(s) && /\.[a-z]{2,}$/i.test(s)) { bump('email'); return P.email; }
       if (social && i === 1 && digitCount(s) >= 7) { bump('phone'); return P.phone; }

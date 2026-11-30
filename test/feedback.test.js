@@ -82,6 +82,9 @@ ok('links keep the host but lose query strings, user info and personal path part
   assert.strictEqual(F.stripUrl('https://example-shop.top/track/1Z999AA10123456784'), 'https://example-shop.top/track/[ID]');
   assert.strictEqual(F.stripUrl('javascript:alert(1)'), '');
   assert.strictEqual(strip('Join t.me/crypto_mentor_99 today'), 'Join t.me/[HANDLE] today');
+  const fb = strip('See https://www.facebook.com/groups/123456789012/posts/998877665544 now');
+  assert.strictEqual(fb, 'See https://www.facebook.com/groups/[ID]/posts/[ID] now');
+  assert.strictEqual(strip(fb), fb, 'stripping an already-stripped link changes nothing');
 });
 ok('a realistic invented message is fully stripped and the counts are right', () => {
   const msg = `Hi Nadia, this is Karim from Example Bank. Your account 1234 5678 9012 is blocked. Call 07700 900417 or email help@example-bank.top, or pay 0.1 BTC to bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh. Code: 552910. https://example-bank.top/verify?u=nadia
