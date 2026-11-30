@@ -1,0 +1,116 @@
+// Community phishing lists (public/feeds.js) in both projects. The lists are invented and served by route stubs:
+// static mode downloads them straight from raw.githubusercontent.com, server mode asks the local app (/api/feeds/list).
+const { test, expect, openApp, runText, setMode } = require('./fixtures');
+
+const LISTS = {
+  'Phishing.Database': 'fake-bank-login.example\npicnic-photos.test\nsites.google.com\n',
+  'public_feed': 'https://parcel-fee.example/pay/now\n',
+  'eth-phishing-detect': JSON.stringify({ version: 2, whitelist: [], fuzzylist: [], blacklist: ['drainer-airdrop.test'] }),
+  'scam-database': JSON.stringify(['drainer-airdrop.test']),
+};
+const SERVER = { phishingdb: 'fake-bank-login.example\npicnic-photos.test\nsites.google.com', openphish: 'parcel-fee.example\nu parcel-fee.example/pay/now', metamask: 'drainer-airdrop.test' };
+
+async function serveLists(page, isStatic, { fetchedAt = Date.now() } = {}) {
+  const sent = [];
+  page.on('request', r => sent.push({ url: r.url(), body: r.postData() || '' }));
+  if (isStatic) {
+    await page.route('https://raw.githubusercontent.com/**', route => {
+      const repo = new URL(route.request().url()).pathname.split('/')[2];
+      return LISTS[repo] ? route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: LISTS[repo] }) : route.abort();
+    });
+  } else {
+    await page.route('**/api/feeds/list', route => {
+      const { id } = JSON.parse(route.request().postData());
+      return route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'x-feed-fetched-at': String(fetchedAt), 'x-feed-count': '3', 'x-feed-stale': '0' }, body: SERVER[id] });
+    });
+    await page.route('**/api/corroborate/scamsniffer', route => {
+      const { domains } = JSON.parse(route.request().postData());
+      return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ results: domains.map(d => ({ domain: d, listed: d === 'drainer-airdrop.test', matched: d === 'drainer-airdrop.test' ? d : null })), listSize: 1, fetchedAt: new Date().toISOString(), source: { name: 'ScamSniffer scam-database' } }) });
+    });
+  }
+  return sent;
+}
+const lists = page => page.locator('#panel-links section.fd');
+
+test('a listed link is graded C2 with list name and date (Investigator)', async ({ page }, info) => {
+  const isStatic = info.project.name === 'static';
+  const sent = await serveLists(page, isStatic);
+  await openApp(page);
+  await runText(page, 'Your parcel is held at the depot. Pay the small fee at https://parcel-fee.example/pay/now?ref=77 today. Also claim https://drainer-airdrop.test/claim');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('.ob', { hasText: 'parcel-fee.example' })).toContainText('OpenPhish');
+  await expect(lists(page).locator('.ob', { hasText: 'parcel-fee.example' })).toContainText('this exact page');
+  await expect(lists(page).locator('.ob', { hasText: 'drainer-airdrop.test' })).toContainText(/MetaMask eth-phishing-detect[\s\S]*ScamSniffer/);
+  await expect(lists(page).locator('.tag', { hasText: 'C2' }).first()).toBeVisible();
+  const today = new Date().toISOString().slice(0, 10);
+  await expect(lists(page)).toContainText(`list of ${today}`);
+  await expect(lists(page)).toContainText('OpenPhish Community Feed');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('checked');
+  await page.click('#tab-deduction');
+  await expect(page.locator('#panel-deduction .ob', { hasText: 'community phishing list' }).first()).toContainText('C2');
+  // Privacy: no request outside the app carries the case's links; the local app is only asked for whole lists by id.
+  for (const r of sent) {
+    const local = /^https?:\/\/127\.0\.0\.1/.test(r.url);
+    if (!local) expect(r.url + r.body, r.url).not.toMatch(/parcel-fee|drainer-airdrop/);
+    if (/\/api\/feeds\/list$/.test(r.url)) expect(Object.keys(JSON.parse(r.body))).toEqual(['id']);
+  }
+});
+
+test('Simple mode says it in plain words and raises a clean-looking case to warning signs', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await runText(page, 'Hi! The photos from Saturday are here: https://picnic-photos.test/album');
+  await expect(page.locator('#v-title')).toHaveText('Suspicious');
+  await setMode(page, 'simple');
+  await expect(page.getByText('This website is on a public list of known phishing sites')).toBeVisible();
+  await expect(page.locator('#s-verdict-h')).toHaveText('We found warning signs');
+  await expect(page.locator('#s-why-h').locator('..')).not.toContainText(/C2|Admiralty/);
+});
+
+test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await runText(page, 'Our club page: https://sites.google.com/view/invented-chess-club and https://honest-bakery.example/menu');
+  await page.click('#tab-links');
+  await expect(lists(page)).toContainText('None of the 2 links in this case are on the lists checked');
+  await expect(lists(page)).toContainText('anyone can publish pages on it');
+});
+
+test('works offline from the cache and marks an old copy', async ({ page }, info) => {
+  const isStatic = info.project.name === 'static';
+  await serveLists(page, isStatic, { fetchedAt: Date.now() });
+  await openApp(page);
+  await runText(page, 'Log in to keep your account: https://fake-bank-login.example/secure');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('checked');
+  // Age the cached copies by two days, reload (memory cache gone) and cut the network off.
+  await page.evaluate(() => new Promise((res, rej) => {
+    const r = indexedDB.open('scam-bunker-feeds', 1);
+    r.onsuccess = () => {
+      const t = r.result.transaction('lists', 'readwrite'), s = t.objectStore('lists');
+      s.openCursor().onsuccess = e => { const cur = e.target.result; if (!cur) return; cur.update({ ...cur.value, fetchedAt: cur.value.fetchedAt - 2 * 864e5 }); cur.continue(); };
+      t.oncomplete = () => res(); t.onerror = () => rej(t.error);
+    };
+  }));
+  await page.unrouteAll();
+  await page.route(isStatic ? 'https://raw.githubusercontent.com/**' : '**/api/feeds/list', route => route.abort());
+  await openApp(page);
+  await runText(page, 'Log in to keep your account: https://fake-bank-login.example/secure');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('older copy');
+  await expect(lists(page).locator('.ob', { hasText: 'fake-bank-login.example' })).toContainText('older copy');
+  await setMode(page, 'simple');
+  await expect(page.getByText(/public list of known phishing sites .*an older copy/)).toBeVisible();
+});
+
+test('a list can be turned off and stays off', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await runText(page, 'Pay here: https://parcel-fee.example/pay/now');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('.ob', { hasText: 'parcel-fee.example' })).toBeVisible();
+  await lists(page).getByLabel('OpenPhish').uncheck();
+  await expect(lists(page).locator('[data-feed="openphish"]')).toContainText('off');
+  await expect(lists(page)).toContainText('The link in this case is not on the lists checked');
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.feeds.off')))).toEqual(['openphish']);
+});
