@@ -105,6 +105,7 @@ async function claude({ model, system, content, maxTokens = 1800 }) {
 }
 
 const caseFileText = (c) => sharedCaseFileText(c, factcheck.caseFileSections);
+const ai = require('./server/ai').create({ llm: (o) => llm(o), provider: () => provider });
 
 // ---------- Routes ----------
 async function handleAgent(req, res) {
@@ -233,6 +234,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/prompt') return await handlePrompt(req, res);
     if (req.method === 'POST' && u.pathname === '/api/fetch') return await handleFetch(req, res);
     if (req.method === 'POST' && u.pathname === '/api/search') return await handleSearch(req, res);
+    if (req.method === 'POST' && ai.routes[u.pathname]) return send(res, 200, await ai.routes[u.pathname](await readBody(req, 256 * 1024)));
     if (req.method === 'POST' && osint.routes[u.pathname]) return await osint.routes[u.pathname](await readBody(req, 64 * 1024), res, send);
     if (req.method === 'POST' && factcheck.routes[u.pathname]) return send(res, 200, await factcheck.routes[u.pathname](await readBody(req)));
     if (req.method === 'POST' && u.pathname === '/api/events/extract') return send(res, 200, await events.extractFromUrl((await readBody(req)).url));
