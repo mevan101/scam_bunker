@@ -162,7 +162,7 @@
   function contactPoints(text, url) {
     const t = String(text || '').normalize('NFC'), out = new Set();
     (t.match(EMAIL_RE) || []).forEach(e => out.add('e:' + e.toLowerCase().replace(/^mailto:/, '')));
-    [...(t.match(URL_RE) || []), ...(url ? [url] : [])].forEach(x => { try { out.add('h:' + new URL(/^https?:\/\//i.test(x) ? x : 'http://' + x).hostname.toLowerCase()); } catch { } });
+    [...(t.match(URL_RE) || []), ...(url ? [url] : [])].forEach(x => { try { const u = new URL(/^https?:\/\//i.test(x) ? x : 'http://' + x); out.add('h:' + u.hostname.toLowerCase() + u.pathname.replace(/\/+$/, '')); } catch { } });
     for (const re of WALLET_RES) (t.match(re) || []).forEach(w => out.add('w:' + w));
     (t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(DIGIT_RUN) || []).forEach(d => { const n = d.replace(/\D/g, ''); if (n.length >= 7) out.add('n:' + n.slice(-9)); });
     return [...out].sort();
