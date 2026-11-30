@@ -478,9 +478,10 @@
   // ---------- The shared pipeline (QR first, then OCR if the image looks like a screenshot) ----------
   const results = new WeakMap();
   let active = null, last = null;
-  // Images whose pixels stay on this device: screenshots and QR images (and any image still being read). Keyed like
-  // the forensics report (name + size) so reopened cases and later checks of the same file are covered too.
-  const keyOf = f => f && `${f.name}|${f.size}`, readable = new Set(), reading = new Map();
+  // Images whose pixels stay on this device: screenshots and QR images (and any image still being read). Keyed by byte
+  // size, which the forensics report and every copy of the file share (the Investigator form's copy has a shortened
+  // name), so reopened cases and later checks of the same file are covered too.
+  const keyOf = f => f && String(f.size), readable = new Set(), reading = new Map();
   function process(file, opts = {}) {
     if (results.has(file)) return results.get(file);
     reading.set(keyOf(file), (reading.get(keyOf(file)) || 0) + 1);
