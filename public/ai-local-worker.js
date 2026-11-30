@@ -12,7 +12,8 @@ async function library() {
   if (!lib) {
     lib = await import(TRANSFORMERS);
     lib.env.allowLocalModels = false;
-    lib.env.useBrowserCache = true;
+    // Cache Storage only exists in secure contexts (https, localhost); on a plain-http LAN address run uncached.
+    lib.env.useBrowserCache = typeof caches !== 'undefined';
   }
   return lib;
 }
