@@ -173,9 +173,9 @@ const PUBLIC = {
   'bn-smishing': {
     title: 'Bengali SMS Smishing Dataset (test split)',
     async load(opts) {
-      try { return await this.fetchRows(opts, false); }
+      try { return await this.fetchRows(opts); }
       // Pages cached under an older pin fail the aggregate check: drop them and fetch fresh once.
-      catch (e) { if (!/SHA-256 mismatch/.test(e.message) || opts.offline) throw e; fs.rmSync(path.join(CACHE, 'bn-smishing'), { recursive: true, force: true }); return this.fetchRows(opts, true); }
+      catch (e) { if (!/SHA-256 mismatch/.test(e.message) || opts.offline) throw e; fs.rmSync(path.join(CACHE, 'bn-smishing'), { recursive: true, force: true }); return this.fetchRows(opts); }
     },
     async fetchRows(opts) {
       const rows = [];
@@ -225,9 +225,9 @@ const PUBLIC = {
       const csv = Object.entries(files).find(([n]) => n.endsWith('.csv'))[1].toString('utf8').replace(/^\uFEFF/, '');
       const nl = csv.indexOf('\n'), head = csv.slice(0, nl).trim().split(','), ui = head.indexOf('URL'), li = head.indexOf('label');
       const all = [];
-      // The URL column never contains quotes or commas in this file, so a line split is enough (and fast on 235k rows).
+      // Plain split is fast on 235k rows; the few lines with quoted fields (e.g. titles with commas) go through the CSV parser.
       csv.slice(nl + 1).split(/\r?\n/).forEach((l, i) => {
-        if (!l) return; const f = l.split(','); if (f.length !== head.length) return;
+        if (!l) return; const f = l.includes('"') ? parseCsv(l)[0] : l.split(','); if (f.length !== head.length) return;
         const phishing = f[li] === '0'; // PhiUSIIL: label 1 = legitimate, 0 = phishing
         all.push(item('phiusiil-urls', i, { url: f[ui], label: phishing ? 1 : 0, category: phishing ? 'phishing-url' : 'legit-url', lang: 'url', public: true }));
       });
