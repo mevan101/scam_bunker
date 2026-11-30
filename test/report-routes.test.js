@@ -109,7 +109,7 @@ t('already paid: steps follow the payment rail and the country', () => {
   assert.ok(/Call your bank now/.test(gb) && /Report Fraud \(0300 123 2040\)/.test(gb) && /999/.test(gb) && !/bKash/.test(gb), gb);
   assert.ok(/exchange/.test(R.paidSteps('US', 'crypto').steps[1].text));
   assert.ok(/gift card/.test(R.paidSteps('US', 'gift-card').steps[1].text));
-  assert.ok(/Change that PIN, code or password/.test(R.paidSteps('BD', 'code').steps[1].text));
+  assert.ok(/change it now in the official app/.test(R.paidSteps('BD', 'code').steps[1].text));
   assert.strictEqual(R.paidSteps('GB', null, caseOf(BKASH_PIN)).rail, 'mobile-money', 'rail read from the message');
   assert.strictEqual(R.paidSteps('US', null, null).rail, 'bank');
   const none = R.paidSteps(R.NONE, 'bank'); assert.ok(none.steps.some(s => (s.links || []).some(l => l.href === R.ROUTES.fallback.url)), 'econsumer.gov when no routes');
@@ -124,6 +124,19 @@ t('already paid: shame-free copy, "It can happen to anyone.", no network calls',
   assert.ok(!/fetch\(|\/api\/|XMLHttpRequest|SB\.post/.test(src), 'must work offline and in static mode');
 });
 
+t('review fixes: Rocket Token/USDT is crypto, codes get account recovery, UK texts are kept, Scotland gets 101', () => {
+  const rt = { text: 'Buy Rocket Token now! Send 50 USDT to our wallet to join the presale.', heuristics: { hits: [], entities: {} } };
+  assert.strictEqual(R.railOf(rt), 'crypto');
+  assert.ok(!R.localActions(rt, 'BD').some(a => /16216/.test(a.text)), 'no Rocket helpline for a crypto token');
+  assert.strictEqual(R.railOf({ text: 'Your Rocket account is blocked, send your PIN', heuristics: { hits: [], entities: {} } }), 'mobile-money');
+  const code = R.paidSteps('GB', 'code').steps.map(s => s.text).join(' ');
+  assert.match(code, /one-time code/); assert.match(code, /account-recovery/);
+  const gb = R.localActions({ text: 'Royal Mail: pay £1.99 redelivery fee', platform: 'SMS', heuristics: { hits: [], entities: {} } }, 'GB').map(a => a.text).join(' ');
+  assert.ok(!/delete/i.test(gb), 'never tell victims to delete the original text'); assert.match(gb, /Police Scotland on 101/);
+  assert.match(R.paidSteps('GB', 'bank').steps.map(s => s.text).join(' '), /Police Scotland on 101/);
+});
+
 for (const [s, n, e] of results) console.log(`${s} ${n}${e ? '\n    ' + e.message : ''}`);
 console.log(`\n${results.filter(r => r[0] === '✓').length}/${results.length} report-routes tests passed`);
+
 if (results.some(r => r[0] === '✗')) process.exit(1);

@@ -108,8 +108,9 @@
   function railOf(c) {
     if (!c) return null;
     const t = caseText(c), cats = hitCats(c).concat([(c.heuristics && c.heuristics.category) || '']);
-    if (cats.some(x => /Mobile-money/.test(x)) || providersIn(c).length) return 'mobile-money';
+    if (cats.some(x => /Mobile-money/.test(x))) return 'mobile-money';
     if (((c.heuristics && c.heuristics.entities && c.heuristics.entities.wallets) || []).length || /\b(crypto|bitcoin|btc|usdt|tether|ethereum|wallet address|seed phrase)\b/i.test(t)) return 'crypto';
+    if (providersIn(c).length) return 'mobile-money';
     if (/gift ?cards?|steam card|itunes card|google play card/i.test(t)) return 'gift-card';
     if (/\b(card|bank|account number|iban|sort code|wire|transfer|paypal)\b/i.test(t) || cats.some(x => /Phishing/.test(x))) return 'bank';
     return null;
@@ -132,8 +133,8 @@
       if (/Extortion/.test(cats)) { const p = R('pcsw'); add(`Threats to share private photos can also be reported to Police Cyber Support for Women${phoneOf(p)}.`, p, 'Police Cyber Support for Women', 'routes.bd.pcsw', { phone: p.phone }); }
       const b = R('btrc'); add('Report scam calls and text messages to BTRC, the telecoms regulator.', b, 'BTRC complaint form', 'routes.bd.btrc');
     } else if (country === 'GB') {
-      const rf = R('reportfraud'); add(`Report it to Report Fraud on ${rf.phone}, or online.`, rf, 'Report Fraud', 'routes.gb.reportfraud', { phone: rf.phone });
-      if (isText(c)) add('If it came as a text message, forward it free to 7726, then delete it.', R('7726'), 'How 7726 works (NCSC)', 'routes.gb.7726');
+      const rf = R('reportfraud'); add(`Report it to Report Fraud on ${rf.phone}, or online. In Scotland, call Police Scotland on 101 instead.`, rf, 'Report Fraud', 'routes.gb.reportfraud', { phone: rf.phone });
+      if (isText(c)) add('If it came as a text message, take a screenshot, then forward it free to 7726. Keep the original for your bank or the police.', R('7726'), 'How 7726 works (NCSC)', 'routes.gb.7726');
       if (/Email/i.test(c && c.platform || '')) add('Forward scam emails to report@phishing.gov.uk.', R('ncsc'), 'Report a scam email (NCSC)', 'routes.gb.email');
     } else {
       cn.routes.slice(0, 2).forEach(r => add(`Report it to ${r.name}.`, r, r.name, 'routes.report', { name: r.name }));
@@ -156,14 +157,14 @@
     } else if (rail === 'bank') steps.push({ key: 'paid.call.bank', text: 'Call your bank now, using the number in its official app or on its website. Ask it to stop or reverse the payment and block your card.' });
     else if (rail === 'crypto') steps.push({ key: 'paid.call.crypto', text: 'If you sent crypto from an exchange, contact the exchange now through its official app and ask it to freeze the transfer. Crypto is hard to reverse, so act quickly.' });
     else if (rail === 'gift-card') steps.push({ key: 'paid.call.gift', text: 'Contact the company that sold the gift card now, using the number on its official website, and ask it to freeze the card. Keep the card and the receipt.' });
-    else steps.push({ key: 'paid.call.code', text: 'Change that PIN, code or password now in the official app, and sign out other devices. Then call your bank or mobile-money provider so they can lock your account.' });
+    else steps.push({ key: 'paid.call.code', text: 'If you shared a password or PIN, change it now in the official app. If you shared a one-time code, open the app or account it was for, sign out other devices and turn on two-step verification; if you are locked out, use its official account-recovery page. If the code was for a bank or mobile-money payment, call that provider now so they can lock your account.' });
     steps.push({ key: 'paid.evidence', text: rail === 'mobile-money' ? 'Save the evidence: screenshots of the messages, the transaction ID (TrxID), the number you sent money to, the date and the amount.' : 'Save the evidence: screenshots of the messages, transaction IDs, the numbers or accounts you paid, the date and the amount.' });
     if (country === 'BD') {
       const cid = cn.routes.find(r => r.key === 'cid');
       steps.push({ key: 'paid.report.bd', text: 'Report it to the CID Cyber Police Centre (Bangladesh Police). If you are in danger or being threatened, call 999.', links: link({ url: cid.url, label: 'CID Cyber Police Centre' }), phones: [cn.emergency] });
     } else if (cn) {
       const rs = cn.routes.filter(r => r.key !== '7726' && r.key !== 'ncsc').slice(0, 2);
-      steps.push({ key: 'paid.report', text: `Report it to ${rs.map(r => { const n = r.name.replace(/\s*\(.*\)$/, ''); return r.phone ? `${n} (${r.phone})` : n; }).join(' or ')}. If you are in danger, call ${cn.emergency}.`, links: rs.flatMap(link), phones: [cn.emergency] });
+      steps.push({ key: 'paid.report', text: `Report it to ${rs.map(r => { const n = r.name.replace(/\s*\(.*\)$/, ''); return r.phone ? `${n} (${r.phone})` : n; }).join(' or ')}. ${country === 'GB' ? ' In Scotland, call Police Scotland on 101 instead.' : ''} If you are in danger, call ${cn.emergency}.`, links: rs.flatMap(link), phones: [cn.emergency] });
     } else steps.push({ key: 'paid.report.any', text: 'Report it to your local police, and to econsumer.gov, which shares reports with agencies in many countries. If you are in danger, call your emergency number.', links: link(ROUTES.fallback) });
     return { rail, steps, warning: 'Anyone who offers to get your money back for a fee is running a second scam.' };
   }
