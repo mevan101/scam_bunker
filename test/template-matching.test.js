@@ -72,6 +72,16 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
     S.normalize('Message us at https://wa.me/8801712345678 for the prize'),
     S.normalize('Message us at https://example.org/claim for the prize'),
   );
+
+  // Consecutive greetings on one line, mixed-case / 3-word ALL-CAPS names, embedded BD prefix inside 16-digit account, and newline-separated amount
+  const consec = S.stripPii('Hi John. Hello Jane, please check your account.');
+  assert(!/John|Jane/.test(consec), consec);
+  const mixed = S.stripPii('Dear Alice BROWN! DEAR MD RAHIM AHMED, verify now.');
+  assert(!/Alice|BROWN|RAHIM|AHMED/.test(mixed), mixed);
+  const acctWithBd = S.stripPii('Ref 1234017123456789 is ready');
+  assert.strictEqual(acctWithBd, 'Ref [ACCOUNT] is ready', acctWithBd);
+  const newlineAmt = S.stripPii('Account: 4532015112830366\n500 taka due');
+  assert(newlineAmt.includes('[ACCOUNT]\n500 taka due'), newlineAmt);
 });
 
 test('stripPii preserves generic greeting words, dates and IP addresses', () => {
