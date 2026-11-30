@@ -86,25 +86,40 @@
   };
   const digitCount = s => (bnDigitsToAscii(s).match(/\d/g) || []).length;
 
+  // Redact personal data that can hide inside URLs (query strings, fragments, wa.me/tel/mailto, embedded emails/phones).
+  function redactUrlPii(url) {
+    let u = String(url || '');
+    u = u.replace(/[?#].*$/, m => (m.length > 1 ? m[0] + '[REDACTED]' : m));
+    u = u.replace(/(wa\.me\/|t\.me\/\+?)(\d{7,15})/gi, '$1[PHONE]');
+    u = u.replace(/[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}/g, '[EMAIL]');
+    u = u.replace(/(?:\+?880|00880|0)1[3-9]\d{8}/g, '[PHONE]');
+    return u;
+  }
+
   function redactPii(text) {
     let s = String(text || '').normalize('NFC');
     const counts = { emails: 0, accounts: 0, phones: 0, names: 0 };
-    // Protect URLs and crypto wallets from being mangled by phone/account patterns, then restore them cleanly.
+    // Redact PII inside URLs before stashing; protect URLs and crypto wallets from general phone/account rules.
     const saved = [];
     const stash = m => { const i = saved.length; saved.push(m); return `\uE000${i}\uE001`; };
-    s = s.replace(/https?:\/\/\S+|\bwww\.\S+/gi, stash);
+    s = s.replace(/mailto:[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}/gi, () => { counts.emails++; return 'mailto:[EMAIL]'; });
+    s = s.replace(/tel:\+?[\d\s().-]{7,18}\d/gi, () => { counts.phones++; return 'tel:[PHONE]'; });
+    s = s.replace(/https?:\/\/\S+|\bwww\.\S+/gi, m => stash(redactUrlPii(m)));
     s = s.replace(/\b(?:0x[0-9a-fA-F]{40}|T[1-9A-Za-z]{33}|(?:bc1|[13])[0-9A-Za-z]{25,61})\b/g, stash);
 
     // 1. Emails
     s = s.replace(/\b[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b/g, () => { counts.emails++; return '[EMAIL]'; });
 
-    // 2. Account numbers (IBAN, 16-digit card numbers, labeled account/bank/card numbers)
+    // 2. Account & card numbers (IBAN, 16-digit grouped cards, unlabeled 13-19 digit cards/accounts, labeled accounts)
     s = s.replace(/\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){2,7}(?:[\s-]?[A-Z0-9]{1,4})?\b/g, m => {
       if (digitCount(m) < 6) return m;
       counts.accounts++; return '[ACCOUNT]';
     });
     s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)\s*(?:no\.?|num(?:ber)?|#)?\s*[:#-]?\s*)([A-Z0-9\u09E6-\u09EF][A-Z0-9\u09E6-\u09EF\s-]{5,24}[\d\u09E6-\u09EF])/gi, (m, pre, val) => {
+    s = s.replace(/\b\d{13,19}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+    s = s.replace(/[\u09E6-\u09EF]{13,19}/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+    // Labeled account numbers: match only digit groups or a single contiguous alphanumeric code (never prose words).
+    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)\s*(?:no\.?|num(?:ber)?|#)?\s*[:#-]?\s*)((?:[A-Z]{2}\d{2}[\s-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF\s-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
       counts.accounts++; return pre + '[ACCOUNT]';
     });
@@ -125,10 +140,10 @@
       counts.phones++; return '[PHONE]';
     });
 
-    // 4. Names after greetings (English, Banglish, Bangla)
-    s = s.replace(/(^|[\n.!?]\s*)((?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu\s*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand) => {
+    // 4. Names after greetings (English Title Case or ALL-CAPS, Banglish, Bangla)
+    s = s.replace(/(^|[\n.!?]\s*)((?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu\s*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][A-Za-z]{1,20}(?:\s+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand) => {
       const words = cand.split(/\s+/);
-      if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
+      if (!words.every(w => (/^[A-Z][a-z]{1,20}$/.test(w) || /^[A-Z]{2,20}$/.test(w)) && !GENERIC_EN.has(w.toLowerCase()))) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
     s = s.replace(/(^|[\n।.!?]\s*)((?:প্রিয়|আসসালামু\s*আলাইকুম|সালাম|হ্যালো|হাই),?\s+)([\u0980-\u09FF]{2,20}(?:\s+[\u0980-\u09FF]{2,20})?)(?=[,\s!।.:;\n]|$)/gm, (m, lead, greet, cand) => {

@@ -45,6 +45,16 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const bnOut = S.stripPii(bn);
   assert(!/করিম|১২৩৪৫৬৭৮৯০/.test(bnOut), bnOut);
   assert(bnOut.includes('[NAME] ভাই') && bnOut.includes('[ACCOUNT]'), bnOut);
+
+  // URL-embedded PII, unlabeled 16-digit card, ALL-CAPS greeting name, and non-swallowing account regex
+  const edge = 'DEAR RAHIM AHMED, pay 4532015112830366 or open https://verify.example/u?email=victim@example.org&phone=+8801712345678 or https://wa.me/8801712345678';
+  const edgeOut = S.stripPii(edge);
+  assert(!/RAHIM|AHMED|4532015112830366|victim@example\.org|1712345678/.test(edgeOut), edgeOut);
+  assert(edgeOut.includes('[NAME]') && edgeOut.includes('[ACCOUNT]') && edgeOut.includes('wa.me/[PHONE]'), edgeOut);
+  const caution = S.stripPii('For card 4410 do not pay 500 to strangers.');
+  const demand = S.stripPii('For card 4410 please pay 500 right now.');
+  assert(caution.includes('do not pay') && demand.includes('please pay'), `${caution} | ${demand}`);
+  assert.notStrictEqual(S.normalize(caution), S.normalize(demand));
 });
 
 test('stripPii preserves generic greeting words, dates and IP addresses', () => {
