@@ -107,3 +107,7 @@ console.log('✓ 00-prefixed international number after a label removed');
 assert.strictEqual(X.redactText('Numbers:\n-07700900123\n-+447700900123'), 'Numbers:\n-[phone number removed]\n-[phone number removed]');
 assert.strictEqual(X.redactText('নম্বর-+8801712345678 নম্বর-01712345678'), 'নম্বর-[phone number removed] নম্বর-[phone number removed]');
 console.log('✓ phones after bullet hyphens and Bangla-word hyphens removed');
+
+// 00 + at most 15 digits is the longest international number; an 18-digit labelled reference stays.
+assert.strictEqual(X.redactText('Tracking #001234567890123456'), 'Tracking #001234567890123456');
+console.log('✓ 18-digit 00-led tracking reference kept');
