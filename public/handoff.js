@@ -69,9 +69,9 @@
       if (digits(m) < 7) return m;
       // Keep a leading date or order ID; still remove a number that follows it.
       const isId = str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 32), at));
-      // More than 15 digits (E.164 max) cannot be one phone number: keep the whole reference, e.g. 123-4567890-1234567.
+      // More than 15 digits (E.164 max) cannot be one phone number: keep the whole reference (e.g. 123-4567890-1234567) unless one group alone is phone-length.
       const whole = isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]+)*/);
-      const id = whole && digits(whole[0]) > 15 ? whole : isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]{1,6}(?![\d০-৯]))*/);
+      const id = whole && digits(whole[0]) > 15 && whole[0].split(/[-.]/).every(g => g.length < 10) ? whole : isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]{1,6}(?![\d০-৯]))*/);
       // A national-format phone ("Delivery #07700900123", "#01712345678") is removed even after a reference label.
       const d = m.match(DATE) || (id && !(/^[0০]/.test(id[0]) && digits(id[0]) >= 10 && digits(id[0]) <= 11) && id); if (!d) return PH.phone;
       const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
