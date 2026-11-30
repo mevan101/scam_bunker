@@ -41,6 +41,10 @@ function create({ llm, provider, perMinute = +process.env.AI_RATE_PER_MIN || 30,
 function omniroute(env = process.env) {
   const key = env.OMNIROUTE_API_KEY; if (!key) return null;
   const base = (env.OMNIROUTE_URL || 'http://localhost:20128/v1').replace(/\/+$/, ''), m = env.OMNIROUTE_MODEL || 'auto';
+  let u; try { u = new URL(base); } catch { u = null; }
+  if (!u || !/^https?:$/.test(u.protocol) || (u.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname))) {
+    console.warn('OMNIROUTE_URL must be https:// (plain http:// only for localhost); OmniRoute not used.'); return null;
+  }
   return { kind: 'openai', label: `OmniRoute (${m})`, base, key, leadModel: env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: env.LLM_VISION === '1' };
 }
 

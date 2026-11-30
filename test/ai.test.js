@@ -164,6 +164,7 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.strictEqual(SA.omniroute({}), null, 'server mode: no key, no OmniRoute (never probed)');
   assert.deepStrictEqual(SA.omniroute({ OMNIROUTE_API_KEY: 'k' }), { kind: 'openai', label: 'OmniRoute (auto)', base: 'http://localhost:20128/v1', key: 'k', leadModel: 'auto', agentModel: 'auto', vision: false });
   assert.strictEqual(SA.omniroute({ OMNIROUTE_API_KEY: 'k', OMNIROUTE_URL: 'https://omni.example.org/v1/', OMNIROUTE_MODEL: 'free-combo' }).base, 'https://omni.example.org/v1');
+  const warn = console.warn; console.warn = () => { }; assert.strictEqual(SA.omniroute({ OMNIROUTE_API_KEY: 'k', OMNIROUTE_URL: 'http://omni.example.org/v1' }), null, 'remote gateway must be https'); console.warn = warn;
   console.log('✓ omniroute: first preset, auto model, https-only remote, models picker, server detection only with a key');
 
   // ---------- Rate limiter ----------
