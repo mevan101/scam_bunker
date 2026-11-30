@@ -49,6 +49,7 @@ const sig = [
   ['account-recovery-help', 'Hey, I sent a code to your phone by mistake, can you forward it to me?'],
   ['loan-harassment', 'Repay today or we will send your morphed photos to all your contacts'],
   ['bn-loan-harassment', 'লোনের টাকা আজকে না দিলে আপনার ছবি এডিট করে সব কন্টাক্টে পাঠিয়ে দিব'],
+  ['bn-job-fee', 'বিদেশে চাকরির ভিসা রেডি। মেডিকেল ও প্রসেসিং ফি ৮,৫০০ টাকা আজই এই নম্বরে বিকাশ করুন, তারপর ফ্লাইট কনফার্ম হবে।'],
   ['bn-customs', 'আপনার নামে একটি গিফট পার্সেল এসেছে, এয়ারপোর্টে কাস্টমস ফি ১৫০০০ টাকা বিকাশ করুন'],
   ['double-crypto', 'Send 0.1 BTC to the address and you will get double back'],
   ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
