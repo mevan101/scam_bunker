@@ -23,7 +23,7 @@ module.exports = [
   { id: 'bn-wrong-number-invest',
     pos: ['দুঃখিত, ভুল নম্বরে মেসেজ চলে গেছে। আপনি কি ট্রেডিং করেন? আমার মেন্টর অনেক লাভ দেখিয়েছে।',
       'Sorry vul number e msg gelo. Apni ki crypto trading koren?',
-      'Oh bhul nombor! Btw ami forex e protidin profit kori.'],
+      'Oh bhul nombor! Btw ami forex e protidin profit kori.', 'Sorry wrong number. আপনি কি ট্রেডিং করেন? আমার মামা প্রতিদিন লাভ করেন।', 'Wrong number, sorry! Apni ki crypto trading koren?'],
     neg: ['ভুল নম্বরে ফোন চলে গিয়েছিল, দুঃখিত।', 'Sorry wrong number, ami Karim ke khujchilam.', 'ভুল নম্বর দিয়েছিলাম, ঠিকটা পাঠালাম।'] },
   { id: 'bn-pay-to-withdraw',
     pos: ['আপনার লাভ তুলতে হলে আগে ২০% ট্যাক্স জমা দিতে হবে।',
