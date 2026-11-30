@@ -259,7 +259,7 @@
       'Guaranteed, daily or "double" profit (Bangla / Banglish)', { id: 'bn-guaranteed-profit', lang: 'bn', advice: 'dont_pay', unless: any(BN_WARNING, bn(String.raw`(নিশ্চয়তা নেই|গ্যারান্টি নেই|\bno guarantee\b|\bguarantee (nai|nei)\b|সঞ্চয়পত্র|এফডিআর|ডিপিএস|স্থায়ী আমানত|ব্যাংক|\bfdr\b|\bdps\b|\bbank\b)`)), unlessScope: 'message',
       plain: 'It promises guaranteed, daily or doubled profit. No real investment can promise that; these offers take deposits and then block withdrawals.',
       plainBn: 'নিশ্চিত, প্রতিদিন বা দ্বিগুণ লাভের প্রতিশ্রুতি দেওয়া হচ্ছে। আসল বিনিয়োগে কেউ এমন নিশ্চয়তা দিতে পারে না।' }],
-    ['Romance / pig-butchering', 30, bn(String.raw`(ভুল নম্বরে|ভুল নাম্বারে|ভুল করে মেসেজ|ভুলে মেসেজ|\b(vul|bhul|vule|bhule) (number|nambar|nombor)\b|\bwrong number\b)[^]{0,200}?(ট্রেডিং|ট্রেড|বিনিয়োগ|ইনভেস্ট|ক্রিপ্টো|বিটকয়েন|লাভ|প্রফিট|মেন্টর|\btrad(e|ing)\b|\binvest\w*\b|\bcrypto\b|\bbitcoin\b|\bprofit\b|\bmentor\b|\bforex\b|\busdt\b)`),
+    ['Romance / pig-butchering', 30, bn(String.raw`(ভুল নম্বরে|ভুল নাম্বারে|ভুল করে মেসেজ|ভুলে মেসেজ|\b(vul|bhul|vule|bhule) (number|nambar|nombor)\b)[^]{0,200}?(ট্রেডিং|ট্রেড|বিনিয়োগ|ইনভেস্ট|ক্রিপ্টো|বিটকয়েন|লাভ|প্রফিট|মেন্টর|\btrad(e|ing)\b|\binvest\w*\b|\bcrypto\b|\bbitcoin\b|\bprofit\b|\bmentor\b|\bforex\b|\busdt\b)`),
       '"Wrong number" opener that turns to trading or profit (Bangla / Banglish)', { id: 'bn-wrong-number-invest', lang: 'bn', advice: 'verify_person',
       plain: 'A stranger messages a "wrong number" and then talks about trading or profit. This is how pig-butchering investment scams start.',
       plainBn: '"ভুল নম্বরে মেসেজ" দিয়ে শুরু করে ট্রেডিং বা লাভের কথা বলা হচ্ছে। এভাবেই বিনিয়োগ প্রতারণা শুরু হয়।' }],
