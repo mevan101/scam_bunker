@@ -191,6 +191,7 @@
   function classifierHtml() {
     const s = state.classifier, r = current && current.aiLocal;
     if (!supported) return '<p class="ail-meta">This browser cannot run the on-device AI model (it needs Web Workers and WebAssembly).</p>';
+    if (current && !String(current.text || '').trim()) return '<p class="ail-meta">The deeper check reads message text. This check has no text to read.</p>';
     if (s === 'off' || (s === 'ready' && !current.aiLocalAsked && !r)) return `<p class="s-sec-lede">A small AI model can read the message on your device as an extra check. It never decides the result on its own.</p>${s === 'ready' ? `<div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-classifier">Deeper check (runs on this device)</button></div>` : offerHtml(CLASSIFIER, `Deeper check (downloads ${CLASSIFIER.mb} MB once, runs on this device)`)}`;
     if (s === 'loading' || (s === 'ready' && !r && !current.aiLocalError)) return s === 'loading' ? loadingHtml('classifier') : '<p class="ail-meta" role="status">The AI model is reading the message…</p>';
     if (s === 'error') return `<p class="ail-meta" role="alert">The model could not be loaded: ${esc(state.error.classifier || 'network error')}. The rule-based check above is complete without it.</p><div class="ail-row"><button type="button" class="ghost s-btn" data-ail="on-classifier">Try again</button></div>`;
