@@ -1,0 +1,7 @@
+{
+  "_comment": "Hard gate for .github/workflows/bench.yml. Only our committed invented corpora are gated; external datasets are report-only. Floors sit just under the rule engine's baseline on main: raise them when a PR improves the numbers. regression = allowed change against the PR base branch, absolute (0.005 = 0.5 points).",
+  "corpora": {
+    "invented": { "minF1": 0.60, "maxFpr": 0.01, "maxGenuineFalseAlarmRate": 0.02 }
+  },
+  "regression": { "maxF1Drop": 0.005, "maxFprRise": 0.002 }
+}

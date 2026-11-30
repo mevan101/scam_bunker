@@ -82,7 +82,7 @@
         <div class="os-grid2">
           <label class="field"><span>Display name / alias</span><input type="text" name="name" value="${esc(s?.name || '')}" placeholder="e.g. “Jessica the trader”" autocomplete="off"></label>
           <label class="field"><span>Other aliases <span class="os-hint">comma separated</span></span><input type="text" name="aliases" value="${esc((s?.aliases || []).join(', '))}" autocomplete="off"></label>
-          ${FIELD_TYPES.map(([name, type, label, hint]) => `<label class="field"><span>${label} <span class="os-hint">${hint}</span></span><textarea name="${name}" rows="3" spellcheck="false">${esc(fieldValue(s, type))}</textarea></label>`).join('')}
+          ${FIELD_TYPES.map(([name, type, label, hint]) => `<label class="field"><span>${label} <span class="os-hint">${type === 'handle' && SB.isStatic() ? 'One per line. Linked to cases only' : hint}</span></span><textarea name="${name}" rows="3" spellcheck="false">${esc(fieldValue(s, type))}</textarea></label>`).join('')}
           <label class="field"><span>Notes</span><textarea name="notes" rows="3">${esc(s?.notes || '')}</textarea></label>
         </div>
         ${extra.length ? `<div class="muted">Also linked from cases: ${extra.map(i => `<span class="tag">${esc(i.type)}</span> ${esc(i.label)}`).join(' · ')}</div>` : ''}
@@ -160,10 +160,10 @@
   async function runChecks(id) {
     if (state.running) return;
     const s = getSubject(id); if (!s) return;
-    const handles = s.indicators.filter(i => i.type === 'handle').map(i => i.key.slice(7));
+    const handles = SB.isStatic() ? [] : s.indicators.filter(i => i.type === 'handle').map(i => i.key.slice(7));
     const domains = s.indicators.filter(i => i.type === 'domain').map(i => i.key.slice(7)).slice(0, MAX_LOOKUPS);
     const wallets = s.indicators.filter(i => i.type === 'wallet').slice(0, MAX_LOOKUPS);
-    if (!handles.length && !domains.length && !wallets.length) { toast('Add a username, domain or wallet first'); return; }
+    if (!handles.length && !domains.length && !wallets.length) { toast(SB.isStatic() ? 'Add a domain or wallet first' : 'Add a username, domain or wallet first'); return; }
     state.running = true;
     const btn = $('#os-run'); if (btn) { btn.disabled = true; btn.textContent = 'Checking…'; }
     const out = $('#os-results');
@@ -216,7 +216,6 @@
   async function sweep(id, username, out) {
     let sec = $(`section[data-user="${CSS.escape(username)}"]`, out);
     if (!sec) { sec = document.createElement('section'); sec.className = 'os-section'; sec.dataset.user = username; out.prepend(sec); }
-    if (SB.isStatic()) { sec.innerHTML = `<h4>Username <code>${esc(username)}</code></h4>${localSweepHtml()}`; return; }
     sec.innerHTML = `<h4>Username <code>${esc(username)}</code></h4><p class="os-sum" role="status">Starting…</p>`;
     const results = [];
     try {
@@ -249,9 +248,6 @@
     }
   }
 
-  // Platforms send no CORS headers, so a browser page cannot read their answers: the sweep needs the local server.
-  const localSweepHtml = () => direct ? direct.localAppHtml(esc, 'Username sweep', 'Checking a username across ~60 platforms needs the Scam Bunker server, because the platforms do not let other websites read their pages. Domain and wallet checks still run here.')
-    : '<p class="os-sum">The username sweep needs the local app.</p>';
   const summaryLine = (sum, total) => `${total} platforms · ${sum.found || 0} found · ${sum.not_found || 0} not found · ${sum.unknown || 0} unknown · ${sum.blocked || 0} blocked`;
   function usernameSectionHtml(username, results, at, live) {
     const sum = results.reduce((a, x) => (a[x.status] = (a[x.status] || 0) + 1, a), {});
@@ -311,8 +307,6 @@
   function findingsHtml(s) {
     const f = s.findings || {}; const parts = [];
     Object.entries(f.usernames || {}).forEach(([u, x]) => parts.push(`<section class="os-section" data-user="${esc(u)}">${usernameSectionHtml(u, x.results || [], x.at, false)}</section>`));
-    if (SB.isStatic()) (s.indicators || []).filter(i => i.type === 'handle').map(i => i.key.slice(7)).filter(u => !Object.hasOwn(f.usernames || {}, u)).slice(0, MAX_USERNAMES)
-      .forEach(u => parts.push(`<section class="os-section" data-user="${esc(u)}"><h4>Username <code>${esc(u)}</code></h4>${localSweepHtml()}</section>`));
     const ds = Object.values(f.domains || {}), ws = Object.values(f.wallets || {});
     if (ds.length) parts.push(`<section class="os-section" id="os-domains"><h4>Domains (RDAP)</h4>${ds.map(domainCard).join('')}</section>`);
     if (ws.length) parts.push(`<section class="os-section" id="os-wallets"><h4>Wallets (public ledgers)</h4>${ws.map(walletCard).join('')}</section>`);
@@ -424,7 +418,7 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
     sec.className = 'os-attach';
     sec.innerHTML = `<h3>Link to a subject</h3>
       <p class="muted">${linked.length ? `Already connected to: ${linked.map(s => `<b>${esc(s.name)}</b>`).join(', ')}. ` : ''}Add this case's identifiers to a subject file to build an offender dossier across cases and platforms.</p>
-      ${inds.length ? `<fieldset style="border:0;padding:0;margin:0"><legend class="sr-only">Identifiers to add</legend><div class="os-inds">${inds.map((i, n) => `<label><input type="checkbox" value="${esc(i.key)}" checked id="os-ind-${n}"> <span class="tag">${esc(i.type)}</span> ${esc(i.label)}</label>`).join('')}</div></fieldset>` : '<p class="empty">This case has no identifiers to link, but you can still attach the case itself.</p>'}
+      ${inds.length ? `<fieldset style="border:0;padding:0;margin:0"><legend class="sr-only">Identifiers to add</legend><div class="os-inds">${inds.map((i, n) => `<label><input type="checkbox" value="${esc(i.key)}" checked id="os-ind-${n}"> <span class="tag">${esc(i.type)}</span> ${esc(i.label)}</label>`).join('')}</div></fieldset>` : '<p class="muted">This case has no identifiers to link, but you can still attach the case itself.</p>'}
       <div class="os-bar"><label class="sr-only" for="os-attach-subject">Subject file</label>
         <select id="os-attach-subject">${subjects.map(s => `<option value="${esc(s.id)}" ${linked[0]?.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}<option value="">+ New subject</option></select>
         <button type="button" class="primary sm" id="os-attach-go">Add indicator to subject</button>
