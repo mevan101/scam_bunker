@@ -316,21 +316,33 @@
   const refreshKeepFocus = (sel) => { const inSimple = !!document.activeElement?.closest('.fb-simple'); refresh(); const scope = inSimple ? simpleResult : $('#fb-inv'); scope?.querySelector(sel)?.focus(); };
 
   function rerender(c) { SB.renderAll(); SB.addReasons?.(c, []); }
+  const pick = v => ({ verdict: v.verdict, risk: v.risk, headline: v.headline });
+  // app.js saves the case before sb:case-complete; keep Case files in step with the adjustment (and its undo).
+  function patchSaved(c) {
+    const list = SB.store.get('scambunker.cases', []), x = list.find(i => i.id === c.id); if (!x) return;
+    const v = verdictOf(c);
+    Object.assign(x, { verdict: v.verdict, risk: v.risk, headline: v.headline, local: c.local, final: c.final || null });
+    if (c.feedbackAdjust) x.feedbackAdjust = c.feedbackAdjust; else delete x.feedbackAdjust;
+    SB.store.set('scambunker.cases', list);
+  }
   function applySafeMatch(c) {
     if (!c || c.feedbackAdjust) return;
     const m = findSafeMatch(store.all(), c); if (!m) return;
     const v = verdictOf(c), d = demote(v); if (!d) return;
-    c.feedbackAdjust = { at: m.at, from: m.id, original: { verdict: v.verdict, risk: v.risk, category: v.category }, to: d.verdict };
-    if (c.final) c.final = d; else c.local = d;
+    const tgt = c.final ? 'final' : 'local';
+    c.feedbackAdjust = { at: m.at, from: m.id, original: { verdict: v.verdict, risk: v.risk }, originals: { [tgt]: pick(v) }, to: d.verdict, toRisk: d.risk };
+    c[tgt] = d;
     SB.addReasons?.(c, [{ weight: 'info', text: `You said a message exactly like this was safe, so we lowered the warning one step. This only applies on this device.`, source: 'feedback' }]);
     SB.renderAll();
   }
   function undoAdjust(c) {
     const a = c?.feedbackAdjust; if (!a) return;
     store.remove(a.from);
-    const tgt = c.final ? 'final' : 'local'; c[tgt] = { ...c[tgt], verdict: a.original.verdict, risk: a.original.risk };
+    // Restore exactly what was lowered: an agent verdict that was never lowered is left alone.
+    for (const [k, o] of Object.entries(a.originals || {})) if (c[k]) c[k] = { ...c[k], ...o };
     c.simpleReasons = (c.simpleReasons || []).filter(r => r.source !== 'feedback');
     delete c.feedbackAdjust;
+    patchSaved(c);
     rerender(c); refresh(); SB.toast('Done. Your earlier “safe” answer was removed');
   }
 
@@ -339,8 +351,10 @@
   document.addEventListener('sb:case-complete', e => {
     const c = e.detail; if (!c) return;
     // An agent verdict arrived after the local one was lowered: lower it the same way.
-    if (c.feedbackAdjust && c.final && c.final.verdict === c.feedbackAdjust.original.verdict) { const d = demote(c.final); if (d) { c.final = d; c.feedbackAdjust.to = d.verdict; rerender(c); } }
-    else if (!c.feedbackAdjust) applySafeMatch(c);
+    const a = c.feedbackAdjust;
+    if (a && c.final && !a.originals.final && c.final.verdict === a.original.verdict) { const d = demote(c.final); if (d) { a.originals.final = pick(c.final); c.final = d; a.to = d.verdict; a.toRisk = d.risk; rerender(c); } }
+    else if (!a) applySafeMatch(c);
+    if (c.feedbackAdjust) patchSaved(c);
     placeInv();
   });
 
