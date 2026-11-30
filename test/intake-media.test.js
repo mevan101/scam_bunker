@@ -152,7 +152,8 @@ ok('the image text and QR link never become the shell input (they would be sent 
 });
 ok('screenshot lines wrapped mid-sentence are joined before the rule engine reads them', () => {
   assert.strictEqual(M.unwrapOcr('To withdraw, you must first pay\na withdrawal fee of 300 USDT\nto unlock your funds.'), 'To withdraw, you must first pay a withdrawal fee of 300 USDT to unlock your funds.');
-  assert.strictEqual(M.unwrapOcr('Parking Notice:\nYour fee is unpaid.\nPay now\n\nCafe Example'), 'Parking Notice:\nYour fee is unpaid.\nPay now\n\nCafe Example');
+  assert.strictEqual(M.unwrapOcr('To withdraw, you must first pay\n\na withdrawal fee\n\nto unlock it.'), 'To withdraw, you must first pay a withdrawal fee to unlock it.');
+  assert.strictEqual(M.unwrapOcr('Parking Notice:\nYour fee is unpaid.\n\nPay now'), 'Parking Notice:\nYour fee is unpaid.\nPay now');
 });
 
 ok('lookups say what they send, and where', () => {
