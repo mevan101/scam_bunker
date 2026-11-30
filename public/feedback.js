@@ -73,8 +73,8 @@
       let s; try { s = decodeURIComponent(seg); } catch { s = seg; }
       if (/@/.test(s) && /\.[a-z]{2,}$/i.test(s)) { bump('email'); return P.email; }
       if (social && i === 1 && digitCount(s) >= 7) { bump('phone'); return P.phone; }
-      if (social && i === 1 && !/^(groups?|pages?|profile\.php|watch|share|joinchat|channel|c|in|p|reel|status|events?|marketplace|messages?)$/i.test(s)) { bump('handle'); return P.handle; }
-      if (social && /^@/.test(s)) { bump('handle'); return P.handle; }
+      // On social sites every path part that is not a fixed section name (/in/, /groups/, /watch …) names a person or account.
+      if (social && !/^(groups?|pages?|profile\.php|watch|shorts|share|joinchat|channel|c|in|company|p|reel|reels|status|posts?|events?|marketplace|messages?|videos?|photos?|story\.php|permalink\.php|s|r|t)$/i.test(s)) { bump(digitCount(s) >= 7 ? 'id' : 'handle'); return digitCount(s) >= 7 ? P.id : P.handle; }
       if (digitCount(s) >= 7) { bump('id'); return P.id; }
       if (s.length >= 16 && /\d/.test(s) && /[a-z]/i.test(s)) { bump('id'); return P.id; }
       return seg;
