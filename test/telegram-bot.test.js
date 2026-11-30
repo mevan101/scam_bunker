@@ -78,7 +78,7 @@ test('a forwarded Bangla message keeps an English user\'s language; hidden text 
   const { b, api } = bot([[fwd]]);
   await b.pollOnce();
   const t = api.sent()[0].text;
-  assert.match(t, /^(Danger|Warning|Looks OK|Not sure): /, 'answered in English');
+  assert.match(t, /^(Danger|Warning|No known pattern|Not sure): /, 'answered in English');
   assert.match(t, /192\.0\.2\.7|IP address/, 'the hidden link was checked');
   assert.strictEqual(pickLang({ languageCode: '', text: BN_SCAM }), 'bn');
   assert.strictEqual(pickLang({ languageCode: 'en', text: BN_SCAM, forwarded: true }), 'en');
@@ -89,13 +89,13 @@ test('a bare link is checked as a link; a forwarded "/start…" message is check
   const bare = engine.check({ text: 'paypa1-login.top', languageCode: 'en' }).reply;
   const web = engine.check({ text: '', links: ['https://paypa1-login.top'], languageCode: 'en' }).reply;
   assert.strictEqual(bare.split('\n')[0], web.split('\n')[0], 'same verdict as the website link intake');
-  assert.ok(!/^Looks OK/.test(bare), 'the .top link is flagged');
-  assert.match(engine.check({ text: 'https://www.google.com.', languageCode: 'en' }).reply, /^Looks OK/, 'a full stop after a link is not part of it');
+  assert.ok(!/^No known pattern/.test(bare), 'the .top link is flagged');
+  assert.match(engine.check({ text: 'https://www.google.com.', languageCode: 'en' }).reply, /^No known pattern/, 'a full stop after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://[2001:db8::1]', languageCode: 'en' }).reply, /malformed|not a valid/i, 'an IPv6 host keeps its closing bracket');
-  assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top]', languageCode: 'en' }).reply, /^Looks OK/, 'a stray bracket after a link is not part of it');
+  assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top]', languageCode: 'en' }).reply, /^No known pattern/, 'a stray bracket after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top/x?ref=facebook.com', languageCode: 'en' }).reply, /Facebook/, 'the platform comes from the host, not the query');
   const weak = engine.check({ text: 'Congratulations! You won a prize.', languageCode: 'en' }).reply;
-  assert.match(weak, /A few warning signs/, 'a rule hit under the warning line is not called "no warning signs"');
+  assert.match(weak, /We found a warning sign/, 'a rule hit under the warning line is not called "no warning signs"');
   assert.doesNotMatch(weak, /weak/i, 'nor called weak: the hit itself can be strong');
   assert.doesNotMatch(weak, /None of the scam/);
   const { b, api } = bot([[msg(15, '/start ' + EN_SCAM, { forward_origin: { type: 'hidden_user', sender_user_name: 'X', date: 0 } })]]);

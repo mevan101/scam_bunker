@@ -14,8 +14,9 @@
   // Verdict → tone + sentence (key "verdict.<slug>"). Tone always ships with an icon and words, never colour alone.
   const VERDICTS = Object.fromEntries(Object.entries({
     'Scam': 'danger', 'Likely scam': 'danger', 'Suspicious': 'warn', 'Misleading / manipulated': 'warn', 'Coordinated / inauthentic': 'warn',
-    'AI-generated content': 'warn', 'Edited image': 'warn', 'Likely legitimate': 'ok', 'No strong red flags': 'ok', 'Insufficient evidence': 'info',
+    'AI-generated content': 'warn', 'Edited image': 'warn', 'Likely legitimate': 'none', 'No strong red flags': 'none', 'Insufficient evidence': 'info',
   }).map(([v, tone]) => [v, { tone, key: `verdict.${slug(v)}`, get title() { return t(this.key); } }]));
+  // 'none' = no known pattern matched: a neutral tone, never a green "safe" one.
   const toneWord = tone => t(`tone.${tone}`);
 
   // Rule categories (public/scam.js) → what the scheme is ("scheme.<slug>") and why it matters ("why.<slug>").
@@ -52,10 +53,16 @@
   const RANK = { proof: 0, strong: 1, moderate: 2, info: 3, weak: 4, ok: 5 };
   const short = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+  // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1).
+  const ALARMING = ['proof', 'strong', 'moderate'];
+  const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
   function verdictCopy(v, c) {
+    if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
+      const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk), rw = riskWord(risk);
+      return { tone: WARNING_SIGN.tone, toneWord: toneWord(WARNING_SIGN.tone), title: t('verdict.warning-sign'), sub: t('sub.warningSign'), risk, riskWord: rw, riskLabel: riskLabel(rw) };
+    }
     const base = VERDICTS[v.verdict] || { tone: 'info', title: v.verdict || t('verdict.checked') };
     const sch = scheme(v.category) || scheme(c?.heuristics?.category);
-    const weak = base.tone === 'ok' && (c?.heuristics?.hits || []).length > 0; // a rule fired (maybe a strong one), but the score stays below the warning line
     const sub = {
       danger: (sch ? t('sub.matches', { scheme: sch }) + ' ' : '') + t('sub.danger'),
       warn: v.verdict === 'Suspicious' ? (sch ? t('sub.signsOf', { scheme: sch }) + ' ' : '') + t('sub.suspicious')
@@ -64,11 +71,11 @@
         : v.verdict === 'AI-generated content' ? t('sub.ai')
         : v.verdict === 'Edited image' ? t('sub.edited')
         : t('sub.warn'),
-      ok: weak ? t('sub.okSome') : t('sub.ok'),
+      none: t('sub.none'),
       info: t('sub.info'),
     }[base.tone];
     const rw = riskWord(v.risk);
-    return { tone: base.tone, toneWord: toneWord(base.tone), title: weak ? t('verdict.some') : base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
+    return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
   }
 
   // Plain reasons, strongest first, each quoting the exact words or detail it is about.
@@ -155,7 +162,8 @@
     (h.entities?.phones || []).slice(0, 1).forEach(p => add(t('check.phone', { phone: p }), `https://www.google.com/search?q=${encodeURIComponent(`"${p}" scam`)}`, t('check.phone.how')));
     (h.entities?.wallets || []).slice(0, 1).forEach(w => add(t('check.wallet'), w.explorer, t('check.wallet.how')));
     (h.entities?.handles || []).slice(0, 1).forEach(x => add(t('check.handle', { handle: x }), `https://www.google.com/search?q=${encodeURIComponent(`"${x}" scam`)}`, t('check.handle.how')));
-    const claim = String(c.text || '').replace(/https?:\S+/g, '').replace(/[#@]\w+/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?।])\s/).sort((a, b) => b.length - a.length)[0];
+    const minWords = root.DeduceHeuristics?.SHORT_INPUT_WORDS || 6, words = root.DeduceHeuristics?.wordCount || (s => String(s).split(/\s+/).filter(Boolean).length);
+    const claim = String(c.text || '').replace(/https?:\S+/g, '').replace(/[#@]\w+/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?।])\s/).filter(x => words(x) >= minWords).sort((a, b) => b.length - a.length)[0];
     if (claim && (v.verdict === 'Misleading / manipulated' || !['Scam', 'Likely scam'].includes(v.verdict))) add(t('check.factcheck'), `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(short(claim, 90).replace(/…$/, ''))};hl=${lang()}`, t('check.factcheck.how'));
     return out;
   }
@@ -178,7 +186,7 @@
   // Run fn with the wording in another language (the bot answers each user in theirs), then switch back.
   function withLang(l, fn) { const I = root.ScamBunkerI18n, prev = I && I.lang(); if (I) I.use(l); try { return fn(); } finally { if (I) I.use(prev); } }
 
-  const api = { I18N, t, tx, lang, has, slug, VERDICTS, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, withLang };
+  const api = { I18N, t, tx, lang, has, slug, VERDICTS, WARNING_SIGN, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, withLang };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ScamBunkerPlain = api;
 })();

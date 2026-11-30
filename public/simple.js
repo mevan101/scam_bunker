@@ -8,7 +8,7 @@
   // =====================================================================================
   // 1. Plain-language copy: public/shared/plain-words.js (shared with the Telegram bot in bots/telegram/)
   // =====================================================================================
-  const { I18N, t, tx, lang, has, slug, VERDICTS, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText } = root.ScamBunkerPlain;
+  const { I18N, t, tx, lang, has, slug, VERDICTS, WARNING_SIGN, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText } = root.ScamBunkerPlain;
 
   // Built-in intake adapters. Others (OCR, QR, email headers, phone) register through ScamBunker.registerIntake;
   // their label is translated when the locale has "intake.<id>".
@@ -28,7 +28,7 @@
     return score > 0.5 ? best : null;
   }
 
-  root.ScamBunkerSimple = { VERDICTS, slug, plainFor, riskWord, plainLinkFlag, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, pickIntake, intakeLabel, BUILTIN_INTAKES };
+  root.ScamBunkerSimple = { VERDICTS, WARNING_SIGN, slug, plainFor, riskWord, plainLinkFlag, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, pickIntake, intakeLabel, BUILTIN_INTAKES };
   if (typeof document === 'undefined' || !root.ScamBunker) return; // tests / no app
 
   // =====================================================================================
@@ -136,6 +136,7 @@
     awaiting = 0; stopChecking(); render(c, { reveal: mode === 'simple' });
   });
   document.addEventListener('sb:case-complete', e => { if (e.detail === SB.current) render(e.detail); });
+  document.addEventListener('sb:handoff', e => { if (e.detail?.case === SB.current) render(SB.current); });
 
   let lastError = null;
   function showError(msg) {
@@ -152,7 +153,7 @@
   const ICON = {
     danger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 2.5h7.4l5.3 5.3v7.4l-5.3 5.3H8.3L3 15.2V7.8z"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>',
     warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 22 20.5H2z"/><path d="M12 9.5v5M12 17.6v.1"/></svg>',
-    ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.3 2.9 2.9 5.6-6"/></svg>',
+    none: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.6v.1"/></svg>',
     ext: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3 7.5 8.5"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
@@ -205,8 +206,9 @@
           <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
           <button type="button" class="ghost s-btn" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
+        ${SB.aiFooter ? SB.aiFooter(c) : ''}
         </div>
-        <p class="s-quiet">${esc(t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
+        <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>`;
     if (reveal) {
       const h = $('#s-verdict-h');

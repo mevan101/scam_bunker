@@ -212,7 +212,7 @@ How I want you to work:
         risk = Math.max(risk, f.ai.verdict === 'confirmed' ? 72 : 58);
         if (!['Scam', 'Likely scam'].includes(verdict)) { verdict = 'AI-generated content'; category = f.ai.generators[0] || 'Synthetic image'; }
       }
-      else if (!c.text && !c.url) {
+      else if (h.verdict === 'Insufficient evidence') {
         if (f.editors.length || f.notes.length) { verdict = 'Edited image'; category = f.editors[0] ? `Processed in ${f.editors[0]}` : 'Metadata anomaly'; }
         else if (f.ai.verdict === 'possible') { verdict = 'Suspicious'; category = 'Possible AI image'; }
         else { verdict = 'No strong red flags'; category = Object.keys(f.exif).length ? 'Camera original' : 'Metadata stripped'; }
@@ -408,18 +408,17 @@ How I want you to work:
   }
 
   // ---------- claude.ai handoff (no API key needed) ----------
-  async function handoff() {
+  // Nothing leaves the device until the person presses "Send" in the consent dialog (public/handoff.js).
+  async function handoffPrompt(c, { redact } = {}) {
+    let body = { hasImage: !!c.forensics, case: { persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown || null, corroboration: c.corroboration, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras } };
+    if (redact) body = { ...body, case: window.ScamBunkerHandoff.redactDeep(body.case) };
+    // Built in the browser in both modes (same public/shared/prompt.js as /api/prompt), so the preview sends nothing anywhere.
+    return window.ScamBunkerPrompt.buildHandoffPrompt(body, window.ScamBunkerClaims?.caseFileSections);
+  }
+  function handoff() {
     const c = current; if (!c) return;
-    let prompt;
-    try {
-      const body = { hasImage: !!c.forensics, case: { persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown || null, corroboration: c.corroboration, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras } };
-      // Same prompt either way: the server and the browser share public/shared/prompt.js.
-      ({ prompt } = server.static ? { prompt: window.ScamBunkerPrompt.buildHandoffPrompt(body, window.ScamBunkerClaims?.caseFileSections) } : await post('/api/prompt', body));
-    } catch (e) { toast('Could not build the prompt: ' + e.message); return; }
-    let copied = false; try { await navigator.clipboard.writeText(prompt); copied = true; } catch { }
-    const short = prompt.length < 7000;
-    window.open(short ? 'https://claude.ai/new?q=' + encodeURIComponent(prompt) : 'https://claude.ai/new', '_blank', 'noopener');
-    toast(short ? (c.forensics ? 'Opened in Claude. Attach the image there too, so Claude can examine it' : 'Opened in Claude') : copied ? 'Case copied. Paste it into the new Claude chat (⌘V)' + (c.forensics ? ', then attach the image' : '') : 'Clipboard blocked. Use Copy summary instead');
+    if (!window.ScamBunkerHandoff?.confirm) { toast('Could not open the send dialog. Use Copy summary instead'); return; }
+    window.ScamBunkerHandoff.confirm({ case: c, build: o => handoffPrompt(c, o) });
   }
   document.addEventListener('click', e => { if (e.target.closest('[data-handoff]')) handoff(); });
 

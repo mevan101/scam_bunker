@@ -35,6 +35,8 @@ async function detectProvider() {
     const m = process.env.LLM_MODEL || process.env.DEDUCE_AGENT_MODEL || '';
     Object.assign(provider, { kind: 'openai', label: new URL(LLM_BASE_URL).hostname, base: LLM_BASE_URL, key: LLM_API_KEY,
       leadModel: process.env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: process.env.LLM_VISION === '1' });
+  } else if (require('./server/ai').omniroute()) {
+    Object.assign(provider, require('./server/ai').omniroute());
   } else {
     try {
       const r = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(1500) });
@@ -82,7 +84,7 @@ async function llm({ lead = false, system, content, maxTokens = 1800 }) {
     const r = await fetch(`${provider.base}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(provider.key ? { Authorization: `Bearer ${provider.key}` } : {}) },
       body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: parts.length === 1 ? parts[0].text : parts }] }),
-      signal: AbortSignal.timeout(300000),
+      signal: AbortSignal.timeout(300000), redirect: 'error', // never follow a gateway's redirect to another address
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j?.error?.message || j?.error || `${provider.label} ${r.status}`);
@@ -105,6 +107,7 @@ async function claude({ model, system, content, maxTokens = 1800 }) {
 }
 
 const caseFileText = (c) => sharedCaseFileText(c, factcheck.caseFileSections);
+const ai = require('./server/ai').create({ llm: (o) => llm(o), provider: () => provider });
 
 // ---------- Routes ----------
 async function handleAgent(req, res) {
@@ -233,6 +236,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/prompt') return await handlePrompt(req, res);
     if (req.method === 'POST' && u.pathname === '/api/fetch') return await handleFetch(req, res);
     if (req.method === 'POST' && u.pathname === '/api/search') return await handleSearch(req, res);
+    if (req.method === 'POST' && ai.routes[u.pathname]) return send(res, 200, await ai.routes[u.pathname](await readBody(req, 256 * 1024)));
     if (req.method === 'POST' && osint.routes[u.pathname]) return await osint.routes[u.pathname](await readBody(req, 64 * 1024), res, send);
     if (req.method === 'POST' && factcheck.routes[u.pathname]) return send(res, 200, await factcheck.routes[u.pathname](await readBody(req)));
     if (req.method === 'POST' && u.pathname === '/api/events/extract') return send(res, 200, await events.extractFromUrl((await readBody(req)).url));

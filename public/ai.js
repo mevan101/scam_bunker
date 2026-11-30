@@ -1,0 +1,210 @@
+// Scam Bunker — AI provider registry and ensemble (docs/PRODUCT.md "AI in the platform").
+// Providers (on-device, browser-direct cloud, the local server) register here; the rule engine stays the explanation
+// of record. AI scores are added as clearly labelled extra reasons and never as the only reason for a scam verdict.
+// Pure helpers are exported as window.ScamBunkerAI for tests; the live registry is ScamBunker.ai.
+(() => {
+  const root = typeof window !== 'undefined' ? window : globalThis;
+  const KINDS = ['local', 'cloud'];
+  const rank = p => p.kind === 'local' ? 0 : p.via === 'server' ? 1 : 2; // on-device, then the local app, then cloud
+  const CAPS = ['classify', 'explain', 'vision'];
+  const SCAMMY = ['Scam', 'Likely scam'];
+  const WARN = ['Scam', 'Likely scam', 'Suspicious', 'Misleading / manipulated', 'Coordinated / inauthentic'];
+
+  // ---------- Registry ----------
+  function createRegistry() {
+    const providers = new Map(); let preferred = null;
+    function register(p) {
+      if (!p || typeof p.id !== 'string' || !p.id || !p.label) throw new Error('ai.register needs { id, label, kind, capabilities, available }');
+      if (!KINDS.includes(p.kind)) throw new Error(`ai.register: kind must be one of ${KINDS.join(', ')}`);
+      const caps = (p.capabilities || []).filter(c => CAPS.includes(c));
+      if (!caps.length) throw new Error('ai.register: at least one capability (classify, explain, vision)');
+      if (caps.includes('classify') && typeof p.classify !== 'function') throw new Error('ai.register: classify capability needs classify()');
+      if ((caps.includes('explain') || caps.includes('vision')) && typeof p.generate !== 'function') throw new Error('ai.register: explain needs generate()');
+      const had = providers.has(p.id);
+      providers.set(p.id, { available: async () => true, ...p, capabilities: caps, order: had ? providers.get(p.id).order : providers.size });
+      return p.id;
+    }
+    const unregister = id => providers.delete(id);
+    const get = id => providers.get(id) || null;
+    const list = () => [...providers.values()].sort((a, b) => a.order - b.order).map(p => ({ id: p.id, label: p.label, kind: p.kind, via: p.via || 'browser', capabilities: [...p.capabilities], model: typeof p.model === 'function' ? p.model() : p.model || '' }));
+    async function isAvailable(p) { try { return !!(await p.available()); } catch { return false; } }
+    // Available providers for a capability: the preferred one first, then on-device, the local server, cloud.
+    async function available(cap) {
+      const all = [...providers.values()].filter(p => !cap || p.capabilities.includes(cap));
+      const ok = (await Promise.all(all.map(isAvailable))).map((v, i) => v && all[i]).filter(Boolean);
+      return ok.sort((a, b) => (b.id === preferred) - (a.id === preferred) || rank(a) - rank(b) || a.order - b.order);
+    }
+    const best = async cap => (await available(cap))[0] || null;
+    const prefer = id => { if (id !== undefined) preferred = id || null; return preferred; };
+    return { register, unregister, get, list, available, best, prefer };
+  }
+
+  // ---------- Ensemble ----------
+  // weights (public/shared/ensemble-weights.json, produced by the benchmark):
+  // { bias, rules, providers: { id: w }, kinds: { local|server|cloud: w }, default: w }. Logistic combination in logit space.
+  const logit = p => { const q = Math.min(0.99, Math.max(0.01, p)); return Math.log(q / (1 - q)); };
+  const sigmoid = z => 1 / (1 + Math.exp(-z));
+  function ensemble(ruleScore, layers, weights) {
+    const rule = Math.max(0, Math.min(100, +ruleScore || 0));
+    const used = (layers || []).filter(l => l && Number.isFinite(l.scam));
+    if (!weights || typeof weights !== 'object' || !Number.isFinite(+weights.rules)) return { method: 'rules', risk: Math.round(rule), prob: rule / 100, layers: used };
+    let z = (+weights.bias || 0) + (+weights.rules) * logit(rule / 100);
+    for (const l of used) {
+      const w = weights.providers?.[l.id] ?? weights.kinds?.[l.kind] ?? weights.default ?? 0;
+      z += (+w || 0) * logit(l.scam);
+    }
+    const prob = sigmoid(z);
+    return { method: 'ensemble', risk: Math.round(prob * 100), prob, layers: used };
+  }
+  // The rule engine keeps the verdict of record: AI can move the risk number, can lift a clean result to "Suspicious"
+  // at most, and can never make or unmake a scam verdict on its own.
+  function guardVerdict(ruleVerdict, risk) {
+    if (SCAMMY.includes(ruleVerdict)) return { verdict: ruleVerdict, risk: Math.max(risk, 50) };
+    if (!WARN.includes(ruleVerdict) && risk >= 50) return { verdict: 'Suspicious', risk: Math.min(risk, 69) };
+    return { verdict: ruleVerdict, risk: Math.min(risk, 69) };
+  }
+
+  // ---------- Plain, labelled reasons ----------
+  // Raw model scores are not probabilities. They are shown as strength bands; thresholds come from the benchmark
+  // (ensemble-weights.json "bands": { default|<provider id>: { weak, moderate, strong } }). Without calibration a
+  // model can only ever give a weak hint.
+  const UNCALIBRATED = { weak: 0.8 };
+  function band(l, weights) {
+    const cal = weights?.bands?.[l.id] || weights?.bands?.default || null, t = cal || UNCALIBRATED;
+    const b = Number.isFinite(t.strong) && l.scam >= t.strong ? 'strong' : Number.isFinite(t.moderate) && l.scam >= t.moderate ? 'moderate' : Number.isFinite(t.weak) && l.scam >= t.weak ? 'weak' : 'none';
+    return { band: b, calibrated: !!cal };
+  }
+  const PHRASE = { strong: 'also found strong signs of a scam', moderate: 'also found signs of a scam', weak: 'found some signs of a scam (a weak hint, not proof)', none: 'found no clear signs of a scam' };
+  const where = l => l.kind === 'local' ? (l.via === 'server' ? 'on this computer' : 'on this device') : (l.via === 'server' ? 'online, through the local app' : 'online');
+  const who = l => `${l.label || l.id}${l.model ? `, ${l.model}` : ''}`;
+  function aiReasons(layers, ruleVerdict, weights) {
+    const out = [], rulesFound = WARN.includes(ruleVerdict);
+    for (const l of layers || []) {
+      if (!Number.isFinite(l.scam)) continue;
+      const { band: b } = band(l, weights);
+      const weight = b === 'none' ? 'info' : rulesFound ? b : 'weak'; // never more than a weak sign on its own
+      out.push({ weight, quote: '', source: `ai:${l.id}`, band: b,
+        text: `AI check (${who(l)}, ${where(l)}): ${PHRASE[b]}.${l.reason && b !== 'none' ? ` It says: “${l.reason}”` : ''}` });
+    }
+    if (out.some(r => r.weight === 'weak') && !rulesFound) out.push({ weight: 'ok', quote: '', source: 'ai', text: 'None of the scam patterns we know matched. An AI score on its own is not enough to call something a scam.' });
+    return out;
+  }
+
+  // Message text an AI may receive for a case, and whether it may be sent without a click.
+  // Text read from a user's image (OCR, QR) is never sent automatically.
+  const AUTO_INTAKES = ['text', 'url', 'example'];
+  const autoAllowed = c => !!c && (!c.intake || AUTO_INTAKES.includes(c.intake.adapter));
+  const caseText = c => [c?.text || '', c?.url ? `Link: ${c.url}` : ''].filter(Boolean).join('\n').trim();
+
+  root.ScamBunkerAI = { createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
+  const SB = root.ScamBunker;
+  if (typeof document === 'undefined' || !SB) return; // tests / no app
+
+  // ---------- Live registry ----------
+  const reg = createRegistry();
+  let weights = null;
+  const weightsReady = fetch('shared/ensemble-weights.json', { cache: 'no-store' }).then(r => r.ok ? r.json() : null).then(w => { weights = w && typeof w === 'object' ? w : null; }).catch(() => { weights = null; });
+  try { reg.prefer(localStorage.getItem('scambunker.ai.prefer') || null); } catch { }
+  function prefer(id) { if (id !== undefined) { try { id ? localStorage.setItem('scambunker.ai.prefer', id) : localStorage.removeItem('scambunker.ai.prefer'); } catch { } } const p = reg.prefer(id); if (id !== undefined) document.dispatchEvent(new CustomEvent('sb:ai-change')); return p; }
+  const register = p => { const id = reg.register(p); document.dispatchEvent(new CustomEvent('sb:ai-change')); return id; };
+  const unregister = id => { const r = reg.unregister(id); document.dispatchEvent(new CustomEvent('sb:ai-change')); return r; };
+
+  // ---------- Classify a case ----------
+  async function classifyCase(c, { manual = false } = {}) {
+    const text = caseText(c); if (!text) return null;
+    if (!manual && !autoAllowed(c)) { c.ai = { ...(c.ai || {}), held: true, layers: [], errors: [] }; showLayers(c); return null; }
+    const ps = (await reg.available('classify')).slice(0, 3); if (!ps.length) return null;
+    await weightsReady;
+    c.ai = { running: true, held: false, layers: [], errors: [] }; showLayers(c);
+    const res = await Promise.allSettled(ps.map(p => p.classify(text, { lang: c.heuristics?.lang })));
+    const layers = [], errors = [];
+    res.forEach((r, i) => {
+      const p = ps[i], model = typeof p.model === 'function' ? p.model() : p.model || r.value?.model || '';
+      if (r.status === 'fulfilled' && r.value && Number.isFinite(r.value.scam)) layers.push({ id: p.id, label: p.label, kind: p.kind, via: p.via, model: r.value.model || model, scam: r.value.scam, labels: r.value.labels || {}, reason: r.value.reason || '' });
+      else errors.push({ id: p.id, label: p.label, message: r.reason?.message || 'No usable answer' });
+    });
+    const base = c.local || {}, rule = c.heuristics?.score ?? base.risk ?? 0;
+    const combined = ensemble(rule, layers, weights);
+    c.ai = { running: false, layers, errors, method: combined.method, rules: rule, risk: combined.risk };
+    if (combined.method === 'ensemble' && c.local && !c.local.aiAdjusted) {
+      const g = guardVerdict(c.local.verdict, combined.risk);
+      c.local = { ...c.local, risk: g.risk, verdict: g.verdict, aiAdjusted: true, ruleRisk: c.local.risk, ruleVerdict: c.local.verdict };
+    }
+    showLayers(c);
+    const reasons = aiReasons(layers, (c.local || {}).ruleVerdict || base.verdict, weights);
+    if (reasons.length && typeof SB.addReasons === 'function') SB.addReasons(c, reasons);
+    else if (combined.method === 'ensemble') SB.renderAll();
+    return c.ai;
+  }
+
+  // ---------- Investigator: each layer's score and model ----------
+  function showLayers(c) {
+    const verdict = document.getElementById('verdict'); if (!verdict) return;
+    let box = document.getElementById('ai-layers');
+    if (!box) { box = document.createElement('div'); box.id = 'ai-layers'; box.className = 'callout'; box.setAttribute('role', 'status'); verdict.after(box); }
+    if (c !== SB.current || !c.ai) { box.hidden = true; return; }
+    const a = c.ai, esc = SB.esc; box.hidden = false;
+    if (a.held) { box.innerHTML = `<b>AI check not run.</b> This text was read from an image, so it is not sent anywhere automatically. <button type="button" class="link" data-ai-classify>Check it with AI</button> <span class="muted">(sends the text to the AI models you turned on in AI settings)</span>`; return; }
+    if (a.running) { box.innerHTML = '<b>AI check:</b> asking the AI models you turned on…'; return; }
+    const rows = [`Rules: ${a.rules}/100`, ...a.layers.map(l => { const b = band(l, weights); return `${esc(who(l))} (${esc(where(l))}): ${b.band === 'none' ? 'no clear signs' : `${b.band} signs`} (${b.calibrated ? 'calibrated band' : `uncalibrated model score ${l.scam.toFixed(2)}`})`; })];
+    box.innerHTML = `<b>AI check</b> · ${rows.join(' · ')} · ${a.method === 'ensemble' ? `combined risk ${a.risk}/100 (benchmark weights)` : 'risk is the rule score (no benchmark weights yet)'}${a.errors.length ? `<br>${a.errors.map(e => `${esc(e.label)}: ${esc(e.message)}`).join('<br>')}` : ''}`;
+  }
+  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }); });
+  document.addEventListener('sb:case', e => { showLayers(e.detail); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
+  document.addEventListener('sb:case-open', () => showLayers(SB.current || {}));
+
+  // ---------- Explain and the agent team through any provider ----------
+  async function explain(c, provider) {
+    const P = root.ScamBunkerAIPrompt, p = provider || await reg.best('explain'); if (!p || !c) return null;
+    const v = c.final || c.local || {};
+    const findings = (v.observations || []).slice(0, 8).map(o => `- ${o.fact}: ${o.inference} (${o.weight})`).join('\n');
+    return p.generate(`MESSAGE\n"""${caseText(c).slice(0, P.MAX_TEXT)}"""\n\nRULE ENGINE VERDICT: ${v.verdict} (risk ${v.risk}/100)\nFINDINGS\n${findings || '- none'}`, { system: P.EXPLAIN_SYSTEM, maxTokens: 500 });
+  }
+
+  let teamBusy = false;
+  async function runTeam(c, provider, onStep) {
+    const PR = root.ScamBunkerPrompt, p = provider || await reg.best('explain');
+    if (!c || !p || !PR) throw new Error('No AI model is turned on. Open AI settings to add one.');
+    if (teamBusy) throw new Error('The agent team is already working on a case.');
+    teamBusy = true;
+    const step = m => { try { onStep && onStep(m); } catch { } };
+    try {
+      const F = root.DeduceForensics, h = c.heuristics || {};
+      const caseData = { persona: c.persona, platform: c.platform, url: c.url, text: c.text,
+        heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: (h.hits || []).map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform },
+        forensics: (() => { try { return c.forensics && F?.summarize && c.forensics.exif && c.forensics.segments ? F.summarize(c.forensics) : null; } catch { return null; } })(), corroboration: c.corroboration, ...(c.caseExtras || {}) };
+      const file = PR.caseFileText(caseData, root.ScamBunkerClaims?.caseFileSections);
+      const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
+      roster.forEach(a => { c.agents[a] = { status: 'wait' }; }); c.agents.lead = { status: 'wait' }; SB.renderAll();
+      const reports = [];
+      let fresh = null;
+      const stillOn = async () => { try { return !!(await p.available()); } catch { return false; } };
+      for (const a of roster) { // one at a time: free tiers allow only a few requests a minute
+        if (!await stillOn()) { c.agents[a] = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; continue; }
+        c.agents[a] = { status: 'run' }; SB.renderAll(); step(`${PR.AGENTS[a].name} is working (${p.label})…`);
+        try { const report = await p.generate(`CASE FILE\n\n${file}\n\nWrite your specialist report: findings with evidence, confidence per finding, and open questions. Under 400 words. Plain text, short headed sections.`, { system: PR.AGENTS[a].brief, maxTokens: 1400 }); c.agents[a] = { status: 'done', report }; reports.push({ name: PR.AGENTS[a].name, report }); }
+        catch (e) { c.agents[a] = { status: 'err', report: e.message }; }
+        SB.renderAll();
+      }
+      if (!reports.length) { c.agents.lead = { status: 'err', report: 'No specialist report came back, so the lead investigator did not run.' }; SB.renderAll(); throw new Error(c.agents[roster[0]].report || 'No specialist report came back.'); }
+      if (!await stillOn()) { c.agents.lead = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; SB.renderAll(); throw new Error(`${p.label} was turned off, so the agent team stopped.`); }
+      c.agents.lead = { status: 'run' }; SB.renderAll(); step(`The lead investigator is writing the verdict (${p.label})…`);
+      try {
+        const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
+        let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
+        if (parsed && typeof parsed.verdict === 'string' && parsed.verdict.trim()) { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
+        else c.agents.lead = { status: 'done', report: raw };
+      } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
+      SB.renderAll();
+      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
+        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
+        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
+      } catch { }
+      return fresh;
+    } finally { teamBusy = false; }
+  }
+
+  SB.ai = { register, unregister, list: reg.list, get: reg.get, available: reg.available, best: reg.best, prefer, ensemble, guardVerdict, classifyCase, explain, runTeam, weights: () => weights, busy: () => teamBusy };
+  document.dispatchEvent(new CustomEvent('sb:ai-ready', { detail: SB.ai }));
+})();

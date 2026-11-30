@@ -53,6 +53,10 @@ const sig = [
   ['bn-job-fee', 'বিদেশে চাকরির ভিসা রেডি। মেডিকেল ও প্রসেসিং ফি ৮,৫০০ টাকা আজই এই নম্বরে বিকাশ করুন, তারপর ফ্লাইট কনফার্ম হবে।'],
   ['bn-customs', 'আপনার নামে একটি গিফট পার্সেল এসেছে, এয়ারপোর্টে কাস্টমস ফি ১৫০০০ টাকা বিকাশ করুন'],
   ['double-crypto', 'Send 0.1 BTC to the address and you will get double back'],
+  ['otp-sent-by-mistake', 'ভুল করে আপনার নম্বরে একটা ওটিপি কোড চলে গেছে, কোডটা একটু বলুন প্লিজ'],
+  ['digital-arrest-term', 'This is CBI. You are under digital arrest. Transfer 2 lakh to the verification account now'],
+  ['apk-install', 'Install the bonus.apk file and enter your bKash PIN to receive the reward'],
+  ['pin-to-receive', 'Enter your UPI PIN to receive Rs 5000 cashback'],
   ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
 ];
 for (const [id, t] of sig) { const v = H.analyze({ text: t }); check(v.hits.some(h => h.id === id && h.signature) && v.score >= 55 && ['Likely scam', 'Scam'].includes(v.verdict), `signature ${id} + ask → ${v.verdict} (${v.score}, ${v.category})`); }
@@ -68,7 +72,7 @@ check(all.every(id => tested.has(id)), `every signature rule has a floor test ($
 
 // ----- Benign corpus: no false positives; non-context rules must stay at <= 1% hit rate -----
 const BENIGN = require('./fixtures/benign-corpus.js');
-const flagged = BENIGN.map(t => [t, H.analyze({ text: t })]).filter(([, v]) => v.verdict !== 'No strong red flags');
+const flagged = BENIGN.map(t => [t, H.analyze({ text: t })]).filter(([, v]) => !['No strong red flags', 'Insufficient evidence'].includes(v.verdict)); // "couldn't tell" is honest, not a flag
 for (const [t, v] of flagged) check(false, `benign flagged: "${t}" → ${v.verdict} (${v.score}) ${v.hits.map(h => h.id).join(',')}`);
 check(!flagged.length, `${BENIGN.length} benign messages, ${flagged.length} flagged`);
 const counts = {}; for (const t of BENIGN) for (const h of H.analyze({ text: t }).hits) counts[h.id] = (counts[h.id] || 0) + 1;
