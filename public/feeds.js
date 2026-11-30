@@ -135,10 +135,11 @@ const byHost = hits => { const m = new Map(); for (const h of hits) { if (!m.has
 function observations(c) {
   const v = c.final || c.local; if (!v) return;
   v.observations = (v.observations || []).filter(o => !o.feeds);
+  if (v.feedsRaised && typeof v.feedsRaised === 'object') { Object.assign(v, v.feedsRaised); delete v.feedsRaised; }
   const f = c.feeds; if (!f || !(f.hits || []).length) return;
   for (const [host, hits] of byHost(f.hits)) v.observations.unshift(K.observation(host, hits));
   if (['No strong red flags', 'Likely legitimate', 'Insufficient evidence'].includes(v.verdict)) {
-    v.feedsRaised = v.verdict;
+    v.feedsRaised = { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline };
     v.verdict = 'Suspicious'; v.category = 'Phishing link'; v.risk = Math.max(v.risk || 0, 50);
     v.headline = 'A link in this case is on a community list of known phishing sites. Treat it as phishing until you have checked it another way.';
   }
@@ -151,7 +152,9 @@ function contribute(c) {
 function persist(c) {
   const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
   if (!row || !c.feeds || c.feeds.status) return;
-  row.feeds = c.feeds; SB.store.set('scambunker.cases', list);
+  const v = c.final || c.local || {};
+  Object.assign(row, { feeds: c.feeds, final: c.final || null, local: c.local, verdict: v.verdict, risk: v.risk, headline: v.headline });
+  SB.store.set('scambunker.cases', list);
 }
 const running = new WeakMap();
 function run(c) {

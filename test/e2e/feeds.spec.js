@@ -67,6 +67,19 @@ test('Simple mode says it in plain words and raises a clean-looking case to warn
   await expect(page.locator('#s-why-h').locator('..')).not.toContainText(/C2|Admiralty/);
 });
 
+test('the raised verdict is saved, and turning the list off restores the original', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await runText(page, 'Hi! The photos from Saturday are here: https://picnic-photos.test/album');
+  await expect(page.locator('#v-title')).toHaveText('Suspicious');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].verdict)).toBe('Suspicious');
+  await page.click('#tab-links');
+  await lists(page).getByLabel('Phishing.Database').uncheck();
+  await expect(lists(page)).toContainText('The link in this case is not on the lists checked');
+  await expect(page.locator('#v-title')).not.toHaveText('Suspicious');
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].verdict)).not.toBe('Suspicious');
+});
+
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
   await serveLists(page, info.project.name === 'static');
   await openApp(page);
