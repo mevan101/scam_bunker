@@ -147,6 +147,10 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.throws(() => C.buildRequest(omni, { key: 'k', base: 'http://omni.example.org/v1' }, msgs), /https:\/\//, 'plain http only for this computer');
   assert.throws(() => C.buildRequest(omni, {}, msgs), /Add your OmniRoute/);
   const ollama = C.PRESETS.find(p => p.id === 'ollama');
+  const hosted = J(C.shownPresets(true).map(p => p.id)), local = J(C.shownPresets(false).map(p => p.id));
+  assert(!hosted.some(id => ['cerebras', 'mistral', 'cloudflare'].includes(id)), 'the hosted site shows no local-app-only preset');
+  assert.strictEqual(hosted[0], 'omniroute'); assert(hosted.includes('groq') && hosted.includes('ollama'));
+  assert.strictEqual(local.length, C.PRESETS.length, 'the local app shows every preset');
   for (const b of ['http://192.168.1.20:11434/v1', 'http://ollama.example.org/v1']) assert.throws(() => C.buildRequest(ollama, { base: b }, msgs), /use an https:\/\/ address/, `remote Ollama over plain http is refused: ${b}`);
   for (const b of ['http://localhost:11434/v1', 'http://127.0.0.1:11434/v1', 'http://[::1]:11434/v1']) assert(C.buildRequest(ollama, { base: b }, msgs).url.startsWith(b), `loopback ok: ${b}`);
   assert.strictEqual(oreq.init.redirect, 'error', 'browser requests never follow a redirect elsewhere');

@@ -146,7 +146,9 @@
     };
   }
 
-  root.ScamBunkerAICloud = { PRESETS, buildRequest, modelsRequest, parseModels, listModels, plainError, createLimiter, chat, makeProvider, usable };
+  // The hosted site shows only presets that work from a web page: nothing visible that only needs the local app.
+  const shownPresets = isStatic => PRESETS.filter(p => !isStatic || p.status !== 'server');
+  root.ScamBunkerAICloud = { PRESETS, shownPresets, buildRequest, modelsRequest, parseModels, listModels, plainError, createLimiter, chat, makeProvider, usable };
   const SB = root.ScamBunker;
   if (typeof document === 'undefined' || !SB || !SB.ai) return;
 
@@ -235,7 +237,7 @@
     return `<label class="field"><span>Use for the agent team and “Ask … about this”</span><select id="ai-prefer"><option value="">Automatic (on-device first)</option>${list.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`;
   }
   async function render() {
-    dlg.querySelector('#ai-body').innerHTML = `${await preferHtml()}${PRESETS.map(presetHtml).join('')}`;
+    dlg.querySelector('#ai-body').innerHTML = `${await preferHtml()}${shownPresets(SB.isStatic()).map(presetHtml).join('')}`;
   }
   async function openSettings(from) {
     opener = from || null;
