@@ -190,6 +190,13 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     L.enable('classifier').catch(() => {}); await tick(); assert.strictEqual(workers.length, 2, 'a new click starts a fresh worker');
   });
 
+  await test('a link-only check during a download still shows Stop download', () => {
+    const { L } = load({ sb: fakeSB() });
+    L.setCurrent({ id: 'c0', text: 'Send the OTP now' }); L.enable('classifier').catch(() => {});
+    L.setCurrent({ id: 'c1', text: '', urls: ['https://example.test'] });
+    assert.match(L.classifierHtml(), /data-ail="stop-classifier"/);
+  });
+
   await test('a check without message text offers no Deeper check button', () => {
     const { L } = load({ sb: fakeSB() });
     L.setCurrent({ id: 'c1', text: '', urls: ['https://example.test'] });
