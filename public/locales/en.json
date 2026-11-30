@@ -206,6 +206,7 @@
   "inv.persona": "Investigator profile",
   "inv.newCase": "New case",
   "inv.intakeTitle": "What are we looking at?",
+  "inv.englishOnly": "Investigator mode is in English for now.",
   "inv.text": "Post, message or claim",
   "inv.url": "Link (optional)",
   "inv.platform": "Platform",

@@ -9,6 +9,8 @@ html:lang(bn) :is(.s-chip, .s-btn, .top-link, .mode-switch button, .s-go, .s-att
 html:lang(bn) :is(.s-reasons, .s-actions, .s-hidden-list, .gd-doc) { overflow-wrap: anywhere; }
 html:lang(en) :lang(bn) { line-height: 1.7; }
 /* Avoid a flash of English while the saved Bangla strings load (cleared by i18n.js; hard timeout in the inline head script). */
+html:lang(en) .inv-lang-note { display: none; }
+.inv-lang-note { color: var(--muted); font-size: .9em; margin: 0 0 8px; }
 html[data-i18n-loading] body { visibility: hidden; }
 @media (max-width: 640px) {
   .lang-switch button { padding: 0 8px; }
