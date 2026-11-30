@@ -26,9 +26,9 @@
   function html(q) {
     const L = links(q);
     if (!L.length) return '';
-    return `<details class="fc-bd"><summary>${esc(tx('factcheckbd.search', 'Search Bangladeshi fact-checkers'))}<span class="sr-only"> ${esc(tx('factcheckbd.sr', 'for this claim'))}</span></summary>`
-      + `<p class="fc-bd-note">${esc(tx('factcheckbd.note', 'Opens the fact-checker’s own search in a new tab. Nothing is sent until you click.'))}</p>`
-      + `<ul>${L.map(l => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" data-fc-bd="${esc(l.id)}">${esc(l.name)}<span class="sr-only"> ${esc(tx('a11y.newTab', '(opens in a new tab)'))}</span> ↗</a></li>`).join('')}</ul></details>`;
+    return `<details class="fc-bd"><summary><span data-i18n="factcheckbd.search">${esc(tx('factcheckbd.search', 'Search Bangladeshi fact-checkers'))}</span><span class="sr-only"> <span data-i18n="factcheckbd.sr">${esc(tx('factcheckbd.sr', 'for this claim'))}</span></span></summary>`
+      + `<p class="fc-bd-note" data-i18n="factcheckbd.note">${esc(tx('factcheckbd.note', 'Opens the fact-checker’s own search in a new tab. Nothing is sent until you click.'))}</p>`
+      + `<ul>${L.map(l => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" data-fc-bd="${esc(l.id)}">${esc(l.name)}<span class="sr-only"> <span data-i18n="a11y.newTab">${esc(tx('a11y.newTab', '(opens in a new tab)'))}</span></span> ↗</a></li>`).join('')}</ul></details>`;
   }
 
   const api = { SITES, links, html, queryFromExplorer };
@@ -44,7 +44,10 @@
       const host = a.closest('li') || a.parentElement;
       if (!host || host.querySelector(':scope > .fc-bd')) return;
       const q = queryFromExplorer(a.getAttribute('href'));
-      if (q) host.insertAdjacentHTML('beforeend', html(q));
+      if (!q) return;
+      host.insertAdjacentHTML('beforeend', html(q));
+      // data-i18n keeps the text in step with the language switch and tags it lang=bn inside English-only regions.
+      if (window.ScamBunkerI18n && window.ScamBunkerI18n.apply) window.ScamBunkerI18n.apply(host.lastElementChild);
     });
   }
   let queued = false;

@@ -130,10 +130,9 @@ test('factcheck-bd: query comes from the Google Explorer link; links open in a n
   const h = BD.html('"><script>x</script>');
   assert(!h.includes('<script>'));
   assert.strictEqual((h.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 6);
-  assert(h.includes('<summary>Search Bangladeshi fact-checkers'));
+  assert(h.includes('<summary><span data-i18n="factcheckbd.search">Search Bangladeshi fact-checkers</span>'));
 });
 
-if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
 
 test('c2pa: every Simple-mode result has an en.json key that matches its built-in English', () => {
   const en = require('../public/locales/en.json');
@@ -143,3 +142,5 @@ test('c2pa: every Simple-mode result has an en.json key that matches its built-i
     { ...C.summarise(S.generatedAi), ai: 'edited' }, { state: 'unavailable', ok: false, actions: [], failures: [] }];
   for (const s of cases) { const r = C.describe(s).simple; assert(r.key in en, r.key); assert.strictEqual(fill(en[r.key], r.vars), r.text, r.key); }
 });
+
+if (failed) { console.log(`\n${failed} failed`); process.exit(1); }

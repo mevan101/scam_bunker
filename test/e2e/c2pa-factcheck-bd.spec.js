@@ -196,5 +196,15 @@ test.describe('Search Bangladeshi fact-checkers', () => {
     await runImage(page, await jpeg('adobe-20220124-E-dat-CA.jpg'));
     await expect(page.locator('.s-reasons')).toContainText('সই করার পরে ফাইলটা বদলানো হয়েছে');
     await axe(page, 'simple bn');
+    await setMode(page, 'investigator');
+    await runText(page, VIRAL);
+    await page.click('#tab-claims');
+    const summary = page.locator('#panel-claims .fc-bd summary [data-i18n="factcheckbd.search"]').first();
+    await expect(summary).toHaveText('বাংলাদেশি ফ্যাক্ট-চেকারদের সাইটে খুঁজুন');
+    await expect(summary).toHaveAttribute('lang', 'bn');
+    await axe(page, 'investigator bn');
+    await page.click('[data-lang-set="en"]');
+    await expect(summary).toHaveText('Search Bangladeshi fact-checkers');
+    await expect(summary).not.toHaveAttribute('lang', 'bn');
   });
 });
