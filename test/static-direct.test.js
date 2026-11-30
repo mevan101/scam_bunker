@@ -13,6 +13,13 @@ Date.now = () => NOW; // fixed clock so ageDays in the golden file never drifts
 // Server modules must not do DNS in tests: stub the SSRF guard before they load (osint.js destructures it at load).
 const guard = require('../server/net-guard');
 guard.assertPublicUrl = async () => { };
+// Since the security hardening, server modules fetch through guardedRequest (connect-time address check), not fetch().
+// Replay the same mocked global.fetch through guardedRequest's result shape so the golden comparison still holds.
+guard.guardedRequest = async (url, opts = {}) => {
+  const r = await global.fetch(url, { headers: opts.headers || {} });
+  const buffer = Buffer.from(await r.arrayBuffer());
+  return { status: r.status, finalUrl: String(url), redirects: [], headers: Object.fromEntries(r.headers), contentType: r.headers.get('content-type') || '', location: r.headers.get('location'), buffer };
+};
 const osint = require('../server/osint');
 const prov = require('../server/provenance');
 
