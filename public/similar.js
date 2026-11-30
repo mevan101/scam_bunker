@@ -318,7 +318,7 @@
       if (p.source !== 'pack' && c.at && p.at && p.at > c.at) continue;
       const pText = p.strippedText || p.text;
       if (!pText && !p.normHash && !p.exactHash) continue;
-      const dedupKey = `${p.source || 'local'}:${p.id || p.normHash}`;
+      const dedupKey = `${p.source || 'local'}:${p.packId || p.packName || ''}:${p.id || p.normHash}`;
       if (seen.has(dedupKey)) continue;
       seen.add(dedupKey);
 
@@ -522,6 +522,7 @@
         out.push({
           ...e,
           source: 'pack',
+          packId: pk.id || prov.name || 'pack',
           packName: prov.name || 'Community pack',
           packOrg: prov.organization || '',
           packLicense: prov.license || '',

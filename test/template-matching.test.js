@@ -202,6 +202,21 @@ test('community pack export strips PII, keeps only scam verdicts, validates on i
   assert.strictEqual(hits[0].packName, 'Dhaka Student Cyber Club Pack');
   const reason = S.simpleReason(hits);
   assert(reason && reason.text.includes('Dhaka Student Cyber Club Pack'), reason && reason.text);
+
+  // Two distinct packs that both reuse entry id "script-1" must both be checked
+  const packA = S.validatePack({
+    format: S.PACK_FORMAT, version: S.PACK_VERSION,
+    provenance: { name: 'Pack A', organization: 'Org A' },
+    entries: [{ id: 'script-1', verdict: 'Scam', strippedText: 'Unrelated parcel delivery scam script with customs fee required today.' }],
+  }).pack;
+  const packB = S.validatePack({
+    format: S.PACK_FORMAT, version: S.PACK_VERSION,
+    provenance: { name: 'Pack B', organization: 'Org B' },
+    entries: [{ id: 'script-1', verdict: 'Scam', strippedText: 'Dear [NAME], call [PHONE] and send 3000 taka to account [ACCOUNT] for your lottery prize.' }],
+  }).pack;
+  const bothHits = S.findSimilar(query, [], { packs: [packA, packB] });
+  assert.strictEqual(bothHits.length, 1);
+  assert.strictEqual(bothHits[0].packName, 'Pack B');
 });
 
 // ---------- 7. Benchmark: reduces misses without raising false alarms ----------
