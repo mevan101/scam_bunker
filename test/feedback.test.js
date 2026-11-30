@@ -131,9 +131,20 @@ ok('the same message (even with a different code or amount) is lowered one step 
   const again = mkCase('c2', SCAMMY.replace('£2.99', '£3.49'));
   const m = F.findSafeMatch(st.all(), again); assert(m && m.id === 'c1', 'matches the earlier answer');
   const d = J(F.demote(again.local)), ladder = J(F.demote({ verdict: 'Scam', risk: 95 }));
-  assert.notStrictEqual(d.verdict, again.local.verdict); assert(d.risk <= again.local.risk);
-  assert.deepStrictEqual(ladder, { verdict: 'Likely scam', risk: 69 });
+  assert(d.verdict !== again.local.verdict || d.risk < again.local.risk, 'lowered one step'); assert(d.risk <= again.local.risk);
+  assert.deepStrictEqual([ladder.verdict, ladder.risk], ['Likely scam', 69]);
+  assert(/Lowered from “Scam”/.test(ladder.headline), 'the headline explains the change instead of still calling it a scam');
+  const sus = J(F.demote({ verdict: 'Suspicious', risk: 40 }));
+  assert.deepStrictEqual([sus.verdict, sus.risk], ['Suspicious', 24], 'Suspicious keeps its wording and drops to a Low risk');
+  assert.strictEqual(F.demote({ verdict: 'Suspicious', risk: 20 }), null, 'already Low');
   assert.strictEqual(F.demote({ verdict: 'No strong red flags', risk: 10 }), null, 'nothing below the bottom');
+  assert.strictEqual(F.stripUrl('https://www.linkedin.com/in/nadia-karim-07/'), 'https://www.linkedin.com/in/[HANDLE]/');
+  assert.strictEqual(F.stripUrl('https://www.youtube.com/@nadiakarim/videos'), 'https://www.youtube.com/[HANDLE]/videos');
+  assert.strictEqual(F.stripUrl('https://www.facebook.com/groups/123456789012/posts/998877665544'), 'https://www.facebook.com/groups/[ID]/posts/[ID]');
+  assert.strictEqual(strip('প্রিয় রহিম উদ্দিন আহমেদ, আপনার পুরস্কার'), 'প্রিয় [NAME], আপনার পুরস্কার');
+  assert.strictEqual(strip('জনাব সালাম আহমেদ আপনার টাকা'), 'জনাব [NAME] আপনার টাকা');
+  const short = 'Your parcel is held. Pay the fee at https://bit.ly/3xAbCdE today.';
+  assert.notStrictEqual(F.fingerprint(short), F.fingerprint(short.replace('3xAbCdE', '9zQrStU')), 'a new short link is a different pattern');
   assert.strictEqual(F.findSafeMatch(st.all(), first), null, 'a case never matches itself');
 });
 ok('a different scammer number, link or wording is NOT lowered', () => {

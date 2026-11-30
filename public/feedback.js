@@ -13,8 +13,10 @@
   const REPO = 'https://github.com/mevan101/scam_bunker';
   const ANSWERS = { right: 'Yes', scam: 'No, it was a scam', safe: 'No, it was safe' };
   const FLAGGED = ['Scam', 'Likely scam', 'Suspicious', 'Misleading / manipulated', 'Coordinated / inauthentic', 'AI-generated content', 'Edited image'];
-  const DEMOTE = { 'Scam': 'Likely scam', 'Likely scam': 'Suspicious', 'Suspicious': 'No strong red flags', 'Misleading / manipulated': 'Suspicious', 'Coordinated / inauthentic': 'Suspicious' };
-  const RISK_CAP = { 'Likely scam': 69, 'Suspicious': 49, 'No strong red flags': 24 };
+  // Suspicious stays Suspicious with a Low risk: "no patterns matched" would contradict the reasons still shown.
+  const DEMOTE = { 'Scam': 'Likely scam', 'Likely scam': 'Suspicious', 'Suspicious': 'Suspicious', 'Misleading / manipulated': 'Suspicious', 'Coordinated / inauthentic': 'Suspicious' };
+  const RISK_CAP = { 'Likely scam': 69, 'Suspicious': 49 };
+  const RISK_CAP_SAME = 24;
 
   // =====================================================================================
   // 1. PII stripping (pure). Placeholders keep the scam signal ("call [PHONE]") without the personal detail.
@@ -188,7 +190,10 @@
   // One step down the ladder; the risk is capped at the top of the new band.
   function demote(v) {
     const to = DEMOTE[v?.verdict]; if (!to) return null;
-    return { ...v, verdict: to, risk: Math.min(+v.risk || 0, RISK_CAP[to]) };
+    const same = to === v.verdict, risk = Math.min(+v.risk || 0, same ? RISK_CAP_SAME : RISK_CAP[to]);
+    if (same && risk === (+v.risk || 0)) return null;
+    const headline = `Lowered from “${v.verdict}”${same ? ` (risk ${Math.round(+v.risk || 0)})` : ''} on this device, because you marked a message exactly like this as safe. The signs below still apply.`;
+    return { ...v, verdict: to, risk, headline };
   }
 
   // =====================================================================================
@@ -279,7 +284,7 @@
   function noteFor(c, e) {
     if (!e) return 'Your answer is saved only on this device. Nothing is sent.';
     const saved = 'Thanks. Saved on this device only; nothing was sent.';
-    if (e.answer === 'safe' && isFlagged(e.verdict) && DEMOTE[e.verdict] && !c.forensics && !c.video) return `${saved} If you check a message exactly like this again, we’ll lower the warning one step, on this device only.`;
+    if (e.answer === 'safe' && isFlagged(e.verdict) && demote({ verdict: e.verdict, risk: e.risk }) && !c.forensics && !c.video) return `${saved} If you check a message exactly like this again, we’ll lower the warning one step, on this device only.`;
     return saved;
   }
   function widget(c, where) {
@@ -289,7 +294,7 @@
       <div class="fb-opts" role="group" aria-labelledby="${id}">${Object.entries(ANSWERS).map(([k, label]) => `<button type="button" class="ghost fb-btn" data-fb="${k}" aria-pressed="${e?.answer === k}">${esc(label)}</button>`).join('')}</div>
       <p class="fb-note" role="status">${esc(noteFor(c, e))}</p>
       ${e && e.answer !== 'right' ? `<p class="fb-more"><button type="button" class="link fb-link" data-fb-export>Help improve Scam Bunker</button> <span class="fb-quiet">You choose what to share. Nothing is sent.</span></p>` : ''}
-      ${adj ? `<p class="fb-adjust" role="note"><b>Lowered one step by your earlier answer.</b> On ${esc(fmtDate(adj.at))} you said a message exactly like this was safe, so this shows “${esc(adj.to)}” instead of “${esc(adj.original.verdict)}”. This only applies on this device. <button type="button" class="link fb-link" data-fb-undo>Undo</button></p>` : ''}
+      ${adj ? `<p class="fb-adjust" role="note"><b>Lowered one step by your earlier answer.</b> On ${esc(fmtDate(adj.at))} you said a message exactly like this was safe, so this shows ${adj.to === adj.original.verdict ? `a ${esc(String(adj.toRisk))}/100 risk instead of ${esc(String(Math.round(+adj.original.risk || 0)))}/100` : `“${esc(adj.to)}” instead of “${esc(adj.original.verdict)}”`}. This only applies on this device. <button type="button" class="link fb-link" data-fb-undo>Undo</button></p>` : ''}
     </section>`;
   }
 
