@@ -249,10 +249,11 @@
 
   function lev(a, b) { const m = []; for (let i = 0; i <= b.length; i++) m[i] = [i]; for (let j = 0; j <= a.length; j++) m[0][j] = j; for (let i = 1; i <= b.length; i++) for (let j = 1; j <= a.length; j++) m[i][j] = b[i - 1] === a[j - 1] ? m[i - 1][j - 1] : Math.min(m[i - 1][j - 1] + 1, m[i][j - 1] + 1, m[i - 1][j] + 1); return m[b.length][a.length]; }
 
+  // Matched against the whole host (the domain or a subdomain of it), so youtube.com.evil.top is not YouTube.
   const PLATFORMS = [
-    [/facebook\.com|fb\.com|fb\.watch|m\.me|messenger\.com/i, 'Facebook'], [/instagram\.com|instagr\.am/i, 'Instagram'], [/(^|\.)x\.com|twitter\.com|t\.co/i, 'X / Twitter'],
-    [/linkedin\.com|lnkd\.in/i, 'LinkedIn'], [/tiktok\.com/i, 'TikTok'], [/t\.me|telegram\./i, 'Telegram'], [/wa\.me|whatsapp\./i, 'WhatsApp'], [/reddit\.com|redd\.it/i, 'Reddit'],
-    [/youtube\.com|youtu\.be/i, 'YouTube'], [/threads\.net/i, 'Threads'], [/bsky\.app/i, 'Bluesky'], [/discord\.(gg|com)/i, 'Discord'], [/snapchat\.com/i, 'Snapchat'],
+    [/(^|\.)(facebook\.com|fb\.com|fb\.watch|m\.me|messenger\.com)$/i, 'Facebook'], [/(^|\.)(instagram\.com|instagr\.am)$/i, 'Instagram'], [/(^|\.)(x\.com|twitter\.com|t\.co)$/i, 'X / Twitter'],
+    [/(^|\.)(linkedin\.com|lnkd\.in)$/i, 'LinkedIn'], [/(^|\.)tiktok\.com$/i, 'TikTok'], [/(^|\.)(t\.me|telegram\.(org|me|dog))$/i, 'Telegram'], [/(^|\.)(wa\.me|whatsapp\.(com|net))$/i, 'WhatsApp'], [/(^|\.)(reddit\.com|redd\.it)$/i, 'Reddit'],
+    [/(^|\.)(youtube\.com|youtu\.be)$/i, 'YouTube'], [/(^|\.)threads\.net$/i, 'Threads'], [/(^|\.)bsky\.app$/i, 'Bluesky'], [/(^|\.)discord\.(gg|com)$/i, 'Discord'], [/(^|\.)snapchat\.com$/i, 'Snapchat'],
   ];
   const PLATFORM_PLAYBOOK = {
     'Facebook': ['Marketplace overpayment & fake-courier scams', 'Hijacked pages renamed to impersonate brands, then boosted with ads', 'Fake giveaway pages that collect likes, then sell the page', 'Romance approaches via friend requests from stolen-photo profiles'],

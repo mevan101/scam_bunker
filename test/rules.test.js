@@ -22,6 +22,10 @@ for (const [input, want] of [
   [{ text: 'watch https://youtube.com/watch?v=1 then https://t.me/fake_support', url: 'https://t.me/fake_support' }, 'Telegram'],
   [{ text: '', url: 'https://paypal-login-verify.top/x?ref=facebook.com' }, null],
   [{ text: 'hi https://youtube.com/watch?v=1' }, 'YouTube'],
+  [{ text: 'join https://t.me/fake_support', url: 'https://youtube.com.watch-now.top/x' }, 'Telegram'],
+  [{ text: '', url: 'https://youtube.com.watch-now.top/x' }, null],
+  [{ text: '', url: 'https://m.youtube.com/watch?v=1' }, 'YouTube'],
+  [{ text: '', url: 'https://web.telegram.org/k/' }, 'Telegram'],
 ]) { const got = analyze(input).platform; if (got !== want) bad(`platform for ${JSON.stringify(input)}: ${got}, want ${want}`); }
 console.log(`${fail ? '✗' : '✓'} ${RULES.length} rules, ${Object.values(CASES).reduce((a, c) => a + c.pos.length + c.neg.length, 0)} phrases`);
 process.exit(fail ? 1 : 0);
