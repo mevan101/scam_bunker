@@ -156,6 +156,9 @@ ok('screenshot lines wrapped mid-sentence are joined before the rule engine read
   assert.strictEqual(M.unwrapOcr('Parking Notice:\nYour fee is unpaid.\n\nPay now'), 'Parking Notice:\nYour fee is unpaid.\nPay now');
   // Separate sections of a banking screen must not merge into a pay-to-withdraw demand.
   assert.strictEqual(M.unwrapOcr('Pay a bill\n\nTo withdraw cash, visit any branch.'), 'Pay a bill\nTo withdraw cash, visit any branch.');
+  // A wrapped sentence can go on with a capital.
+  assert.strictEqual(M.unwrapOcr('To withdraw your balance, first pay a fee of 300\nUSDT to unlock it.'), 'To withdraw your balance, first pay a fee of 300 USDT to unlock it.');
+  assert.strictEqual(M.unwrapOcr('NEVER SHARE\nYOUR OTP WITH ANYONE'), 'NEVER SHARE YOUR OTP WITH ANYONE');
 });
 
 ok('lookups say what they send, and where', () => {
