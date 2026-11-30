@@ -128,13 +128,15 @@
     throw new Error(plainError(preset, { status: 400, model }));
   }
 
+  const onThisComputer = base => { try { return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(base).hostname); } catch { return false; } };
   // A provider object for ScamBunker.ai.register.
   function makeProvider(preset, getCfg, deps = {}) {
     const limit = createLimiter(preset.rpm, deps);
     // Checked right before each request, so turning a provider off stops what is queued.
     const guard = () => { const c = getCfg(); if (!c.enabled || !usable(preset)) throw new Error(`${preset.label} is turned off, so nothing was sent.`); };
     return {
-      id: `cloud:${preset.id}`, label: preset.label, kind: preset.kind || 'cloud', capabilities: ['classify', 'explain'], preset: preset.id,
+      // An address the person typed (Ollama on another machine) is a remote provider, so it needs consent like any cloud.
+      id: `cloud:${preset.id}`, label: preset.label, kind: preset.kind || 'cloud', isLocal: () => preset.kind === 'local' && onThisComputer((preset.editBase && getCfg().base) || preset.base), capabilities: ['classify', 'explain'], preset: preset.id,
       model: () => getCfg().model || preset.model,
       available: async () => { const c = getCfg(); return usable(preset) && !!c.enabled && (preset.noKey || !!c.key) && (!preset.account || !!c.account); },
       async classify(text, o = {}) {

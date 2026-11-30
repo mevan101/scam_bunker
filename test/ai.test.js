@@ -162,6 +162,10 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
     : { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: '{"scam":0.6,"labels":{},"reason":"Fee."}' } }] }) }; };
   assert.deepStrictEqual(J(await C.listModels(omni, { key: 'k' }, { fetch: omock })), ['auto', 'free-combo', 'groq/openai/gpt-oss-20b'], 'model/combo picker from GET /v1/models');
   await assert.rejects(C.listModels(omni, { key: 'bad' }, { fetch: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({ error: { message: 'Invalid API key' } }) }) }), /key/i);
+  const olp = C.PRESETS.find(p => p.id === 'ollama');
+  assert.strictEqual(C.makeProvider(olp, () => ({})).isLocal(), true, 'Ollama on this computer is local');
+  assert.strictEqual(C.makeProvider(olp, () => ({ base: 'https://ollama.example.net/v1' })).isLocal(), false, 'Ollama at another address is remote, so it needs consent');
+  console.log('✓ Ollama at a typed remote address counts as a remote provider');
   const oprov = C.makeProvider(omni, () => ({ enabled: true, key: 'k', model: 'free-combo' }), { fetch: omock, sleep: noSleep });
   assert.strictEqual(await oprov.available(), true);
   assert.strictEqual((await oprov.classify('Pay a fee')).scam, 0.6);
