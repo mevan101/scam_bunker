@@ -662,7 +662,7 @@
   function persist(c) {
     const sb = SB(); if (!sb.store) return;
     const list = sb.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id); if (!row) return;
-    ['local', 'final'].forEach(k => { if (row[k] && c[k]) { row[k].observations = c[k].observations; ['verdict', 'category', 'risk', 'headline', 'advice'].forEach(f => { row[k][f] = c[k][f]; }); } });
+    ['local', 'final'].forEach(k => { if (row[k] && c[k]) { row[k].observations = c[k].observations; ['verdict', 'category', 'risk', 'headline', 'advice', 'deduction'].forEach(f => { if (f in c[k]) row[k][f] = c[k][f]; }); } });
     if (c.local) { row.verdict = c.local.verdict; row.risk = c.local.risk; row.headline = c.local.headline; }
     row.mediaIntake = c.mediaIntake; sb.store.set('scambunker.cases', list);
   }
