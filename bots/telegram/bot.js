@@ -76,7 +76,7 @@ function createBot({
     if (!m || !m.chat || m.chat.type === 'channel' || m.from?.is_bot) return;
     const priv = m.chat.type === 'private', lc = m.from?.language_code || '';
     let text = textOf(m);
-    const cmd = /^\/([A-Za-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/.exec(text.trim());
+    const cmd = isForwarded(m) ? null : /^\/([A-Za-z_]+)(?:@(\w+))?(?:\s+([\s\S]*))?$/.exec(text.trim()); // a forwarded "/start …" is a message to check
     const name = me?.username ? `@${me.username}` : null;
     if (cmd && cmd[2] && me?.username && cmd[2].toLowerCase() !== me.username.toLowerCase()) return; // another bot's command
     // In groups, act only when asked: a command, a mention, or a reply to one of our messages.
