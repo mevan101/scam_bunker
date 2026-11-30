@@ -38,12 +38,14 @@
   const PH = { phone: '[phone number removed]', email: '[email removed]', name: '[name removed]' };
   const EMAIL = /[\w.+-]+(?:@|%40)[\w-]+\.[\w.-]*\w/gi;
   // Same shape as the phone extractor in public/scam.js, plus Bangla digits; at least 7 digits; dates are kept.
-  const PHONE = /(?<![\w+.:/#-])\+?\(?[\d০-৯][\d০-৯\s().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
-  const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?!\d)/;
+  const PHONE = /(?<![\w+.:/-])\+?\(?[\d০-৯][\d০-৯\s().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
+  const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?![-./]?\d)/;
+  // "Order #20241126103" is an ID, "Phone #07700900123" is not.
+  const ID_HASH = /(?<!\b(?:phone|tel|telephone|mobile|cell|whatsapp|number|contact)\.?\s*)#$/i;
   // Numbers inside links (wa.me/447700900123, tel:+…, ?phone=…).
-  const LINK_PHONE = /(?<=[/=:])(?:\+|%2B)?\d{7,15}(?!\d)/gi;
+  const LINK_PHONE = /(?<=(?:wa\.me\/|tel:|sms:|callto:|[?&](?:phone|tel|mobile|number|msisdn)=))(?:\+|%2B)?\d{7,15}(?!\d)/gi;
   // Metadata fields that hold a person's name (EXIF Artist, XMP dc:creator, PNG Author…).
-  const NAME_KEY = /artist|creator|author|copyright|credit|owner/i;
+  const NAME_KEY = /^(?!.*tool).*(?:artist|creator|author|copyright|credit|owner)/i;
   const NAME = '\\p{Lu}[\\p{Ll}\'’-]+(?:\\s\\p{Lu}[\\p{Ll}\'’-]+){0,2}';
   const NOT_NAMES = new Set(['Customer', 'Customers', 'Sir', 'Madam', 'Mum', 'Mom', 'Mummy', 'Mommy', 'Mama', 'Dad', 'Daddy', 'Papa', 'Mother', 'Father', 'Friend', 'Friends', 'Dear', 'User', 'Member', 'Valued', 'Team', 'There', 'All', 'Everyone', 'Guys', 'Support', 'Admin', 'Manager', 'Recruiter', 'Client', 'Beneficiary', 'Winner', 'Applicant', 'Candidate', 'Account', 'Holder', 'Here', 'Not', 'The', 'Your', 'This', 'Sorry', 'From', 'Just', 'So', 'Very', 'Happy', 'Interested', 'Available', 'Ready', 'Back', 'Busy', 'Fine', 'Good', 'Glad', 'Sure']);
   const NAME_CTX = [
@@ -63,8 +65,8 @@
   }
   const digits = s => (String(s).match(/[\d০-৯]/g) || []).length;
   function redactText(s, names = namesIn(s)) {
-    const phone = m => {
-      if (digits(m) < 7) return m;
+    const phone = (m, at, str) => {
+      if (digits(m) < 7 || (str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 24), at)))) return m;
       const d = m.match(DATE); if (!d) return PH.phone;
       const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
     };

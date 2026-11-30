@@ -34,6 +34,11 @@ assert.strictEqual(meta.forensics.exif.Make, 'Examplecam', 'other metadata kept'
 // Tracking IDs and date-plus-time stamps are not phone numbers.
 for (const k of ['Order #20241126103 has been dispatched.', 'Sent 2026-03-14 10:30, paid 14/03/2026 09:15.']) assert.strictEqual(X.redactText(k), k, `kept: ${k}`);
 assert.strictEqual(X.redactText('On 2026-03-14 07700 900123 called'), `On 2026-03-14 ${X.PH.phone} called`, 'date kept, number after it removed');
+for (const leak of ['Phone #07700900126', 'call 44-20-7946-0018 now', 'Tel: 12-03-2026-7']) assert(!/\d{4}/.test(X.redactText(leak).replace(/2026/, '')), `removed: ${leak} → ${X.redactText(leak)}`);
+const ev = 'https://www.facebook.com/events/123456789012345/';
+assert.strictEqual(X.redactText(ev), ev, 'event IDs in links are kept');
+const tool = X.redactDeep({ text: 'Edited in Examplepix Studio', forensics: { exif: { Software: 'Examplepix Studio' }, 'xmp:CreatorTool': 'Examplepix Studio' } });
+assert(tool.text.includes('Examplepix Studio') && tool.forensics['xmp:CreatorTool'] === 'Examplepix Studio', 'editing software is not a person');
 console.log('✓ numbers in links, encoded emails and metadata names removed; tracking IDs and timestamps kept');
 
 // Prompt built from a redacted case contains no PII; the unredacted one does (so the box really matters).
