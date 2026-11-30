@@ -142,6 +142,9 @@ ok('the same message (even with a different code or amount) is lowered one step 
   assert.strictEqual(F.demote({ verdict: 'Suspicious', risk: 20 }), null, 'already Low');
   assert.strictEqual(F.demote({ verdict: 'No strong red flags', risk: 10 }), null, 'nothing below the bottom');
   assert.strictEqual(F.stripUrl('https://www.linkedin.com/in/nadia-karim-07/'), 'https://www.linkedin.com/in/[HANDLE]/');
+  assert.strictEqual(strip('প্রিয়\u00A0রহিম\u00A0উদ্দিন, আপনার পুরস্কার'), 'প্রিয় [NAME], আপনার পুরস্কার', 'nonbreaking spaces');
+  assert.strictEqual(strip('আমার নাম\u202Fরহিম\u00A0উদ্দিন।'), 'আমার নাম [NAME]।');
+  assert.strictEqual(strip('Dear\u00A0Nadia Karim, your parcel'), 'Dear [NAME], your parcel');
   assert.strictEqual(F.stripUrl('https://example.com/u/nadia.k@example.org]'), 'https://example.com/u/[EMAIL]]', 'an email before a closing bracket is still removed');
   assert.strictEqual(F.stripUrl('https://nadia:hunter2@example.com]/u/nadia.k@example.org'), 'https://example.com]/u/[EMAIL]', 'an unparseable link still loses credentials and emails');
   assert.strictEqual(strip('[see https://example.com/u/nadia.k@example.org]'), '[see https://example.com/u/[EMAIL]]');

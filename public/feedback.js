@@ -95,7 +95,7 @@
   }
 
   function stripPii(input) {
-    let s = String(input || '').normalize('NFC');
+    let s = String(input || '').normalize('NFC').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ');
     const counts = {}, bump = k => { counts[k] = (counts[k] || 0) + 1; return P[k]; };
     const kept = [], stash = v => `\u0000${kept.push(v) - 1}\u0000`;
 
