@@ -3,6 +3,8 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ROOT = path.join(__dirname, '..');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/i18n.js'), 'utf8'), ctx);
+ctx.window.ScamBunkerI18n.add('en', JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales/en.json'), 'utf8')));
 for (const f of ['public/scam.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
 const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple;
 const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');

@@ -74,7 +74,7 @@ assert(hs.indexOf('clipboard.writeText') > hs.indexOf('const onSend'), 'clipboar
 assert(!/https:\/\/claude\.ai/.test(appJs + simple), 'only handoff.js builds a claude.ai address');
 assert(!/window\.open\([^)]*claude/.test(appJs + simple), 'nothing else opens claude.ai');
 assert(/\[data-handoff\]'\)\) handoff\(\)/.test(appJs) && /ScamBunkerHandoff\.confirm/.test(appJs), 'every [data-handoff] click goes through confirm()');
-assert((appJs.match(/data-handoff/g) || []).length >= 2 && /data-handoff>Get an AI second opinion \(opens claude\.ai\)</.test(simple) && /data-handoff/.test(index), 'Simple and Investigator buttons are [data-handoff]');
-assert(/You sent this case to claude\.ai\./.test(simple) && /wasSent\(c\)/.test(simple), 'Simple footer changes after a handoff');
+assert((appJs.match(/data-handoff/g) || []).length >= 2 && /data-handoff>\$\{esc\(t\('result\.handoff'\)\)\}</.test(simple) && JSON.parse(read('public/locales/en.json'))['result.handoff'] === 'Get an AI second opinion (opens claude.ai)' && /data-handoff/.test(index), 'Simple and Investigator buttons are [data-handoff]');
+assert(/wasSent\(c\) \? t\(SB\.isStatic\(\) \? 'foot\.browser\.sent' : 'foot\.device\.sent'\)/.test(simple) && ['foot.browser.sent', 'foot.device.sent'].every(k => / You sent this case to claude\.ai\.$/.test(JSON.parse(read('public/locales/en.json'))[k])), 'Simple footer changes after a handoff');
 assert(/<script src="handoff\.js"><\/script>/.test(index), 'handoff.js is loaded');
 console.log('✓ every handoff button uses the consent dialog; navigation only on Send');

@@ -651,7 +651,7 @@
     const recycled = v && v.contradictions.find(x => /^Recycled/.test(x.text));
     if (!recycled || !v.earliest || c._provReason === v.earliest.date) return;
     c._provReason = v.earliest.date;
-    addReasons(c, [{ text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
+    addReasons(c, [{ key: 'reason.recycled', vars: { date: fmtDate(v.earliest.date).slice(0, 10), claimed: claimed.date }, text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
   }
   document.addEventListener('sb:case', e => sync(e.detail));
   document.addEventListener('sb:mode', () => sync(SB.current));
