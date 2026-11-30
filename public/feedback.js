@@ -331,7 +331,7 @@
 
   function rerender(c) { SB.renderAll(); SB.addReasons?.(c, []); }
   const pick = v => ({ verdict: v.verdict, risk: v.risk, headline: v.headline });
-  // app.js saves the case before sb:case-complete; keep Case files in step with the adjustment (and its undo).
+  // app.js saves the case before sb:case-complete and ai.js just after it; keep Case files in step with the adjustment (and its undo).
   function patchSaved(c) {
     const list = SB.store.get('scambunker.cases', []), x = list.find(i => i.id === c.id); if (!x) return;
     const v = verdictOf(c);
@@ -368,7 +368,8 @@
     const a = c.feedbackAdjust;
     if (a && c.final && !a.originals.final && c.final.verdict === a.original.verdict) { const d = demote(c.final); if (d) { a.originals.final = pick(c.final); c.final = d; a.to = d.verdict; a.toRisk = d.risk; rerender(c); } }
     else if (!a) applySafeMatch(c);
-    if (c.feedbackAdjust) patchSaved(c);
+    // The browser AI team saves its (unlowered) verdict right after this event, so patch again once it has.
+    if (c.feedbackAdjust) { patchSaved(c); queueMicrotask(() => c.feedbackAdjust && patchSaved(c)); }
     placeInv();
   });
 
