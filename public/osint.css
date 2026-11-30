@@ -6,7 +6,7 @@
 .os-wrap > *, .os-section > *, .os-section { min-width: 0; }
 .os-wrap > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .os-wrap > header h3 { font-size: var(--fs-lg); }
-.os-ethics { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: var(--radius-sm); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-md); line-height: 1.55; }
+.os-ethics { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-md); line-height: 1.55; }
 .os-ethics b { color: var(--ink); }
 .os-tabs { margin: 0 calc(var(--s5) * -1); }
 .osint textarea { min-height: 0; font: var(--fs-md)/1.5 var(--mono); }

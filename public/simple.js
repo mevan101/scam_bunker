@@ -108,7 +108,7 @@
   function plainActions(c, v) {
     const h = c.heuristics || { hits: [], links: [], entities: {} }, cat = v.category || h.category || '';
     const where = !c.platform ? t('act.where.app') : /Email|SMS/i.test(c.platform) ? t('act.where.email') : t('act.where.on', { platform: c.platform });
-    const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text)) acts.push({ text, href, label }); };
+    const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text || (href && a.href === href))) acts.push({ text, href, label }); }; // one step per destination
     const ADV = root.DeduceHeuristics?.ADVICE;
     if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
