@@ -176,7 +176,8 @@
     e.preventDefault(); end();
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-tour-start]'); if (b) { e.preventDefault(); start({ currentTarget: b }); } });
-  document.addEventListener('sb:lang', () => { if (card && step >= 0) show(step, false); });
+  const relang = () => { if (card && step >= 0) show(step, false); };
+  document.addEventListener('sb:lang', relang); document.addEventListener('sb:lang-ready', relang);
   document.addEventListener('sb:tour', () => start({ currentTarget: document.getElementById('btn-tour') }));
 
   function init() {
