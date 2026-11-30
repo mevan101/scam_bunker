@@ -1,10 +1,13 @@
 // Benchmark harness: metrics, parsers, adapters and the committed corpora (offline; no downloads).
-const assert = require('assert'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+const assert = require('assert'), fs = require('fs'), path = require('path'), zlib = require('zlib'), os = require('os');
+process.env.BENCH_CACHE = fs.mkdtempSync(path.join(os.tmpdir(), 'sb-bench-'));
 const { confusion, calibration, evaluate } = require('./bench/metrics.js');
 const { invented, parseCsv, unzip, readXlsx, overlapAudit, norm, script } = require('./bench/datasets.js');
 const { rules, fromProvider, ensemble } = require('./bench/detectors.js');
 const { runDetector, check, worst, markdown, redact } = require('./bench/run.js');
-const { stub, fitLogistic } = require('./bench/fit-ensemble.js');
+const { stub, fitLogistic, isTrain } = require('./bench/fit-ensemble.js');
+const ds = require('./bench/datasets.js');
+const { guardedRequest } = require('../server/net-guard.js');
 
 (async () => {
   // Metrics
@@ -61,6 +64,50 @@ const { stub, fitLogistic } = require('./bench/fit-ensemble.js');
   for (const it of inv) { const a = det.predict(it), b = await ens.predict(it); assert.strictEqual(b.flagged, a.flagged, it.id); assert.strictEqual(b.strong, a.strong, it.id); }
   const m = fitLogistic([[0], [0.1], [0.9], [1]], [0, 0, 1, 1], { epochs: 500 });
   assert.ok(m.w[0] > 0 && m.b < 0);
+
+
+  // Downloads: allowlisted https hosts on every hop, through net-guard, SHA-256 pinned, never executed.
+  assert.strictEqual(ds._request(), guardedRequest, 'downloads use server/net-guard.js guardedRequest');
+  for (const ok of ['https://archive.ics.uci.edu/x.zip', 'https://huggingface.co/d', 'https://cdn-lfs-us-1.hf.co/x', 'https://prod-dcd-datasets-cache-zipfiles.s3.eu-west-1.amazonaws.com/a.zip']) assert.strictEqual(ds.checkHop(ok), ok);
+  for (const bad of ['http://archive.ics.uci.edu/x.zip', 'https://evil.example/x', 'https://archive.ics.uci.edu.evil.example/', 'https://user:pw@huggingface.co/', 'https://huggingface.co:8443/', 'https://169.254.169.254/', 'https://hf.co.evil.example/', 'file:///etc/passwd'])
+    assert.throws(() => ds.checkHop(bad), /refusing|invalid/, bad);
+  const fake = routes => { const seen = []; ds._setRequest(async (url, opts) => { seen.push(url); assert.strictEqual(opts.followRedirects, false); const r = routes[url]; if (!r) throw new Error('unexpected ' + url); return { status: r.status || 200, location: r.location || null, headers: r.headers || {}, buffer: Buffer.from(r.body || '') }; }); return seen; };
+  let seen = fake({ 'https://huggingface.co/a': { status: 302, location: 'https://evil.example/steal' } });
+  await assert.rejects(ds.get('https://huggingface.co/a'), /refusing to fetch https:\/\/evil\.example/);
+  assert.deepStrictEqual(seen, ['https://huggingface.co/a'], 'a redirect to a non-allowlisted host is never contacted (and not retried)');
+  seen = fake({ 'https://huggingface.co/a': { status: 301, location: 'http://huggingface.co/a' } });
+  await assert.rejects(ds.get('https://huggingface.co/a'), /https only/);
+  seen = fake({ 'https://huggingface.co/a': { status: 302, location: '/b' }, 'https://huggingface.co/b': { status: 302, location: 'https://cdn-lfs.hf.co/c' }, 'https://cdn-lfs.hf.co/c': { body: 'data' } });
+  assert.strictEqual((await ds.get('https://huggingface.co/a')).buffer.toString(), 'data');
+  assert.deepStrictEqual(seen, ['https://huggingface.co/a', 'https://huggingface.co/b', 'https://cdn-lfs.hf.co/c']);
+  fake({ 'https://huggingface.co/a': { status: 302, location: 'https://huggingface.co/a' } });
+  await assert.rejects(ds.get('https://huggingface.co/a'), /too many redirects/);
+  fake({ 'https://huggingface.co/f': { body: 'tampered' } });
+  await assert.rejects(ds.download('https://huggingface.co/f', 'f.bin', { sha: ds.sha256(Buffer.from('original')) }), /SHA-256 mismatch/);
+  assert.ok(!fs.existsSync(path.join(ds.CACHE, 'f.bin')), 'a file failing its pin is not cached');
+  fs.writeFileSync(path.join(ds.CACHE, 'g.bin'), 'stale');
+  fake({ 'https://huggingface.co/g': { body: 'fresh' } });
+  assert.strictEqual((await ds.download('https://huggingface.co/g', 'g.bin', { sha: ds.sha256(Buffer.from('fresh')) })).toString(), 'fresh', 'a cached file failing its pin is refetched');
+  const src = fs.readFileSync(path.join(__dirname, 'bench/datasets.js'), 'utf8');
+  assert.ok(!/\beval\s*\(|new Function|require\(['"](vm|child_process|worker_threads)['"]\)|\bimport\s*\(/.test(src), 'downloaded content is parsed as data, never executed');
+  assert.deepStrictEqual([...src.matchAll(/require\('([^']+)'\)/g)].map(m => m[1]).filter(m => m.startsWith('.')), ['../../server/net-guard.js', './corpus/scams.js', './corpus/benign.js', '../fixtures/scam-corpus.js', '../fixtures/benign-corpus.js'], 'datasets.js only requires committed modules');
+
+  // Bengali pages cached under an older pin are dropped and fetched again.
+  const bn = ds.PUBLIC['bn-smishing'], page = rows => JSON.stringify({ rows: rows.map(row => ({ row })), num_rows_total: 2 });
+  const fresh = [{ label: 'smish', text: 'আপনার পুরস্কার', source: 'Bengali' }, { label: 'normal', text: 'kal dekha hobe', source: 'Banglish' }];
+  const base = 'https://datasets-server.huggingface.co/rows?dataset=shariul-islam/bengali-sms-smishing-dataset&config=default&split=test';
+  fs.mkdirSync(path.join(ds.CACHE, 'bn-smishing'), { recursive: true });
+  fs.writeFileSync(path.join(ds.CACHE, 'bn-smishing/test-0.json'), page([{ label: 'normal', text: 'old', source: 'English' }, fresh[1]]));
+  seen = fake({ [`${base}&offset=0&length=100`]: { body: page(fresh) } });
+  const pinned = bn.sha; bn.sha = ds.sha256(Buffer.from(JSON.stringify(fresh.map(r => [r.label, r.text, r.source]))));
+  try { const r = await bn.load({}); assert.deepStrictEqual(r.items.map(x => [x.label, x.lang]), [[1, 'bn'], [0, 'banglish']]); assert.strictEqual(seen.length, 1); } finally { bn.sha = pinned; }
+  ds._setRequest(null);
+
+  // Loader helpers.
+  assert.deepStrictEqual(ds.csvLine('https://a.example/x,"Title, with comma",0'), ['https://a.example/x', 'Title, with comma', '0']);
+  assert.deepStrictEqual(ds.csvLine('https://b.example/,plain,1'), ['https://b.example/', 'plain', '1']);
+  assert.deepStrictEqual(['Adiniza 1.993 TL tutarinda trafik cezasi duzenlenmistir', 'Kargonuz yolda, takip için tıklayın', 'Chase: We blocked a sign-in attempt from a new device. If this was you, no action is needed.'].map(ds.trOrEn), ['tr', 'tr', 'en']);
+  assert.strictEqual(isTrain({ id: 'uci-sms:1', text: 'Same text!', url: '' }), isTrain({ id: 'uci-sms:9', text: 'same  TEXT', url: '' }), 'duplicates fall on the same side of the ensemble split');
 
   console.log(`bench harness ok (invented: F1 ${(results.invented.overall.f1 * 100).toFixed(1)}%, benign FPR ${(results.invented.overall.fpr * 100).toFixed(1)}%)`);
 })().catch(e => { console.error(e); process.exit(1); });

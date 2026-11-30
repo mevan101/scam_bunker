@@ -32,6 +32,8 @@ function stub() {
     features: { 'rules.flagged': 10, 'rules.strong': 2 }, bias: -5, threshold: 0.5, strongThreshold: 0.995, ship: false };
 }
 
+const isTrain = it => hash(norm(it.text) + '|' + it.url) % 2 === 0;
+
 async function fit({ classifier, offline, rulesFile }) {
   const { corpora } = await loadCorpora({ offline });
   const r = rules(rulesFile), c = await resolve(classifier);
@@ -39,7 +41,7 @@ async function fit({ classifier, offline, rulesFile }) {
   for (const items of Object.values(corpora)) for (const it of items) {
     const parts = { rules: await r.predict(it), classifier: await c.predict(it) };
     // Split on message content, not row id, so repeated messages (UCI has hundreds) never straddle train and held-out.
-    rows.push({ train: hash(norm(it.text) + '|' + it.url) % 2 === 0, y: it.label, x: FEATURES.map(k => featureValue(parts, k)), rulesFlagged: parts.rules.flagged });
+    rows.push({ train: isTrain(it), y: it.label, x: FEATURES.map(k => featureValue(parts, k)), rulesFlagged: parts.rules.flagged });
   }
   const tr = rows.filter(x => x.train), te = rows.filter(x => !x.train);
   const m = fitLogistic(tr.map(x => x.x), tr.map(x => x.y));
@@ -60,4 +62,4 @@ async function main() {
 }
 
 if (require.main === module) main().catch(e => { console.error(e); process.exit(2); });
-module.exports = { fitLogistic, stub, FEATURES };
+module.exports = { fitLogistic, stub, FEATURES, isTrain };

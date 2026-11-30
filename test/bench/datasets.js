@@ -27,6 +27,9 @@ function unzip(buf) {
   return out;
 }
 
+// One CSV line: plain split (fast on 235k rows) unless it has quoted fields.
+const csvLine = l => l.includes('"') ? parseCsv(l)[0] : l.split(',');
+
 // RFC 4180 CSV parser (quoted fields, embedded commas/newlines).
 function parseCsv(s) {
   const rows = []; let row = [], f = '', q = false;
@@ -45,14 +48,37 @@ function parseCsv(s) {
 const sha256 = buf => crypto.createHash('sha256').update(buf).digest('hex');
 const verify = (buf, want, what) => { const got = sha256(buf); if (want && got !== want) throw new Error(`SHA-256 mismatch for ${what}: expected ${want}, got ${got}`); return buf; };
 
+// Downloads go through server/net-guard.js (address checked at connect time, size cap, timeout) one hop at a time:
+// every hop, including each redirect target, must be https on an allowlisted dataset host. Downloaded bytes are only
+// parsed as data (zip / csv / xlsx / JSON), never executed, and each artifact is SHA-256 checked before it is used.
+const { guardedRequest } = require('../../server/net-guard.js');
+const ALLOWED_HOSTS = new Set(['archive.ics.uci.edu', 'huggingface.co', 'datasets-server.huggingface.co', 'data.mendeley.com',
+  'prod-dcd-datasets-cache-zipfiles.s3.eu-west-1.amazonaws.com', 'prod-dcd-datasets-public-files-eu-west-1.s3.eu-west-1.amazonaws.com']);
+const allowedHost = h => ALLOWED_HOSTS.has(h) || /^[a-z0-9-]+(\.[a-z0-9-]+)*\.hf\.co$/.test(h); // Hugging Face file CDNs (cdn-lfs*.hf.co, cas-bridge.xethub.hf.co)
+function checkHop(u) {
+  let x; try { x = new URL(u); } catch { throw Object.assign(new Error(`invalid download URL ${u}`), { final: true }); }
+  if (x.protocol !== 'https:' || x.username || x.password || x.port || !allowedHost(x.hostname)) throw Object.assign(new Error(`refusing to fetch ${x.protocol}//${x.host}: not an allowlisted dataset host (https only)`), { final: true });
+  return x.href;
+}
+let request = guardedRequest;
+const MAX_BYTES = 64 * 1024 * 1024, MAX_REDIRECTS = 5;
+
 async function get(url, headers = {}) {
   let last;
   for (let attempt = 0; attempt < 3; attempt++) {
     try {
-      const res = await fetch(url, { signal: AbortSignal.timeout(120000), headers: { 'user-agent': 'scam-bunker-bench', ...headers } });
-      if (res.ok) return res;
-      last = new Error(`${url}: HTTP ${res.status}`); if (res.status < 500 && res.status !== 429) break;
+      for (let cur = url, n = 0; ; n++) {
+        const res = await request(checkHop(cur), { headers: { 'User-Agent': 'scam-bunker-bench', ...headers }, followRedirects: false, anyStatus: true, maxBytes: MAX_BYTES, timeoutMs: 120000 });
+        if (res.status >= 300 && res.status < 400 && res.location) {
+          if (n >= MAX_REDIRECTS) throw Object.assign(new Error(`${url}: too many redirects`), { final: true });
+          cur = new URL(res.location, cur).href; continue;
+        }
+        if (res.status >= 200 && res.status < 300) return res;
+        last = new Error(`${cur}: HTTP ${res.status}`); if (res.status < 500 && res.status !== 429) last.final = true;
+        break;
+      }
     } catch (e) { last = e; }
+    if (last.final) break;
     await new Promise(r => setTimeout(r, 1000 * (attempt + 1)));
   }
   throw last;
@@ -65,7 +91,7 @@ const store = (file, buf) => { const dest = path.join(CACHE, file); fs.mkdirSync
 async function download(url, file, { log = () => {}, sha } = {}) {
   const hit = cached(file, sha); if (hit) return hit;
   log(`downloading ${url}`);
-  return store(file, verify(Buffer.from(await (await get(url)).arrayBuffer()), sha, file));
+  return store(file, verify((await get(url)).buffer, sha, file));
 }
 
 // Fetches one entry of a remote ZIP with HTTP Range requests (central directory, then the entry), so a
@@ -76,13 +102,13 @@ async function downloadZipEntry(url, entry, file, { log = () => {}, sha, fallbac
   // Resolve the redirect once (Mendeley -> S3) so every Range request goes straight to the file host.
   let target = null;
   for (let attempt = 0; attempt < 3 && !target; attempt++) {
-    const hop = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(60000), headers: { 'user-agent': 'scam-bunker-bench' } }).catch(() => null);
-    target = hop?.headers.get('location'); if (!target) await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
+    const hop = await request(checkHop(url), { headers: { 'User-Agent': 'scam-bunker-bench' }, followRedirects: false, anyStatus: true, maxBytes: 1 << 20, timeoutMs: 60000 }).catch(() => null);
+    target = hop?.location ? new URL(hop.location, url).href : null; if (!target) await new Promise(r => setTimeout(r, 1500 * (attempt + 1)));
   }
   // Mendeley's redirect endpoint is intermittently down (HTTP 200 JSON error / 502); fall back to the S3 object it points to.
   // Safe because the extracted entry is SHA-256 pinned.
   target ||= fallback; if (!target) throw new Error(`${url}: no redirect to the file host`);
-  const range = async (a, b) => { const res = await get(target, { range: `bytes=${a}-${b}` }); if (res.status !== 206) throw new Error(`${url}: server ignored Range`); return { buf: Buffer.from(await res.arrayBuffer()), total: +res.headers.get('content-range').split('/')[1] }; };
+  const range = async (a, b) => { const res = await get(target, { range: `bytes=${a}-${b}` }); if (res.status !== 206) throw new Error(`${url}: server ignored Range`); return { buf: res.buffer, total: +String(res.headers['content-range']).split('/')[1] }; };
   const tail = await range(0, 0), total = tail.total, end = await range(Math.max(0, total - 65536), total - 1), e = end.buf.lastIndexOf(Buffer.from([0x50, 0x4b, 5, 6]));
   if (e < 0) throw new Error('zip end record not found');
   const cdSize = end.buf.readUInt32LE(e + 12), cdOff = end.buf.readUInt32LE(e + 16), cd = (await range(cdOff, cdOff + cdSize - 1)).buf;
@@ -176,6 +202,7 @@ const PUBLIC = {
   },
   'bn-smishing': {
     title: 'Bengali SMS Smishing Dataset (test split)',
+    sha: '18a4cc185c6d3b31ad762212ed53f53f45535756cec96b3c18ddea9ea4492490',
     async load(opts) {
       try { return await this.fetchRows(opts); }
       // Pages cached under an older pin fail the aggregate check: drop them and fetch fresh once.
@@ -190,7 +217,7 @@ const PUBLIC = {
         if (rows.length >= page.num_rows_total || !page.rows.length) break;
       }
       // The rows API returns JSON pages, so the pin is over the normalised row content rather than a file.
-      verify(Buffer.from(JSON.stringify(rows.map(r => [r.label, r.text, r.source]))), '18a4cc185c6d3b31ad762212ed53f53f45535756cec96b3c18ddea9ea4492490', 'bn-smishing test rows');
+      verify(Buffer.from(JSON.stringify(rows.map(r => [r.label, r.text, r.source]))), this.sha, 'bn-smishing test rows');
       const LANG = { Bengali: 'bn', English: 'en', Banglish: 'banglish', CodeMix: 'codemix' };
       return { items: rows.map((r, i) => item('bn-smishing', i, { text: r.text, label: r.label === 'smish' ? 1 : 0, category: r.label, lang: LANG[r.source] || 'other', public: true })) };
     },
@@ -231,7 +258,7 @@ const PUBLIC = {
       const all = [];
       // Plain split is fast on 235k rows; the few lines with quoted fields (e.g. titles with commas) go through the CSV parser.
       csv.slice(nl + 1).split(/\r?\n/).forEach((l, i) => {
-        if (!l) return; const f = l.includes('"') ? parseCsv(l)[0] : l.split(','); if (f.length !== head.length) return;
+        if (!l) return; const f = csvLine(l); if (f.length !== head.length) return;
         const phishing = f[li] === '0'; // PhiUSIIL: label 1 = legitimate, 0 = phishing
         all.push(item('phiusiil-urls', i, { url: f[ui], label: phishing ? 1 : 0, category: phishing ? 'phishing-url' : 'legit-url', lang: 'url', public: true }));
       });
@@ -272,4 +299,4 @@ async function loadCorpora({ offline = false, only = null, log = () => {}, urlSa
   return { corpora, skipped, meta, audit: overlapAudit(corpora) };
 }
 
-module.exports = { loadCorpora, invented, unzip, parseCsv, readXlsx, overlapAudit, norm, script, hash, sample, sha256, PUBLIC, CACHE, GENUINE };
+module.exports = { checkHop, get, download, csvLine, trOrEn, _setRequest: fn => { request = fn || guardedRequest; }, _request: () => request, loadCorpora, invented, unzip, parseCsv, readXlsx, overlapAudit, norm, script, hash, sample, sha256, PUBLIC, CACHE, GENUINE };
