@@ -141,3 +141,8 @@ assert.strictEqual(X.isRemote(null), true, 'an unknown provider counts as remote
 assert(X.COPY['consent.title'].includes('{to}') && X.COPY['consent.body'].includes('Nothing is sent until you press Send'));
 const sentCase = {}; X.markSent(sentCase, 'Test Cloud'); assert.strictEqual(sentCase.sentTo, 'Test Cloud');
 console.log('✓ remote providers need consent; the dialog names who receives the case');
+
+for (const s of ['Phone:+44 7700 900123', 'Phone:07700900123', 'tel.:01712345678', 'WhatsApp: +8801712345678']) assert(!/\d{4}/.test(X.redactText(s)), `labelled phone removed: ${X.redactText(s)}`);
+assert.strictEqual(X.redactText('Meet at 9:41 or 10:30'), 'Meet at 9:41 or 10:30', 'times kept');
+assert(X.whatIsSent({ forensics: {} }, { photo: true }).includes(X.COPY['handoff.item.photoSent']), 'the dialog says when the photo itself is sent');
+console.log('✓ Phone:/Tel: labelled numbers removed; times kept; photo sending is listed');

@@ -134,30 +134,33 @@ How I want you to work:
       await Promise.allSettled(c.pending || []); // async module lookups (e.g. fact-checks) that feed the agents
 
       // 3. Agent team: runs by itself only on this computer (Ollama). A remote provider gets the case only after the
-      // consent dialog, from "Run agent team with …" (public/ai.js runTeam).
-      if (server.ai && server.local) {
-        const caseData = { persona: c.persona, platform: c.platform, url, text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras };
-        const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
-        roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
-        renderAgents(c); $('#agents-count').textContent = '…';
-        const reports = await Promise.all(roster.map(async a => {
-          try { const r = await post('/api/agent', { agent: a, case: caseData }); c.agents[a] = { status: 'done', report: r.report }; renderAgents(c); return r; }
-          catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
-        }));
-        c.agents.lead = { status: 'run' }; renderAgents(c);
-        try {
-          const { imageData, ...leanCase } = caseData;
-          const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
-          if (r.verdict) { c.final = r.verdict; c.agents.lead = { status: 'done', report: r.verdict.deduction }; }
-          else c.agents.lead = { status: 'done', report: r.raw };
-        } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
-        renderAll(c);
-      }
+      // consent dialog, from "Run agent team with …" (public/ai-cloud.js, which calls serverTeam).
+      if (server.ai && server.local) await serverTeam(c, teamCase(c));
       saveCase(c);
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
     } catch (e) {
       console.error(e); toast('Something went wrong: ' + e.message);
     } finally { go.disabled = false; go.firstElementChild.textContent = 'Open investigation'; }
+  }
+
+  // The case file for the server agent team (/api/agent, /api/lead); imageData is the photo for the forensics agent.
+  const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
+  async function serverTeam(c, caseData) {
+    const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
+    roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
+    renderAgents(c); $('#agents-count').textContent = '…';
+    const reports = await Promise.all(roster.map(async a => {
+      try { const r = await post('/api/agent', { agent: a, case: caseData }); c.agents[a] = { status: 'done', report: r.report }; renderAgents(c); return r; }
+      catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
+    }));
+    c.agents.lead = { status: 'run' }; renderAgents(c);
+    try {
+      const { imageData, ...leanCase } = caseData;
+      const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
+      if (r.verdict) { c.final = r.verdict; c.agents.lead = { status: 'done', report: r.verdict.deduction }; }
+      else c.agents.lead = { status: 'done', report: r.raw };
+    } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
+    renderAll(c);
   }
 
   async function post(path, body) {
@@ -469,7 +472,7 @@ How I want you to work:
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 
   // Public API for feature modules (public/*.js) — see CONTRIBUTING.md
-  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, server: () => server, isStatic: () => !!server.static };
+  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, server: () => server, isStatic: () => !!server.static };
 
   init();
 })();

@@ -67,14 +67,16 @@ test('a remote AI provider gets the case only after consent, with contacts remov
   await dlg.locator('[data-handoff-cancel]').click();
   await expect(dlg).toBeHidden();
   await page.waitForTimeout(500);
-  expect(sent.filter(x => x.path === '/api/ai/generate'), 'nothing is sent when the person cancels').toEqual([]);
+  expect(sent.filter(x => /agent|lead|generate/.test(x.path)), 'nothing is sent when the person cancels').toEqual([]);
 
   await team.click();
   await expect(dlg).toBeVisible();
   await expect(dlg.locator('#handoff-preview')).not.toHaveValue('');
   expect(await dlg.locator('#handoff-preview').inputValue()).not.toContain('7700 900123');
   await dlg.locator('[data-handoff-send]').click();
-  await expect.poll(() => sent.filter(x => x.path === '/api/ai/generate').length, { timeout: 30_000 }).toBeGreaterThan(1);
+  // The local app's own team runs: specialists, then its lead model.
+  await expect.poll(() => sent.some(x => x.path === '/api/lead'), { timeout: 30_000 }).toBe(true);
+  expect(sent.filter(x => x.path === '/api/agent').length).toBeGreaterThan(1);
   await expect(team).toBeEnabled({ timeout: 30_000 });
   for (const x of sent) {
     expect(x.body, `${x.path} must have the contacts removed`).not.toMatch(/7700 900123|jo\.invented@example\.com/);

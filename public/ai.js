@@ -112,12 +112,12 @@
   // ---------- Consent before case content goes to a remote provider ----------
   // The same dialog and redaction as the claude.ai handoff (public/handoff.js). Only on-device / this-computer
   // providers (kind 'local') skip it. Without the dialog nothing is sent.
-  const remote = p => !p || p.kind !== 'local';
+  const remote = p => !p || (typeof p.isLocal === 'function' ? !p.isLocal() : p.kind !== 'local');
   const HO = () => root.ScamBunkerHandoff;
-  async function askToSend(c, p, build, extra) {
+  async function askToSend(c, p, build, extra, photo) {
     if (!remote(p)) return { redact: false };
     const X = HO(); if (!X || !X.consent) throw new Error('Could not open the send dialog, so nothing was sent.');
-    const o = await X.consent({ case: c, to: p.label, build, extra });
+    const o = await X.consent({ case: c, to: p.label, build, extra, photo });
     if (!o) throw new Error(X.COPY['consent.cancelled']);
     return o;
   }
@@ -189,7 +189,24 @@
     if (teamBusy) throw new Error('The agent team is already working on a case.');
     teamBusy = true;
     const step = m => { try { onStep && onStep(m); } catch { } };
+    const finish = fresh => {
+      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
+        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
+        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
+      } catch { }
+      return fresh;
+    };
     try {
+      // The local app's own team (/api/agent, /api/lead: its lead model, the fetched page, the video, the photo).
+      if (p.via === 'server' && SB.serverTeam && SB.teamCase) {
+        const all = SB.teamCase(c), { imageData, ...rest } = all, X = HO();
+        const { redact } = await askToSend(c, p, async o => JSON.stringify(o.redact ? X.redactDeep(rest) : rest, null, 2), [], !!imageData);
+        const prev = c.final;
+        step(`The agent team is working (${p.label})…`);
+        await SB.serverTeam(c, redact ? { ...X.redactDeep(rest), ...(imageData ? { imageData } : {}) } : all);
+        return finish(c.final !== prev ? c.final : null);
+      }
       const F = root.DeduceForensics, h = c.heuristics || {};
       const caseData = { persona: c.persona, platform: c.platform, url: c.url, text: c.text,
         heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: (h.hits || []).map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform },
@@ -219,12 +236,7 @@
         else c.agents.lead = { status: 'done', report: raw };
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();
-      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
-        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
-        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
-      } catch { }
-      return fresh;
+      return finish(fresh);
     } finally { teamBusy = false; }
   }
 
