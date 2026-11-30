@@ -43,7 +43,7 @@ assert.strictEqual(X.redactText('Order #2024-1126-1030 07700 900132'), 'Order #2
 for (const leak of ['my new number #07700900131', 'Text me #07700900131', 'WhatsApp #07700900131']) assert(!/900131/.test(X.redactText(leak)), `unlabelled # number removed: ${leak}`);
 for (const sp of ['\u00a0', '\u202f', '\u2009']) assert(!/900130/.test(X.redactText(`Call 07700${sp}900130`)), 'phone with a non-breaking or thin space removed');
 assert(X.redactText('Order #20241126103 07700 900129').startsWith('Order #20241126103 '), 'order ID kept beside a removed number');
-for (const k of ['Tracking number #20241126103', 'https://t.me/+AbC123defGhi', 'https://t.me/examplechannel']) assert.strictEqual(X.redactText(k), k, `kept: ${k}`);
+for (const k of ['Confirmation #20241126104', 'Reservation #20241126105', 'Delivery #20241126106', 'Tracking number #20241126103', 'https://t.me/+AbC123defGhi', 'https://t.me/examplechannel']) assert.strictEqual(X.redactText(k), k, `kept: ${k}`);
 const ev = 'https://www.facebook.com/events/123456789012345/';
 assert.strictEqual(X.redactText(ev), ev, 'event IDs in links are kept');
 const tool = X.redactDeep({ text: 'Edited in Examplepix Studio', forensics: { exif: { Software: 'Examplepix Studio' }, 'xmp:CreatorTool': 'Examplepix Studio' } });

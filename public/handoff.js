@@ -41,7 +41,7 @@
   const PHONE = /(?<![\w+.:/-])\+?\(?[\d০-৯][\d০-৯ \t\u00a0\u2007\u2009\u202f().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
   const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?![-./]?\d)/;
   // Only a labelled reference ("Order #20241126103", "Tracking number #…") is kept; "my new number #07700900123" is not.
-  const ID_HASH = /\b(?:order|ref|reference|tracking|invoice|booking|ticket|case|claim|account|acct|parcel|package|shipment|consignment|transaction|txn|receipt|item)(?:\s+(?:no|number|id|code))?\.?:?\s*#$/i;
+  const ID_HASH = /\b(?:order|ref|reference|tracking|invoice|booking|confirmation|conf|reservation|delivery|shipping|waybill|awb|pnr|policy|application|request|incident|ticket|case|claim|account|acct|customer|member|voucher|parcel|package|shipment|consignment|transaction|txn|receipt|item)(?:\s+(?:no|number|id|code))?\.?:?\s*#$/i;
   // Numbers inside links (wa.me/447700900123, tel:+…, ?phone=…).
   const LINK_PHONE = /(?<=(?:wa\.me\/|t\.me\/\+?|signal\.me\/#p\/|tel:|sms:|callto:|[?&](?:phone|tel|mobile|number|msisdn)=))(?:\+|%2B)?\d{7,15}(?!\w)/gi;
   // Metadata fields that hold a person's name (EXIF Artist, XMP dc:creator, PNG Author…).
