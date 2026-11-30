@@ -54,6 +54,9 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
       assert.ok(!m.listed && m.otherPage, u + ' is not flagged, only noted');
     }
     assert.strictEqual(K.matchHost(i, 'https://bare-host.test/a').level, 'domain');
+    const both = idx('openphish', 'https://bare-host.test/\nhttps://bare-host.test/login\n');
+    const m = K.matchHost(both, 'https://bare-host.test/login');
+    assert.ok(m.listed && m.level === 'domain' && m.matched === 'bare-host.test', 'a listed domain is not hidden by a page entry on it');
     const form = K.matchHost(i, 'https://docs.google.com/forms/d/e/abc123/viewform');
     assert.ok(form.listed && form.via === 'url');
     const otherForm = K.matchHost(i, 'https://docs.google.com/forms/d/e/zzz/viewform');

@@ -110,10 +110,12 @@ function matchHost(index, url) {
   const ps = parents(host);
   if (ps.some(p => index.allow.has(p))) return { host, listed: false, allowed: true };
   // Page-level: only this exact page (query, fragment and trailing slash ignored). Domain-level: the host or a parent.
+  // A domain listing wins over a page listing on the same list: it is the wider claim and covers the page.
+  const m = ps.find(p => index.hosts.has(p)), sharedM = m && (isShared(host) || isShared(m));
+  if (m && !sharedM) return { host, listed: true, matched: m, via: 'host', level: 'domain' };
   const key = urlKey(url);
   if (key && key !== host && index.urls.has(key)) return { host, listed: true, matched: key, via: 'url', level: 'page' };
-  const m = ps.find(p => index.hosts.has(p));
-  if (m) return isShared(host) || isShared(m) ? { host, listed: false, shared: true, matched: m } : { host, listed: true, matched: m, via: 'host', level: 'domain' };
+  if (m) return { host, listed: false, shared: true, matched: m };
   const pg = ps.find(p => index.pages && index.pages.has(p));
   if (pg && !isShared(host) && !isShared(pg)) return { host, listed: false, otherPage: true, matched: pg };
   return { host, listed: false };
