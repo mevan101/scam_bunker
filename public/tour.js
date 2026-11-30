@@ -176,7 +176,12 @@
     e.preventDefault(); end();
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-tour-start]'); if (b) { e.preventDefault(); start({ currentTarget: b }); } });
-  const relang = () => { if (card && step >= 0) show(step, false); };
+  const relang = () => {
+    if (!card || step < 0) return;
+    const a = document.activeElement, inside = card.contains(a), act = inside && a.dataset && a.dataset.tourAct;
+    show(step, false);
+    if (inside) (act && card.querySelector(`[data-tour-act="${act}"]`) || card.querySelector('#tour-h')).focus({ preventScroll: true });
+  };
   document.addEventListener('sb:lang', relang); document.addEventListener('sb:lang-ready', relang);
   document.addEventListener('sb:tour', () => start({ currentTarget: document.getElementById('btn-tour') }));
 
