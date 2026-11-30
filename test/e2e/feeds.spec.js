@@ -101,6 +101,22 @@ test('a listed page flags only that page, not the rest of its website', async ({
   await expect(page.locator('#v-title')).not.toHaveText(/scam/i);
 });
 
+test('web version: a list browsers cannot download is left out, not shown as needing the local app', async ({ page }, info) => {
+  test.skip(info.project.name !== 'static', 'static mode only');
+  await page.route('**/shared/feeds-core.js', async route => {
+    const r = await route.fetch(), body = (await r.text()).replace("cors: true, size: '≈20 KB'", "cors: false, size: '≈20 KB'");
+    await route.fulfill({ response: r, body });
+  });
+  await serveLists(page, true);
+  await openApp(page);
+  await runText(page, 'Hi! The photos from Saturday are here: https://fake-bank-login.example/login');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('checked');
+  await expect(lists(page).locator('[data-feed="openphish"]')).toHaveCount(0);
+  await expect(lists(page).locator('[data-feed-toggle="openphish"]')).toHaveCount(0);
+  await expect(lists(page)).not.toContainText(/local app|npm start/i);
+});
+
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
   await serveLists(page, info.project.name === 'static');
   await openApp(page);

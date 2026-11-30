@@ -14,6 +14,8 @@ const isSimple = () => (typeof SB.mode === 'function' ? SB.mode() : document.doc
 const OFF_KEY = 'scambunker.feeds.off', RETRY_MS = 10 * 60e3;
 const SCAMSNIFFER = { id: 'scamsniffer', name: 'ScamSniffer', what: 'crypto scam domains', home: 'https://github.com/scamsniffer/scam-database', license: 'GPL-3.0', cors: true };
 const ALL = [...K.LISTS, SCAMSNIFFER];
+// Lists this page can really check: on the web version, only those whose server lets a browser download them.
+const usable = () => ALL.filter(l => !isStatic() || l.cors);
 const offSet = () => new Set(SB.store.get(OFF_KEY, []));
 
 // ---------- cache (IndexedDB, gzip) ----------
@@ -47,7 +49,7 @@ async function download(l) {
     if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch { } throw new Error(m || `Could not download ${l.name} right now.`); }
     return { text: await r.text(), fetchedAt: Number(r.headers.get('x-feed-fetched-at')) || Date.now(), upstreamStale: r.headers.get('x-feed-stale') === '1' };
   }
-  if (!l.cors) throw new Error(`${l.name} can only be checked with the local app: its server does not let browsers download it directly.`);
+  if (!l.cors) throw new Error(`${l.name} does not let browsers download it directly.`);
   let r;
   try { r = await fetch(l.url, { signal: AbortSignal.timeout(120000), credentials: 'omit', referrerPolicy: 'no-referrer' }); }
   catch { throw new Error(`Could not download ${l.name} right now.`); }
@@ -101,11 +103,10 @@ async function check(c) {
   if (!links.length) { c.feeds = null; return; }
   const off = offSet(), res = { links: links.length, lists: [], hits: [], shared: [], otherPages: [], at: Date.now() };
   c.feeds = { status: 'run' }; render(c);
-  await Promise.all(ALL.map(async l => {
+  await Promise.all(usable().map(async l => {
     const row = { id: l.id, name: l.name };
     res.lists.push(row);
     if (off.has(l.id)) { row.state = 'off'; return; }
-    if (isStatic() && !l.cors) { row.state = 'server-only'; return; }
     try {
       const hit = (m, e) => {
         const list = { id: l.id, name: l.name, fetchedAt: e.fetchedAt, stale: !!e.stale };
@@ -190,7 +191,6 @@ function rowHtml(r) {
     ok: `<span class="w ok">checked</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "entry" : "entries"}`,
     stale: `<span class="w moderate">older copy</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "entry" : "entries"}${r.note ? ` · ${esc(r.note)}` : ''}`,
     off: '<span class="w weak">off</span> not checked (turned off below)',
-    'server-only': '<span class="w weak">local app only</span> its server does not let browsers download it directly, so it is checked only with the local app (<code>npm start</code>)',
     error: `<span class="w weak">not checked</span> ${esc(r.note || 'Could not download the list.')}`,
   }[r.state] || '';
   return `<li data-feed="${esc(r.id)}"><b>${ext(l.home, l.name || r.id)}</b> <span class="muted">(${esc(l.what || '')}, ${esc(l.license || '')})</span><br>${state}</li>`;
@@ -198,8 +198,7 @@ function rowHtml(r) {
 function html(c) {
   const f = c.feeds, off = offSet();
   let body;
-  if (!f) body = '<p class="empty">No links in this case to check.</p>';
-  else if (f.status === 'run') body = '<p class="muted" role="status">Downloading the phishing lists (only the first time each day) and checking the links on this device…</p>';
+  if (f.status === 'run') body = '<p class="muted" role="status">Downloading the phishing lists (only the first time each day) and checking the links on this device…</p>';
   else {
     const gs = groups(f.hits);
     body = (gs.length ? `<div class="obs">${gs.map(({ host, level, hits }) => `<div class="ob"><div><span class="k">${level === 'page' ? 'Page' : 'Website'}</span><p><code>${esc(host)}</code></p></div><div><span class="k">Listed on</span><p>${hits.map(h => `${esc(h.list.name)}${h.matched && h.matched !== host ? ` (as <code>${esc(h.matched)}</code>${h.via === 'url' ? ', this exact page only' : ''})` : ''}, list of ${dateOf(h.list.fetchedAt)}${h.list.stale ? ' <span class="w moderate">older copy</span>' : ''}`).join('<br>')}</p></div><span><span class="tag" title="Admiralty grade: C = fairly reliable source, 2 = probably true"><span class="sr-only">Grade </span>C2</span> <span class="w strong">${level === 'page' ? 'page listed' : 'website listed'}</span></span></div>`).join('')}</div>`
@@ -212,13 +211,14 @@ function html(c) {
   return `<section class="fd" aria-labelledby="fd-h" style="overflow-wrap:anywhere"><h3 id="fd-h">Community phishing lists</h3>
     <p class="muted">The whole lists are downloaded ${viaServer() ? 'by the local app' : 'into this browser'} and kept for a day; the links are checked on this device and never sent to a lookup service. A listing is community-sourced evidence (graded C2): a strong lead, not proof.</p>
     ${body}
-    <fieldset class="fd-opts" style="border:0;padding:0;min-width:0;margin:.75rem 0;display:flex;flex-wrap:wrap;gap:.4rem 1.25rem"><legend style="font-weight:600;margin-bottom:.4rem">Lists to use</legend>${ALL.map(l => `<label style="display:inline-flex;align-items:center;gap:.4rem"><input type="checkbox" data-feed-toggle="${esc(l.id)}" ${off.has(l.id) ? '' : 'checked'}> ${esc(l.name)}</label>`).join('')}</fieldset>
+    <fieldset class="fd-opts" style="border:0;padding:0;min-width:0;margin:.75rem 0;display:flex;flex-wrap:wrap;gap:.4rem 1.25rem"><legend style="font-weight:600;margin-bottom:.4rem">Lists to use</legend>${usable().map(l => `<label style="display:inline-flex;align-items:center;gap:.4rem"><input type="checkbox" data-feed-toggle="${esc(l.id)}" ${off.has(l.id) ? '' : 'checked'}> ${esc(l.name)}</label>`).join('')}</fieldset>
     <p class="muted fd-credit">${esc(op.credit)} ${ext(op.terms, 'OpenPhish terms')}. Phishing.Database (MIT), MetaMask eth-phishing-detect (DBAD Public Licence) and ScamSniffer (GPL-3.0) are downloaded at runtime and not redistributed.</p></section>`;
 }
 function render(c) {
   if (!linksPanel) return;
   const old = $('section.fd', linksPanel);
-  if (!c || c !== SB.current || isSimple()) { if (old) old.remove(); return; }
+  // Nothing is shown for a case without links: there is nothing to check.
+  if (!c || c !== SB.current || isSimple() || !c.feeds) { if (old) old.remove(); return; }
   const wrap = document.createElement('div'); wrap.innerHTML = html(c);
   const sec = wrap.firstElementChild;
   if (old) old.replaceWith(sec); else linksPanel.append(sec);
