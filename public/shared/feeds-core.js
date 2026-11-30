@@ -155,6 +155,15 @@ function plainReason(host, hits, level = 'domain') {
     : { weight: 'strong', quote: host, source: 'phishing-lists', level,
       text: `This website is on a public list of known phishing sites (${src}). Don’t open it or type anything into it.` };
 }
+// Repeat-offender indicators to save for a case: a page-only listing that raised the verdict must not make its
+// whole domain an indicator. The unfiltered list is kept in feedsIndicators so turning the list off restores it.
+function savedIndicators(row, current, hits, raised) {
+  const base = row.feedsIndicators || current || row.indicators || [], bare = h => h.replace(/^www\./, '');
+  const dom = new Set((hits || []).filter(h => h.level !== 'page').map(h => bare(h.host)));
+  const drop = new Set(raised ? (hits || []).filter(h => h.level === 'page' && !dom.has(bare(h.host))).map(h => 'domain:' + bare(h.host)) : []);
+  const indicators = base.filter(i => !drop.has(i.key));
+  return { indicators, feedsIndicators: indicators.length === base.length ? undefined : base };
+}
 // Domain-level and page-level listings are separate claims and are graded separately: C2 (fairly reliable source,
 // probably true) for what the list names, and nothing about the rest of a website when only one page is listed.
 function observation(host, hits, level = 'domain') {
@@ -171,7 +180,7 @@ function observation(host, hits, level = 'domain') {
     weight: 'strong', grade: 'C2', source: 'community phishing lists', feeds: true, level };
 }
 
-const api = { DAY, FORMAT, LISTS, byId, normHost, urlKey, isShared, SHARED_HOSTS, PLATFORMS, parseList, serialize, buildIndex, parents, matchHost, caseLinks, plainDate, isoDate, fresh, plainReason, observation };
+const api = { DAY, FORMAT, LISTS, savedIndicators, byId, normHost, urlKey, isShared, SHARED_HOSTS, PLATFORMS, parseList, serialize, buildIndex, parents, matchHost, caseLinks, plainDate, isoDate, fresh, plainReason, observation };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.ScamBunkerFeedsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

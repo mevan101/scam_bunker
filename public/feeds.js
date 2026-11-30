@@ -157,9 +157,9 @@ function persist(c) {
   const v = c.final || c.local || {};
   Object.assign(row, { feeds: c.feeds, final: c.final || null, local: c.local, verdict: v.verdict, risk: v.risk, headline: v.headline });
   // A page-level hit must not make its whole domain a repeat-offender indicator for later cases.
-  const hits = c.feeds.hits || [], dom = new Set(hits.filter(h => h.level !== 'page').map(h => h.host));
-  const drop = new Set(v.feedsRaised ? hits.filter(h => h.level === 'page' && !dom.has(h.host)).map(h => 'domain:' + h.host.replace(/^www\./, '')) : []);
-  row.indicators = (c.indicators || row.indicators || []).filter(i => !drop.has(i.key));
+  const s = K.savedIndicators(row, c.indicators, c.feeds.hits, !!v.feedsRaised);
+  row.indicators = s.indicators;
+  if (s.feedsIndicators) row.feedsIndicators = s.feedsIndicators; else delete row.feedsIndicators;
   SB.store.set('scambunker.cases', list);
 }
 // sb:feeds lets the grading module re-grade the case after feed evidence was added or removed.

@@ -100,6 +100,22 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     assert.strictEqual(o.level, 'domain'); assert.match(o.inference, /domain-level/);
   });
 
+  await t('saved indicators: a page-only hit drops its domain, www-insensitively, and is restored when the list is off', () => {
+    const ind = [{ key: 'domain:parcel-fee.example' }, { key: 'wallet:0xabc' }];
+    const page = { host: 'parcel-fee.example', level: 'page' };
+    const s1 = K.savedIndicators({}, ind, [page], true);
+    assert.deepStrictEqual(s1.indicators.map(i => i.key), ['wallet:0xabc']);
+    assert.strictEqual(s1.feedsIndicators, ind);
+    // Reopened case: only the filtered indicators are loaded back, then the list is turned off.
+    const row = { indicators: s1.indicators, feedsIndicators: s1.feedsIndicators };
+    const s2 = K.savedIndicators(row, s1.indicators, [], false);
+    assert.deepStrictEqual(s2.indicators.map(i => i.key), ['domain:parcel-fee.example', 'wallet:0xabc']);
+    assert.strictEqual(s2.feedsIndicators, undefined);
+    const www = K.savedIndicators({}, ind, [{ host: 'www.parcel-fee.example', level: 'page' }, { host: 'parcel-fee.example', level: 'domain' }], true);
+    assert.ok(www.indicators.some(i => i.key === 'domain:parcel-fee.example'), 'a domain hit on the bare host keeps the indicator');
+    assert.strictEqual(K.savedIndicators({}, ind, [page], false).indicators.length, 2, 'kept when feeds did not raise the verdict');
+  });
+
   await t('page-level and domain-level listings are graded and worded separately', () => {
     const at = Date.UTC(2026, 10, 30, 9);
     const hits = [{ host: 'parcel-fee.example', matched: 'parcel-fee.example/pay/now', via: 'url', level: 'page', list: { name: 'OpenPhish', fetchedAt: at, stale: false } }];
