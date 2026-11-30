@@ -84,7 +84,7 @@
   const supported = typeof Worker === 'function' && typeof WebAssembly === 'object';
   const state = { classifier: 'off', explainer: 'off', progress: {}, error: {}, gpu: false };
   // One worker per model, so stopping a download (terminate) never unloads the other model.
-  const workers = {}, waiting = new Map();
+  const workers = {}, waiting = new Map(), cachedBefore = {};
   let seq = 0;
   const scriptUrl = (document.currentScript && document.currentScript.src) || location.href;
 
@@ -121,7 +121,7 @@
   }
   async function clearPartial(spec) {
     try {
-      if (typeof caches === 'undefined' || await cached(spec)) return;
+      if (typeof caches === 'undefined') return;
       const cache = await caches.open('transformers-cache');
       for (const req of await cache.keys()) if (String(req.url).includes(`/${spec.repo}/resolve/`)) await cache.delete(req);
     } catch {}
@@ -142,6 +142,7 @@
     if (state[kind] === 'ready') return true;
     setPref(kind, true);
     state[kind] = 'loading'; state.error[kind] = ''; paint();
+    cachedBefore[kind] = cached(spec);
     try { await call({ type: 'load', kind, spec }); state[kind] = prefs()[kind] ? 'ready' : 'off'; }
     catch (err) { if (prefs()[kind]) { state[kind] = 'error'; state.error[kind] = err.message; } else state[kind] = 'off'; paint(); throw err; }
     paint();
@@ -153,7 +154,8 @@
     const spec = kind === 'explainer' ? EXPLAINER : CLASSIFIER, wasLoading = state[kind] === 'loading';
     setPref(kind, false); state[kind] = 'off'; delete state.progress[kind];
     await stopWorker(kind); paint();
-    if (wasLoading) await clearPartial(spec);
+    // Files this interrupted load fetched are dropped even if all of them landed; a model cached before the load is kept.
+    if (wasLoading && !(await cachedBefore[kind])) await clearPartial(spec);
   }
 
   async function classify(text) {

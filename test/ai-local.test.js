@@ -130,7 +130,7 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     ctx.caches = { open: async name => ({ match: async url => { asked.push(name + ' ' + url); return {}; } }) };
     fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
     for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
-    assert.deepStrictEqual(asked.map(a => a.split('/resolve/main/')[1]), ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']);
+    assert.deepStrictEqual(asked.slice(0, 4).map(a => a.split('/resolve/main/')[1]), ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']);
     assert.ok(asked.every(a => a.startsWith('transformers-cache https://huggingface.co/onnx-community/phishing-scam-detector-base-ONNX/')));
     assert.strictEqual(workers.length, 1);
     assert.strictEqual(workers[0].url, 'https://example.test/scam_bunker/ai-local-worker.js');
@@ -188,6 +188,19 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     assert.strictEqual(store.get('scambunker.aiLocal', {}).classifier, false);
     assert.deepStrictEqual([...entries], ['https://huggingface.co/other/repo/resolve/main/config.json']);
     L.enable('classifier').catch(() => {}); await tick(); assert.strictEqual(workers.length, 2, 'a new click starts a fresh worker');
+  });
+
+  await test('stop right after every file landed (model still initialising) removes them; a model cached before the load stays', async () => {
+    const files = ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx'];
+    for (const before of [false, true]) {
+      const { L, ctx } = load({ sb: fakeSB() });
+      const entries = new Set(before ? files.map(f => `https://huggingface.co/${L.CLASSIFIER.repo}/resolve/main/${f}`) : []);
+      ctx.caches = { open: async () => ({ match: async u => entries.has(u) ? {} : undefined, keys: async () => [...entries].map(url => ({ url })), delete: async r => entries.delete(r.url) }) };
+      L.enable('classifier').catch(() => {}); await tick();
+      for (const f of files) entries.add(`https://huggingface.co/${L.CLASSIFIER.repo}/resolve/main/${f}`);
+      await L.disable('classifier');
+      assert.strictEqual(entries.size, before ? 4 : 0, before ? 'kept the earlier cached model' : 'dropped the files this load fetched');
+    }
   });
 
   await test('a link-only check during a download still shows Stop download', () => {
