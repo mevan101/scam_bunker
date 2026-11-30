@@ -129,3 +129,7 @@ console.log('✓ Phone:- label doesn\'t hide a number');
 assert.strictEqual(X.redactText('Send 0.01234567 BTC to -33.868820, 151.209290 now'), 'Send 0.01234567 BTC to -33.868820, 151.209290 now', 'amounts and coordinate pairs kept');
 assert.strictEqual(X.redactText('Call 020.79460123 now'), 'Call [phone number removed] now');
 console.log('✓ decimal amounts and coordinate pairs kept; one-dot phone still removed');
+
+for (const leak of ['Call 1.2025550123 now', 'Call 020.7946012, 020.7946013']) assert(!/7946012|2025550123/.test(X.redactText(leak)), `dotted phone removed: ${X.redactText(leak)}`);
+assert.strictEqual(X.redactText('Send 0.01234567 BTC to -33.868820, 151.209290 now'), 'Send 0.01234567 BTC to -33.868820, 151.209290 now');
+console.log('✓ dotted country-code and comma-separated dotted phones removed');

@@ -67,8 +67,8 @@
   function redactText(s, names = namesIn(s)) {
     const phone = (m, at, str) => {
       if (digits(m) < 7) return m;
-      // Decimals are not phones: an amount (0.01234567 BTC), a coordinate pair (-33.868820, 151.209290) or one in a link.
-      if (/^\d\.\d+$/.test(m) || /^\d{1,3}\.\d{4,}$/.test(m) && (/https?:\/\/\S*$/i.test(str.slice(0, at)) || /^\s*,\s*-?\d{1,3}\.\d/.test(str.slice(at + m.length)) || /\d\.\d+\s*,\s*-?$/.test(str.slice(0, at)))) return m;
+      // Decimals are not phones: an amount (≤ 8 decimals, 0.01234567 BTC), a coordinate (≤ 180, no leading 0) in a pair (-33.868820, 151.209290) or in a link.
+      if (/^\d\.\d{1,8}$/.test(m) || /^(?:0|[1-9]\d{0,2})\.\d{4,8}$/.test(m) && +m <= 180 && (/https?:\/\/\S*$/i.test(str.slice(0, at)) || /^\s*,\s*-?\d{1,3}\.\d/.test(str.slice(at + m.length)) || /\d\.\d+\s*,\s*-?$/.test(str.slice(0, at)))) return m;
       // Keep a leading date or order ID; still remove a number that follows it. When an ID and a phone can't be told
       // apart ("#1234-07700-900123"), privacy wins: only the first group of a short hyphenated ID is kept.
       const isId = str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 32), at));
