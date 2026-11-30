@@ -55,6 +55,7 @@
   ];
   const DIGIT_RUN = new RegExp(String.raw`(?<![\w\u09E6-\u09EF+])(?:\+|00)?\(?${D}[${'0-9\\u09E6-\\u09EF'}()\s.\-]{5,}${D}`, 'g');
   const BN_WORD = '[\\u0980-\\u09FF]+';
+  const BN_STOP = new Set(['আপনার', 'আপনি', 'আপনাকে', 'আপনারা', 'আমি', 'আমার', 'আমাদের', 'এবং', 'ও', 'কে', 'এর', 'থেকে', 'বলছি', 'জরুরি', 'শুভেচ্ছা', 'অভিনন্দন', 'আসসালামু', 'আলাইকুম', 'সাহেব', 'আপা', 'এই', 'আজ', 'এখনই', 'দয়া', 'করে']);
   const BN_NOT_NAME = new Set(['গ্রাহক', 'গ্রাহকগণ', 'গ্রাহকবৃন্দ', 'সদস্য', 'ভাই', 'বোন', 'আপু', 'বন্ধু', 'বন্ধুরা', 'স্যার', 'ম্যাডাম', 'ব্যবহারকারী', 'আম্মু', 'আব্বু', 'মা', 'বাবা', 'বিকাশ', 'নগদ', 'রকেট', 'ব্যাংক', 'সবাই', 'আপনার', 'আপনি', 'আমাদের', 'একজন']);
 
   const digitCount = s => (s.match(/[0-9\u09E6-\u09EF]/g) || []).length;
@@ -124,7 +125,11 @@
     s = s.replace(new RegExp(String.raw`((?:^|\n)[ \t]*[-–—~][ \t]*)(${NAMES})(?=[ \t]*(?:$|\n))`, 'g'), (m, pre, grp) => named(pre, grp) ?? m);
     s = s.replace(new RegExp(`(আমার নাম\\s+)(${BN_WORD}(?:\\s+${BN_WORD})?)(?=\\s*(?:[।,.!]|$|\\n|এবং|আমি|বলছি))`, 'g'), (m, pre, grp) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')));
     s = s.replace(new RegExp(`(আমি\\s+)(${BN_WORD}(?:\\s+${BN_WORD})?)(\\s+বলছি)`, 'g'), (m, pre, grp, post) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')) + post);
-    s = s.replace(new RegExp(`((?:প্রিয়|জনাব|জনাবা)\\s+)(${BN_WORD})`, 'g'), (m, pre, w) => BN_NOT_NAME.has(w) ? m : pre + stash(bump('name')));
+    s = s.replace(new RegExp(`((?:প্রিয়|জনাব|জনাবা)\\s+)(${BN_WORD}(?:\\s+${BN_WORD}){0,2})`, 'g'), (m, pre, grp) => {
+      const ws = grp.split(/\s+/), n = ws.findIndex(w => BN_NOT_NAME.has(w) || BN_STOP.has(w));
+      const take = n === -1 ? ws.length : n; if (!take) return m;
+      return pre + stash(bump('name')) + (take < ws.length ? ' ' + ws.slice(take).join(' ') : '');
+    });
 
     s = s.replace(/\u0000(\d+)\u0000/g, (m, i) => kept[+i]);
     return { text: s, counts };
