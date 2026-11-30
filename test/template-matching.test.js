@@ -82,6 +82,16 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert.strictEqual(acctWithBd, 'Ref [ACCOUNT] is ready', acctWithBd);
   const newlineAmt = S.stripPii('Account: 4532015112830366\n500 taka due');
   assert(newlineAmt.includes('[ACCOUNT]\n500 taka due'), newlineAmt);
+
+  // Wrapped account below label, hyphen-wrapped phone, and next-line uppercase headings preserved
+  const wrappedAcct = S.stripPii('Account No:\n123456');
+  assert(wrappedAcct.includes('[ACCOUNT]') && !wrappedAcct.includes('123456'), wrappedAcct);
+  const wrappedPhone = S.stripPii('Call +880 1712-\n345678 for help');
+  assert(wrappedPhone.includes('[PHONE]') && !/1712|345678/.test(wrappedPhone), wrappedPhone);
+  const h1 = S.stripPii('Hello,\nPARCEL DELIVERED:\nYour order arrived.');
+  const h2 = S.stripPii('Hello,\nPARCEL UNDELIVERABLE:\nYour order arrived.');
+  assert(h1.includes('PARCEL DELIVERED') && h2.includes('PARCEL UNDELIVERABLE'), `${h1} | ${h2}`);
+  assert.notStrictEqual(S.normalize(h1), S.normalize(h2));
 });
 
 test('stripPii preserves generic greeting words, dates and IP addresses', () => {

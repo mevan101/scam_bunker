@@ -116,26 +116,27 @@
       counts.accounts++; return '[ACCOUNT]';
     });
     s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    // Labeled account numbers: match only horizontal digit groups or a single contiguous alphanumeric code (never prose or newlines).
-    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)[ \t]*(?:no\.?|num(?:ber)?|#)?[ \t]*[:#-]?[ \t]*)((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val) => {
+    // Labeled account numbers: allow newline between label and value, but only horizontal separators inside the value (never prose or next-line amounts).
+    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)[ \t]*(?:no\.?|num(?:ber)?|#)?[ \t]*[:#-]?\s*)((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
       counts.accounts++; return pre + '[ACCOUNT]';
     });
-    s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)[ \t]*(?:নম্বর|নাম্বার|নং)?[ \t]*[:#-]?[ \t]*)([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val) => {
+    s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)[ \t]*(?:নম্বর|নাম্বার|নং)?[ \t]*[:#-]?\s*)([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
       counts.accounts++; return pre + '[ACCOUNT]';
     });
 
     // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local) — run before unlabeled card numbers
     // so unspaced +8801712345678 (13 digits) is tagged as [PHONE] just like +880 1712-345678, without slicing longer account numbers.
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?880[ \t-]?|00880[ \t-]?|0)1[3-9]\d[ \t-]?\d{3}[ \t-]?\d{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?৮৮০[ \t-]?|০)১[৩-৯][\u09E6-\u09EF][ \t-]?[\u09E6-\u09EF]{3}[ \t-]?[\u09E6-\u09EF]{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+    // Also handle hyphen-wrapped line breaks (e.g. "+880 1712-\n345678").
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|00880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|0)1[3-9]\d(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?৮৮০(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|০)১[৩-৯][\u09E6-\u09EF](?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF](?:[\d\u09E6-\u09EF \t().-]|-[ \t]*\r?\n[ \t]*){7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
       if (isDateOrIpOrMoney(val)) return m;
       const d = digitCount(val);
       if (d < 8 || d > 15) return m;
       // Standalone 12-15 digit sequences without + or phone formatting are usually account/reference numbers
-      if (!val.startsWith('+') && !/[ \t().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
+      if (!val.startsWith('+') && !/[ \t().\r\n-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
       counts.phones++; return pre + '[PHONE]';
     });
 
@@ -143,9 +144,9 @@
     s = s.replace(/\b\d{13,19}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
     s = s.replace(/[\u09E6-\u09EF]{13,19}/g, () => { counts.accounts++; return '[ACCOUNT]'; });
 
-    // 4. Names after greetings (Title Case, mixed Title+ALL-CAPS, or punctuation-delimited ALL-CAPS; lookahead preserves trailing punctuation)
+    // 4. Names after greetings (same line only so next-line headings like "Hello,\nPARCEL DELIVERED:" are never erased)
     const NOT_ALLCAPS_NAME = new Set(['no', 'not', 'payment', 'required', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
-    s = s.replace(/(^|[\n.!?]\s*)((?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu\s*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][A-Za-z]{1,20}(?:\s+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
+    s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
       const trail = full[offset + m.length] || '';
       const words = cand.split(/\s+/);
       const validWords = words.every(w => {
