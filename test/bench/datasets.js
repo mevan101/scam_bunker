@@ -173,6 +173,11 @@ const PUBLIC = {
   'bn-smishing': {
     title: 'Bengali SMS Smishing Dataset (test split)',
     async load(opts) {
+      try { return await this.fetchRows(opts, false); }
+      // Pages cached under an older pin fail the aggregate check: drop them and fetch fresh once.
+      catch (e) { if (!/SHA-256 mismatch/.test(e.message) || opts.offline) throw e; fs.rmSync(path.join(CACHE, 'bn-smishing'), { recursive: true, force: true }); return this.fetchRows(opts, true); }
+    },
+    async fetchRows(opts) {
       const rows = [];
       for (let offset = 0; ; offset += 100) {
         const url = `https://datasets-server.huggingface.co/rows?dataset=shariul-islam/bengali-sms-smishing-dataset&config=default&split=test&offset=${offset}&length=100`;
