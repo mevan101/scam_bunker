@@ -204,7 +204,8 @@
         const { redact } = await askToSend(c, p, async o => JSON.stringify(o.redact ? X.redactDeep(rest) : rest, null, 2), [], !!imageData);
         const prev = c.final;
         step(`The agent team is working (${p.label})…`);
-        await SB.serverTeam(c, redact ? { ...X.redactDeep(rest), ...(imageData ? { imageData } : {}) } : all);
+        // Contacts visible in a photo can't be removed from its pixels, so with removal on the photo is not sent.
+        await SB.serverTeam(c, redact ? X.redactDeep(rest) : all);
         return finish(c.final !== prev ? c.final : null);
       }
       const F = root.DeduceForensics, h = c.heuristics || {};

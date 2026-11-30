@@ -175,7 +175,7 @@
     let prompt = null, seq = 0;
     const refresh = async () => {
       const my = ++seq; prompt = null; send.disabled = true; send.textContent = t('handoff.building');
-      items.innerHTML = [...extra, ...whatIsSent(kase, { redact: box.checked, photo })].map(x => `<li>${esc(x)}</li>`).join('');
+      items.innerHTML = [...extra, ...whatIsSent(kase, { redact: box.checked, photo: photo && !box.checked })].map(x => `<li>${esc(x)}</li>`).join('');
       try {
         const p = await build({ redact: box.checked });
         if (my !== seq) return;
