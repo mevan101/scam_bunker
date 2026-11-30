@@ -36,10 +36,14 @@
 
   // ---------- Redaction ----------
   const PH = { phone: '[phone number removed]', email: '[email removed]', name: '[name removed]' };
-  const EMAIL = /[\w.+-]+@[\w-]+\.[\w.-]*\w/g;
+  const EMAIL = /[\w.+-]+(?:@|%40)[\w-]+\.[\w.-]*\w/gi;
   // Same shape as the phone extractor in public/scam.js, plus Bangla digits; at least 7 digits; dates are kept.
-  const PHONE = /(?<![\w+.:/-])\+?\(?[\d০-৯][\d০-৯\s().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
-  const DATE = /^\d{4}[-./]\d{1,2}[-./]\d{1,2}$|^\d{1,2}[-./]\d{1,2}[-./]\d{2,4}$/;
+  const PHONE = /(?<![\w+.:/#-])\+?\(?[\d০-৯][\d০-৯\s().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
+  const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?!\d)/;
+  // Numbers inside links (wa.me/447700900123, tel:+…, ?phone=…).
+  const LINK_PHONE = /(?<=[/=:])(?:\+|%2B)?\d{7,15}(?!\d)/gi;
+  // Metadata fields that hold a person's name (EXIF Artist, XMP dc:creator, PNG Author…).
+  const NAME_KEY = /artist|creator|author|copyright|credit|owner/i;
   const NAME = '\\p{Lu}[\\p{Ll}\'’-]+(?:\\s\\p{Lu}[\\p{Ll}\'’-]+){0,2}';
   const NOT_NAMES = new Set(['Customer', 'Customers', 'Sir', 'Madam', 'Mum', 'Mom', 'Mummy', 'Mommy', 'Mama', 'Dad', 'Daddy', 'Papa', 'Mother', 'Father', 'Friend', 'Friends', 'Dear', 'User', 'Member', 'Valued', 'Team', 'There', 'All', 'Everyone', 'Guys', 'Support', 'Admin', 'Manager', 'Recruiter', 'Client', 'Beneficiary', 'Winner', 'Applicant', 'Candidate', 'Account', 'Holder', 'Here', 'Not', 'The', 'Your', 'This', 'Sorry', 'From', 'Just', 'So', 'Very', 'Happy', 'Interested', 'Available', 'Ready', 'Back', 'Busy', 'Fine', 'Good', 'Glad', 'Sure']);
   const NAME_CTX = [
@@ -59,16 +63,22 @@
   }
   const digits = s => (String(s).match(/[\d০-৯]/g) || []).length;
   function redactText(s, names = namesIn(s)) {
-    let out = String(s).replace(EMAIL, PH.email).replace(PHONE, m => digits(m) >= 7 && !DATE.test(m.trim()) ? PH.phone : m);
+    const phone = m => {
+      if (digits(m) < 7) return m;
+      const d = m.match(DATE); if (!d) return PH.phone;
+      const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
+    };
+    let out = String(s).replace(EMAIL, PH.email).replace(PHONE, phone).replace(LINK_PHONE, PH.phone);
     for (const n of names.sort((a, b) => b.length - a.length)) out = out.replace(new RegExp(`(?<![\\p{L}])${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\p{L}])`, 'gu'), PH.name);
     return out;
   }
   // Redacts every string in a case object (text, links, page text, extracted entities…), using names found anywhere in it.
   function redactDeep(obj) {
-    const names = new Set(); const collect = v => { if (typeof v === 'string') namesIn(v).forEach(n => names.add(n)); else if (v && typeof v === 'object') Object.values(v).forEach(collect); };
+    const names = new Set(), named = k => NAME_KEY.test(k);
+    const collect = (v, k = '') => { if (typeof v === 'string') { namesIn(v).forEach(n => names.add(n)); if (named(k) && /\p{L}/u.test(v)) names.add(v.trim()); } else if (v && typeof v === 'object') Object.entries(v).forEach(([kk, x]) => collect(x, Array.isArray(v) ? k : kk)); };
     collect(obj);
-    const list = [...names];
-    const walk = v => typeof v === 'string' ? redactText(v, list) : Array.isArray(v) ? v.map(walk) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)])) : v;
+    const list = [...names].filter(Boolean);
+    const walk = (v, k = '') => typeof v === 'string' ? (named(k) && /\p{L}/u.test(v) ? PH.name : redactText(v, list)) : Array.isArray(v) ? v.map(x => walk(x, k)) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([kk, x]) => [kk, walk(x, kk)])) : v;
     return walk(obj);
   }
 

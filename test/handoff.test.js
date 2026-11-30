@@ -25,6 +25,17 @@ assert.strictEqual(X.redactText(keep), keep, 'dates, times, small numbers, links
 assert.strictEqual(X.redactText('কল করুন ০১৭১১-০০০০০০'), `কল করুন ${X.PH.phone}`, 'Bangla digits');
 console.log('✓ phone numbers, emails and names are replaced by placeholders; other text kept');
 
+// Numbers in links, percent-encoded emails and name fields in photo metadata are removed too.
+const linky = X.redactText('Chat on https://wa.me/447700900123 or https://example.invalid/c?phone=%2B447700900124&m=desk%40example.invalid or tel:+447700900125');
+for (const leak of ['447700900123', '447700900124', 'desk%40example.invalid', '447700900125']) assert(!linky.includes(leak), `"${leak}" removed: ${linky}`);
+const meta = X.redactDeep({ text: 'Photo from Ruthven Okafor-Lyle attached', forensics: { exif: { Artist: 'Ruthven Okafor-Lyle', Copyright: '© Ruthven Okafor-Lyle', Make: 'Examplecam' }, textChunks: { Author: 'Ruthven Okafor-Lyle' } } });
+assert(!JSON.stringify(meta).includes('Ruthven'), `metadata names removed everywhere: ${JSON.stringify(meta)}`);
+assert.strictEqual(meta.forensics.exif.Make, 'Examplecam', 'other metadata kept');
+// Tracking IDs and date-plus-time stamps are not phone numbers.
+for (const k of ['Order #20241126103 has been dispatched.', 'Sent 2026-03-14 10:30, paid 14/03/2026 09:15.']) assert.strictEqual(X.redactText(k), k, `kept: ${k}`);
+assert.strictEqual(X.redactText('On 2026-03-14 07700 900123 called'), `On 2026-03-14 ${X.PH.phone} called`, 'date kept, number after it removed');
+console.log('✓ numbers in links, encoded emails and metadata names removed; tracking IDs and timestamps kept');
+
 // Prompt built from a redacted case contains no PII; the unredacted one does (so the box really matters).
 const h = H.analyze({ text });
 const body = redact => { const c = { text, url: '', heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: h.hits.map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities } }; return { case: redact ? X.redactDeep(c) : c }; };
@@ -48,6 +59,8 @@ const hs = read('public/handoff.js'), appJs = read('public/app.js'), simple = re
 assert(/id="handoff-redact" checked/.test(hs) && /box\.checked = true/.test(hs), 'removal box ticked by default, every time');
 const opens = [...hs.matchAll(/window\.open\(/g)];
 assert.strictEqual(opens.length, 1, 'one window.open in handoff.js');
+{ const app = read('public/app.js'), fn = app.slice(app.indexOf('async function handoffPrompt'), app.indexOf('function handoff()'));
+  assert(fn && !/post\(|fetch\(/.test(fn), 'the prompt preview is built in the browser, nothing is posted before Send'); }
 assert(hs.indexOf('window.open(') > hs.indexOf('const onSend'), 'window.open only inside the Send handler');
 assert(hs.indexOf('clipboard.writeText') > hs.indexOf('const onSend'), 'clipboard written only after Send');
 assert(!/https:\/\/claude\.ai/.test(appJs + simple), 'only handoff.js builds a claude.ai address');

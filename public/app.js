@@ -412,8 +412,8 @@ How I want you to work:
   async function handoffPrompt(c, { redact } = {}) {
     let body = { hasImage: !!c.forensics, case: { persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown || null, corroboration: c.corroboration, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras } };
     if (redact) body = { ...body, case: window.ScamBunkerHandoff.redactDeep(body.case) };
-    // Same prompt either way: the server and the browser share public/shared/prompt.js.
-    return (server.static ? { prompt: window.ScamBunkerPrompt.buildHandoffPrompt(body, window.ScamBunkerClaims?.caseFileSections) } : await post('/api/prompt', body)).prompt;
+    // Built in the browser in both modes (same public/shared/prompt.js as /api/prompt), so the preview sends nothing anywhere.
+    return window.ScamBunkerPrompt.buildHandoffPrompt(body, window.ScamBunkerClaims?.caseFileSections);
   }
   function handoff() {
     const c = current; if (!c) return;
