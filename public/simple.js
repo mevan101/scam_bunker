@@ -195,14 +195,15 @@
   // What to do now, tailored to the verdict and scheme. Rule hits may carry an `advice` key (preferred when the map exists).
   function plainActions(c, v) {
     const h = c.heuristics || { hits: [], links: [], entities: {} }, cat = v.category || h.category || '', where = !c.platform ? 'in the app it came from' : /Email|SMS/i.test(c.platform) ? 'as spam or phishing (in your email app, or by forwarding a scam text to your mobile operator)' : `on ${c.platform}`;
-    const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text)) acts.push({ text, href, label }); };
+    const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text || (href && a.href === href))) acts.push({ text, href, label }); };
     const ADV = root.DeduceHeuristics?.ADVICE;
     if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (a) typeof a === 'string' ? add(a) : add(a.text, a.href, a.label); });
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add('Don’t send money, gift cards or crypto, and never share codes, PINs or passwords.');
+      (c.simpleActions || []).filter(a => a.first).forEach(a => add(a.text, a.href, a.label));
       if ((h.links || []).length) add('Don’t open the link or download anything it asks you to install.');
-      if (/Phishing|Impersonation/.test(cat)) add('Worried about your account? Open the official app, or type the company’s address yourself, or call the number on the back of your card.');
+      if (/Phishing|Impersonation/.test(cat)) add('Worried about your account? Open the official app, or type the company’s address yourself, and use the helpline listed there.');
       if (/Job/.test(cat)) add('Look the job up on the company’s official careers page. Real employers never charge a fee to start.');
       if (/Investment|Romance/.test(cat)) add('Don’t invest or move money because someone you only know online suggests it. Check that any firm is registered with your financial regulator.');
       if (/Mobile-money/.test(cat)) add('Never share your PIN or code. If in doubt, call your provider’s helpline from its official app or website.');
@@ -212,7 +213,7 @@
       if (/Tech support/.test(cat)) add('Don’t give anyone remote access to your device. Close the page and contact the company through its official website.');
       if (/Giveaway|Advance-fee/.test(cat)) add('You never have to pay to receive a real prize, refund or payment.');
       add(`Stop replying. Block the sender and report the message ${where}.`);
-      add('Already paid or shared details? Contact your bank or payment provider now, change your passwords, and report it.', 'https://www.econsumer.gov/', 'Report a scam (econsumer.gov, many countries)');
+      add('Already paid or shared details? Contact your bank or payment provider now, change your passwords, and report it.', ...(c.reportCountry ? [] : ['https://www.econsumer.gov/', 'Report a scam (econsumer.gov, many countries)']));
       if ((h.links || []).some(l => l.risk >= 25)) add('Report the website so browsers can warn other people.', 'https://safebrowsing.google.com/safebrowsing/report_phish/', 'Report a phishing site to Google');
     } else if (v.verdict === 'Misleading / manipulated') {
       add('Don’t share it yet.'); add('Look for the same claim on trusted news or fact-check sites (see “Check it yourself”).'); add('If you already shared it, consider posting a correction.');
@@ -441,7 +442,7 @@
 
       <section class="s-card s-sec" data-tour="actions" aria-labelledby="s-do-h">
         <h3 id="s-do-h">What to do now</h3>
-        <ol class="s-actions">${acts.map(a => `<li><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || 'Open')}<span class="sr-only"> (opens in a new tab)</span></a>` : ''}</p></li>`).join('')}</ol>
+        <ol class="s-actions">${acts.map(a => `<li><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || new URL(a.href).hostname)}<span class="sr-only"> (opens in a new tab)</span></a>` : ''}</p></li>`).join('')}</ol>
       </section>
 
       ${checks.length ? `<section class="s-card s-sec" aria-labelledby="s-self-h">
