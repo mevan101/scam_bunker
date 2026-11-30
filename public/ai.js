@@ -172,28 +172,33 @@
       const F = root.DeduceForensics, h = c.heuristics || {};
       const caseData = { persona: c.persona, platform: c.platform, url: c.url, text: c.text,
         heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: (h.hits || []).map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform },
-        forensics: c.forensics && F?.summarize && c.forensics.exif ? F.summarize(c.forensics) : null, corroboration: c.corroboration, ...(c.caseExtras || {}) };
+        forensics: (() => { try { return c.forensics && F?.summarize && c.forensics.exif && c.forensics.segments ? F.summarize(c.forensics) : null; } catch { return null; } })(), corroboration: c.corroboration, ...(c.caseExtras || {}) };
       const file = PR.caseFileText(caseData, root.ScamBunkerClaims?.caseFileSections);
       const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
       roster.forEach(a => { c.agents[a] = { status: 'wait' }; }); c.agents.lead = { status: 'wait' }; SB.renderAll();
       const reports = [];
+      let fresh = null;
+      const stillOn = async () => { try { return !!(await p.available()); } catch { return false; } };
       for (const a of roster) { // one at a time: free tiers allow only a few requests a minute
+        if (!await stillOn()) { c.agents[a] = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; continue; }
         c.agents[a] = { status: 'run' }; SB.renderAll(); step(`${PR.AGENTS[a].name} is working (${p.label})…`);
         try { const report = await p.generate(`CASE FILE\n\n${file}\n\nWrite your specialist report: findings with evidence, confidence per finding, and open questions. Under 400 words. Plain text, short headed sections.`, { system: PR.AGENTS[a].brief, maxTokens: 1400 }); c.agents[a] = { status: 'done', report }; reports.push({ name: PR.AGENTS[a].name, report }); }
         catch (e) { c.agents[a] = { status: 'err', report: e.message }; }
         SB.renderAll();
       }
       if (!reports.length) { c.agents.lead = { status: 'err', report: 'No specialist report came back, so the lead investigator did not run.' }; SB.renderAll(); throw new Error(c.agents[roster[0]].report || 'No specialist report came back.'); }
+      if (!await stillOn()) { c.agents.lead = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; SB.renderAll(); throw new Error(`${p.label} was turned off, so the agent team stopped.`); }
       c.agents.lead = { status: 'run' }; SB.renderAll(); step(`The lead investigator is writing the verdict (${p.label})…`);
       try {
         const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
-        if (parsed && parsed.verdict) { c.final = { ...parsed, source: p.label }; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
+        if (parsed && typeof parsed.verdict === 'string') { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
         else c.agents.lead = { status: 'done', report: raw };
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-      return c.final || null;
+      try { SB.saveCase?.(c); } catch { }
+      return fresh;
     } finally { teamBusy = false; }
   }
 

@@ -101,16 +101,18 @@
   // A provider object for ScamBunker.ai.register.
   function makeProvider(preset, getCfg, deps = {}) {
     const limit = createLimiter(preset.rpm, deps);
+    // Checked right before each request, so turning a provider off stops what is queued.
+    const guard = () => { const c = getCfg(); if (!c.enabled || !usable(preset)) throw new Error(`${preset.label} is turned off, so nothing was sent.`); };
     return {
       id: `cloud:${preset.id}`, label: preset.label, kind: preset.kind || 'cloud', capabilities: ['classify', 'explain'], preset: preset.id,
       model: () => getCfg().model || preset.model,
       available: async () => { const c = getCfg(); return usable(preset) && !!c.enabled && (preset.noKey || !!c.key) && (!preset.account || !!c.account); },
       async classify(text, o = {}) {
-        const raw = await limit(() => chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300 }, deps));
+        const raw = await limit(() => guard() || chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300 }, deps));
         const v = P().parseClassify(raw); if (!v) throw new Error(`${preset.label} did not answer in the expected format.`);
         return { ...v, model: getCfg().model || preset.model };
       },
-      generate: (prompt, o = {}) => limit(() => chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2 }, deps)),
+      generate: (prompt, o = {}) => limit(() => guard() || chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2 }, deps)),
     };
   }
 
@@ -163,8 +165,8 @@
     const buttons = [...document.querySelectorAll('[data-ai-team]')];
     buttons.forEach(x => { x.disabled = true; x.textContent = 'The agent team is working…'; });
     try {
-      await SB.ai.runTeam(c, p, m => SB.toast(m));
-      SB.toast(c.final ? `${p.label}’s agent team has given its verdict` : `${p.label} answered, but without a clear verdict. See the Agents section`);
+      const fresh = await SB.ai.runTeam(c, p, m => SB.toast(m));
+      SB.toast(fresh ? `${p.label}’s agent team has given its verdict` : `${p.label} answered, but without a clear verdict. See the Agents section`);
     } catch (err) { SB.toast(err.message || 'The agent team could not finish. Please try again.'); }
     finally { document.querySelectorAll('[data-ai-team]').forEach(x => { x.disabled = false; x.textContent = teamText(x); }); }
   });
