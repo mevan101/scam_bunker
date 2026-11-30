@@ -125,3 +125,7 @@ console.log('✓ one-dot phone outside links removed');
 
 assert.strictEqual(X.redactText('Phone:-07700900123'), 'Phone:-[phone number removed]', 'label colon-hyphen');
 console.log('✓ Phone:- label doesn\'t hide a number');
+
+assert.strictEqual(X.redactText('Send 0.01234567 BTC to -33.868820, 151.209290 now'), 'Send 0.01234567 BTC to -33.868820, 151.209290 now', 'amounts and coordinate pairs kept');
+assert.strictEqual(X.redactText('Call 020.79460123 now'), 'Call [phone number removed] now');
+console.log('✓ decimal amounts and coordinate pairs kept; one-dot phone still removed');
