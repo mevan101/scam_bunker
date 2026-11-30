@@ -119,3 +119,6 @@ console.log('✓ negative coordinates in map links kept');
 assert(!/004420794600/.test(X.redactText('Ref #004420794600-1234567')), 'an 00 phone joined to a 7-digit group is still removed');
 assert.strictEqual(X.redactText('Order #123-4567890-1234567'), 'Order #123-4567890-1234567');
 console.log('✓ 00 phone inside a grouped reference removed');
+
+assert.strictEqual(X.redactText('Call 020.79460123 now'), 'Call [phone number removed] now', 'one-dot phone in text removed');
+console.log('✓ one-dot phone outside links removed');

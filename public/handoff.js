@@ -66,7 +66,7 @@
   const digits = s => (String(s).match(/[\d০-৯]/g) || []).length;
   function redactText(s, names = namesIn(s)) {
     const phone = (m, at, str) => {
-      if (digits(m) < 7 || /^\d{1,3}\.\d{4,}$/.test(m)) return m; // a decimal coordinate (151.209290) is not a phone
+      if (digits(m) < 7 || /^\d{1,3}\.\d{4,}$/.test(m) && /https?:\/\/\S*$/i.test(str.slice(0, at))) return m; // a decimal coordinate in a link (mlon=151.209290) is not a phone
       // Keep a leading date or order ID; still remove a number that follows it. When an ID and a phone can't be told
       // apart ("#1234-07700-900123"), privacy wins: only the first group of a short hyphenated ID is kept.
       const isId = str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 32), at));
