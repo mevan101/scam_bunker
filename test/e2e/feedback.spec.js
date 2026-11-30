@@ -63,12 +63,11 @@ test('Simple: one tap, stored locally without the message, export preview, then 
   await bothThemes(page, 'lowered result');
   const saved = () => page.evaluate(id => JSON.parse(localStorage.getItem('scambunker.cases')).find(x => x.id === id), lowered);
   const lowered = await page.evaluate(() => window.ScamBunker.current.id);
-  expect(await saved()).toMatchObject({ verdict: after, feedbackAdjust: { to: after } });
+  await expect.poll(saved).toMatchObject({ verdict: after, feedbackAdjust: { to: after } });
   await note.getByRole('button', { name: 'Undo' }).click();
   await expect(page.locator('#s-result .fb-adjust')).toHaveCount(0);
   expect(await page.evaluate(() => window.ScamBunker.current.local.verdict)).toBe(before);
-  const restored = await saved();
-  expect(restored.verdict).toBe(before); expect(restored.feedbackAdjust).toBeUndefined();
+  await expect.poll(async () => { const r = await saved(); return [r.verdict, 'feedbackAdjust' in r]; }).toEqual([before, false]);
   expect(sent.filter(u => /feedback|github/i.test(u)), 'nothing is sent').toEqual([]);
 });
 
