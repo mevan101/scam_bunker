@@ -162,7 +162,7 @@
   // The local app's provider (server.js detectProvider / llm), so the agent team keeps working through it.
   document.addEventListener('sb:ready', () => {
     const s = SB.server(); if (SB.isStatic() || !s.ai) return;
-    SB.ai.register({ id: 'server', label: `Local app (${s.provider})`, kind: /ollama/i.test(s.provider || '') ? 'local' : 'cloud', via: 'server', capabilities: ['classify', 'explain'], model: s.agentModel || '',
+    SB.ai.register({ id: 'server', label: `Local app (${s.provider})`, kind: s.local ? 'local' : 'cloud', via: 'server', capabilities: ['classify', 'explain'], model: s.agentModel || '',
       available: async () => !SB.isStatic() && !!SB.server().ai,
       async classify(text, o = {}) { const r = await SB.post('/api/ai/classify', { text, lang: o.lang }); return r; },
       async generate(prompt, o = {}) { return (await SB.post('/api/ai/generate', { prompt, system: o.system, maxTokens: o.maxTokens })).text; } });

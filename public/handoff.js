@@ -31,8 +31,12 @@
     'handoff.copiedToastImage': 'Case copied. Paste it into the new Claude chat (⌘V), then attach the image',
     'handoff.blockedToast': 'Clipboard blocked. Use Copy summary instead',
     'handoff.buildFailed': 'Could not build the prompt: ',
+    'consent.title': 'Send this case to {to}?',
+    'consent.body': 'This sends the message text, links and any numbers in it to {to}. What happens to it there depends on {to}’s own policy. Nothing is sent until you press Send.',
+    'consent.previewLabel': 'Text that will be sent to {to}',
+    'consent.cancelled': 'Nothing was sent.',
   };
-  const t = k => root.ScamBunkerI18n?.tx ? root.ScamBunkerI18n.tx(k, COPY[k]) : COPY[k];
+  const t = (k, vars) => root.ScamBunkerI18n?.tx ? root.ScamBunkerI18n.tx(k, COPY[k], vars) : vars ? COPY[k].replace(/\{(\w+)\}/g, (m, v) => v in vars ? vars[v] : m) : COPY[k];
 
   // ---------- Redaction ----------
   const PH = { phone: '[phone number removed]', email: '[email removed]', name: '[name removed]' };
@@ -114,12 +118,14 @@
   const SENT_KEY = 'scambunker.sent';
   const sentIds = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '[]'); } catch { return []; } };
   const wasSent = c => !!c && (!!c.sentTo || (!!c.id && sentIds().includes(c.id)));
-  function markSent(c) {
-    if (!c) return; c.sentTo = 'claude.ai';
+  function markSent(c, to = 'claude.ai') {
+    if (!c) return; c.sentTo = to;
     if (c.id) try { localStorage.setItem(SENT_KEY, JSON.stringify([c.id, ...sentIds().filter(x => x !== c.id)].slice(0, 500))); } catch { }
   }
 
-  const api = { COPY, PH, URL_LIMIT, namesIn, redactText, redactDeep, whatIsSent, claudeUrl, wasSent, markSent };
+  // Anything that is not on this device or this computer is remote, and needs consent first (ScamBunker.ai providers).
+  const isRemote = p => !p || p.kind !== 'local';
+  const api = { COPY, PH, URL_LIMIT, namesIn, redactText, redactDeep, whatIsSent, claudeUrl, wasSent, markSent, isRemote };
   root.ScamBunkerHandoff = api;
   if (typeof document === 'undefined') return;
 
@@ -154,19 +160,25 @@
   }
 
   // opts: { case, build({ redact }) -> Promise<string> }. Resolves true once sent, false if cancelled.
-  function confirm({ case: kase, build }) {
+  // to: a provider label for the AI paths (public/ai.js, app.js, video.js); default claude.ai opens a new chat.
+  // extra: more "What will be sent" lines (e.g. a video frame). Resolves true once sent, false if cancelled;
+  // with onSend, Send calls onSend({ redact }) instead of opening claude.ai.
+  function confirm({ case: kase, build, to, extra = [], onSend: deliver }) {
     const d = ensureDialog(), opener = document.activeElement;
+    d.querySelector('#handoff-h').textContent = to ? t('consent.title', { to }) : t('handoff.title');
+    d.querySelector('#handoff-body').textContent = to ? t('consent.body', { to }) : t('handoff.body');
+    d.querySelector('label[for="handoff-preview"]').textContent = to ? t('consent.previewLabel', { to }) : t('handoff.previewLabel');
     const box = d.querySelector('#handoff-redact'), send = d.querySelector('[data-handoff-send]'), cancel = d.querySelector('[data-handoff-cancel]');
     const items = d.querySelector('#handoff-items'), preview = d.querySelector('#handoff-preview'), long = d.querySelector('#handoff-long');
     box.checked = true;
     let prompt = null, seq = 0;
     const refresh = async () => {
       const my = ++seq; prompt = null; send.disabled = true; send.textContent = t('handoff.building');
-      items.innerHTML = whatIsSent(kase, { redact: box.checked }).map(x => `<li>${esc(x)}</li>`).join('');
+      items.innerHTML = [...extra, ...whatIsSent(kase, { redact: box.checked })].map(x => `<li>${esc(x)}</li>`).join('');
       try {
         const p = await build({ redact: box.checked });
         if (my !== seq) return;
-        prompt = p; preview.value = p; long.hidden = p.length < URL_LIMIT;
+        prompt = p; preview.value = p; long.hidden = !!to || p.length < URL_LIMIT;
         send.disabled = false; send.textContent = t('handoff.send');
       } catch (err) { if (my === seq) { root.ScamBunker?.toast?.(t('handoff.buildFailed') + err.message); d.close('cancel'); } }
     };
@@ -180,6 +192,7 @@
       };
       const onSend = async () => {
         if (!prompt) return;
+        if (deliver) { const redact = box.checked; done(true); deliver({ redact }); return; }
         const p = prompt;
         let copied = false; try { await navigator.clipboard.writeText(p); copied = true; } catch { }
         window.open(claudeUrl(p), '_blank', 'noopener');
@@ -199,4 +212,8 @@
     });
   }
   api.confirm = confirm;
+  // For the AI paths: resolves { redact } once the person presses Send, or null if they cancel. Nothing is sent before.
+  api.consent = ({ case: kase, to, build, extra }) => new Promise(resolve => {
+    confirm({ case: kase, to, extra, build, onSend: o => resolve(o) }).then(ok => { if (!ok) resolve(null); });
+  });
 })();

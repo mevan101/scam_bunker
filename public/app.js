@@ -133,8 +133,9 @@ How I want you to work:
 
       await Promise.allSettled(c.pending || []); // async module lookups (e.g. fact-checks) that feed the agents
 
-      // 3. Agent team
-      if (server.ai) {
+      // 3. Agent team: runs by itself only on this computer (Ollama). A remote provider gets the case only after the
+      // consent dialog, from "Run agent team with …" (public/ai.js runTeam).
+      if (server.ai && server.local) {
         const caseData = { persona: c.persona, platform: c.platform, url, text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras };
         const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
         roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
@@ -317,7 +318,7 @@ How I want you to work:
     $('#verdict').style.setProperty('--v', color);
     $('#v-title').textContent = v.verdict || 'Analysing…';
     $('#v-headline').textContent = v.headline || '';
-    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : server.ai ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
+    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : server.ai && server.local ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
     const tags = [v.estimative, v.category, !v.estimative && v.confidence != null && `signal strength ${v.confidence}%`, c.platform, c.forensics && `AI: ${(v.ai_involvement || {}).assessment || c.forensics.ai.verdict}`].filter(Boolean);
     $('#v-tags').innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const risk = +v.risk || 0; $('#g-val').textContent = risk; $('#g-fg').style.strokeDashoffset = 314 - 314 * risk / 100;

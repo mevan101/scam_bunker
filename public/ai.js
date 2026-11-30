@@ -109,14 +109,33 @@
   const register = p => { const id = reg.register(p); document.dispatchEvent(new CustomEvent('sb:ai-change')); return id; };
   const unregister = id => { const r = reg.unregister(id); document.dispatchEvent(new CustomEvent('sb:ai-change')); return r; };
 
+  // ---------- Consent before case content goes to a remote provider ----------
+  // The same dialog and redaction as the claude.ai handoff (public/handoff.js). Only on-device / this-computer
+  // providers (kind 'local') skip it. Without the dialog nothing is sent.
+  const remote = p => !p || p.kind !== 'local';
+  const HO = () => root.ScamBunkerHandoff;
+  async function askToSend(c, p, build, extra) {
+    if (!remote(p)) return { redact: false };
+    const X = HO(); if (!X || !X.consent) throw new Error('Could not open the send dialog, so nothing was sent.');
+    const o = await X.consent({ case: c, to: p.label, build, extra });
+    if (!o) throw new Error(X.COPY['consent.cancelled']);
+    return o;
+  }
+
   // ---------- Classify a case ----------
+  // Automatic checks go only to providers the person turned on in AI settings (which says what is sent), and remote
+  // ones get the text with phone numbers, emails and names removed. "Check it with AI" asks first.
   async function classifyCase(c, { manual = false } = {}) {
     const text = caseText(c); if (!text) return null;
     if (!manual && !autoAllowed(c)) { c.ai = { ...(c.ai || {}), held: true, layers: [], errors: [] }; showLayers(c); return null; }
     const ps = (await reg.available('classify')).slice(0, 3); if (!ps.length) return null;
     await weightsReady;
+    const X = HO(), far = ps.filter(remote);
+    let redact = true;
+    if (manual && far.length) redact = (await askToSend(c, { label: far.map(p => p.label).join(', ') }, async o => o.redact ? X.redactText(text) : text)).redact;
+    const toSend = p => !remote(p) ? text : redact ? X?.redactText?.(text) : text;
     c.ai = { running: true, held: false, layers: [], errors: [] }; showLayers(c);
-    const res = await Promise.allSettled(ps.map(p => p.classify(text, { lang: c.heuristics?.lang })));
+    const res = await Promise.allSettled(ps.map(p => { const t = toSend(p); return t ? p.classify(t, { lang: c.heuristics?.lang }) : Promise.reject(new Error('Not sent: the privacy filter did not load.')); }));
     const layers = [], errors = [];
     res.forEach((r, i) => {
       const p = ps[i], model = typeof p.model === 'function' ? p.model() : p.model || r.value?.model || '';
@@ -149,7 +168,7 @@
     const rows = [`Rules: ${a.rules}/100`, ...a.layers.map(l => { const b = band(l, weights); return `${esc(who(l))} (${esc(where(l))}): ${b.band === 'none' ? 'no clear signs' : `${b.band} signs`} (${b.calibrated ? 'calibrated band' : `uncalibrated model score ${l.scam.toFixed(2)}`})`; })];
     box.innerHTML = `<b>AI check</b> · ${rows.join(' · ')} · ${a.method === 'ensemble' ? `combined risk ${a.risk}/100 (benchmark weights)` : 'risk is the rule score (no benchmark weights yet)'}${a.errors.length ? `<br>${a.errors.map(e => `${esc(e.label)}: ${esc(e.message)}`).join('<br>')}` : ''}`;
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }).catch(err => SB.toast(err.message)); });
   document.addEventListener('sb:case', e => { showLayers(e.detail); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
   document.addEventListener('sb:case-open', () => showLayers(SB.current || {}));
 
@@ -158,7 +177,9 @@
     const P = root.ScamBunkerAIPrompt, p = provider || await reg.best('explain'); if (!p || !c) return null;
     const v = c.final || c.local || {};
     const findings = (v.observations || []).slice(0, 8).map(o => `- ${o.fact}: ${o.inference} (${o.weight})`).join('\n');
-    return p.generate(`MESSAGE\n"""${caseText(c).slice(0, P.MAX_TEXT)}"""\n\nRULE ENGINE VERDICT: ${v.verdict} (risk ${v.risk}/100)\nFINDINGS\n${findings || '- none'}`, { system: P.EXPLAIN_SYSTEM, maxTokens: 500 });
+    const prompt = r => { const m = `MESSAGE\n"""${caseText(c).slice(0, P.MAX_TEXT)}"""\n\nRULE ENGINE VERDICT: ${v.verdict} (risk ${v.risk}/100)\nFINDINGS\n${findings || '- none'}`; return r ? HO().redactText(m) : m; };
+    const { redact } = await askToSend(c, p, async o => prompt(o.redact));
+    return p.generate(prompt(redact), { system: P.EXPLAIN_SYSTEM, maxTokens: 500 });
   }
 
   let teamBusy = false;
@@ -173,7 +194,9 @@
       const caseData = { persona: c.persona, platform: c.platform, url: c.url, text: c.text,
         heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: (h.hits || []).map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform },
         forensics: (() => { try { return c.forensics && F?.summarize && c.forensics.exif && c.forensics.segments ? F.summarize(c.forensics) : null; } catch { return null; } })(), corroboration: c.corroboration, ...(c.caseExtras || {}) };
-      const file = PR.caseFileText(caseData, root.ScamBunkerClaims?.caseFileSections);
+      const fileOf = r => PR.caseFileText(r ? HO().redactDeep(caseData) : caseData, root.ScamBunkerClaims?.caseFileSections);
+      const { redact } = await askToSend(c, p, async o => fileOf(o.redact));
+      const file = fileOf(redact);
       const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
       roster.forEach(a => { c.agents[a] = { status: 'wait' }; }); c.agents.lead = { status: 'wait' }; SB.renderAll();
       const reports = [];
