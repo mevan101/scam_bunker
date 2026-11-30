@@ -205,9 +205,10 @@ How I want you to work:
     h.entities.wallets.forEach(w => obs.push({ fact: `${w.chain} wallet ${w.addr.slice(0, 10)}…`, inference: 'Payment demanded to an irreversible crypto address', weight: 'strong' }));
     h.coordination.forEach(s => obs.push({ fact: 'Text pattern', inference: s, weight: 'moderate' }));
     if (f) {
-      f.ai.signals.forEach(s => obs.push({ fact: 'Image metadata', inference: s.label, weight: s.strength === 'proof' ? 'strong' : s.strength }));
+      f.ai.signals.forEach(s => obs.push({ fact: 'Image metadata', inference: s.label, weight: s.strength === 'proof' && !s.c2pa ? 'strong' : s.strength }));
       f.ai.weak.forEach(s => obs.push({ fact: 'Image pixels / dimensions', inference: s, weight: 'weak' }));
       if (f.editors.length) obs.push({ fact: `Software: ${f.editors.join(', ')}`, inference: 'Image was processed in an editor after capture', weight: 'moderate' });
+      (f.c2paCheck?.observations || []).forEach(o => obs.push(o));
       if (['confirmed', 'likely'].includes(f.ai.verdict)) {
         risk = Math.max(risk, f.ai.verdict === 'confirmed' ? 72 : 58);
         if (!['Scam', 'Likely scam'].includes(verdict)) { verdict = 'AI-generated content'; category = f.ai.generators[0] || 'Synthetic image'; }
@@ -300,7 +301,7 @@ How I want you to work:
     return l.join('\n');
   }
   function metadataReport(f) {
-    const l = [`${f.format} · ${f.width || '?'}×${f.height || '?'} · ${(f.size / 1024).toFixed(0)} KB${f.jpegQuality ? ' · JPEG q≈' + f.jpegQuality : ''}`, `AI involvement: ${f.ai.verdict}${f.ai.generators.length ? ' (' + f.ai.generators.join(', ') + ')' : ''}`, `C2PA Content Credentials: ${f.c2pa ? 'present' : 'absent'}`, `Earliest firm timestamp: ${f.earliest ? f.earliest.when + ' via ' + f.earliest.src : 'none'}`];
+    const l = [`${f.format} · ${f.width || '?'}×${f.height || '?'} · ${(f.size / 1024).toFixed(0)} KB${f.jpegQuality ? ' · JPEG q≈' + f.jpegQuality : ''}`, `AI involvement: ${f.ai.verdict}${f.ai.generators.length ? ' (' + f.ai.generators.join(', ') + ')' : ''}`, `C2PA Content Credentials: ${f.c2paCheck?.line || (f.c2pa ? 'present' : 'absent')}`, `Earliest firm timestamp: ${f.earliest ? f.earliest.when + ' via ' + f.earliest.src : 'none'}`];
     if (f.editors.length) l.push(`Editing software: ${f.editors.join(', ')}`);
     if (f.platformMarks.length) l.push('', 'Platform fingerprints:', ...f.platformMarks.map(x => '• ' + x));
     if (f.hidden.length) l.push('', 'Exposed data:', ...f.hidden.map(x => '• ' + x));
@@ -355,7 +356,7 @@ How I want you to work:
   function renderImage(c) {
     const f = c.forensics;
     if (!f) { panel('image').innerHTML = '<p class="empty">No image in this case. Drop one into the intake panel to date it, detect AI use, and pull out its hidden metadata.</p>'; return; }
-    const rows = [['SHA-256', f.sha256], ['Format', `${f.format}${f.progressive ? ' (progressive)' : ''}`], ['Dimensions', `${f.width}×${f.height}`], ['JPEG quality', f.jpegQuality ? `≈ ${f.jpegQuality}` : '—'], ['C2PA credentials', f.c2pa ? `Present${f.c2paIssuers?.length ? ' · ' + f.c2paIssuers.join(', ') : ''}` : 'Absent'], ['ICC profile', f.icc || '—']];
+    const rows = [['SHA-256', f.sha256], ['Format', `${f.format}${f.progressive ? ' (progressive)' : ''}`], ['Dimensions', `${f.width}×${f.height}`], ['JPEG quality', f.jpegQuality ? `≈ ${f.jpegQuality}` : '—'], ['C2PA credentials', f.c2paCheck?.line || (f.c2pa ? `Present${f.c2paIssuers?.length ? ' · ' + f.c2paIssuers.join(', ') : ''}` : 'Absent')], ['ICC profile', f.icc || '—']];
     Object.entries(f.exif).forEach(([k, v]) => { if (k !== 'GPS') rows.push([k, typeof v === 'object' ? JSON.stringify(v) : v]); });
     Object.entries(f.xmpFields).forEach(([k, v]) => { if (k !== 'history') rows.push([k, v]); });
     Object.keys(f.textChunks).forEach(k => k !== 'parameters' && k !== 'prompt' && rows.push([`PNG:${k}`, String(f.textChunks[k]).slice(0, 240)]));
@@ -370,6 +371,7 @@ How I want you to work:
         <div class="box"><div class="k">Integrity suspicion</div><div class="big">${f.suspicion}/100</div><div class="meter" style="--v:${susColor}"><i style="width:${f.suspicion}%"></i></div><p style="margin-top:8px">Bright, blocky regions in the ELA that don't match their surroundings can mean pasted-in content. A uniform glow is normal. ELA is a lead, not proof.</p></div>
         <div class="box"><div class="k">AI verdict</div><div class="big">${esc(f.ai.verdict)}</div><p>${f.ai.generators.length ? 'Generator: ' + esc(f.ai.generators.join(', ')) : 'No named generator.'} ${f.pixels ? `Noise ${f.pixels.noiseLevel} · saturation ${f.pixels.meanSaturation}` : ''}</p></div>
       </section>
+      ${window.ScamBunkerC2pa ? window.ScamBunkerC2pa.details(f) : ''}
       ${f.ai.signals.length || f.ai.weak.length ? `<section><h3>AI signals</h3><div class="obs">${f.ai.signals.map(s => `<div class="ob"><div><p>${esc(s.label)}</p></div><div></div><span class="w ${s.strength}">${s.strength}</span></div>`).join('')}${f.ai.weak.map(s => `<div class="ob"><div><p>${esc(s)}</p></div><div></div><span class="w weak">weak</span></div>`).join('')}</div></section>` : ''}
       ${f.prompt ? `<section><h3>Embedded generation prompt</h3><div class="prompt">${esc(f.prompt)}</div></section>` : ''}
       ${f.platformMarks.length ? `<section><h3>Where it has been</h3><ul class="list">${f.platformMarks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}

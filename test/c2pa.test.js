@@ -1,0 +1,101 @@
+// Zero-dependency tests for public/c2pa.js (Content Credentials validation) and public/factcheck-bd.js.
+// The manifest stores in fixtures/c2pa-manifest-stores.json were read with @contentauth/c2pa-web 0.17.0;
+// see "_licence" in that file. Run: npm test
+const assert = require('assert');
+const C = require('../public/c2pa.js');
+const BD = require('../public/factcheck-bd.js');
+const S = require('./fixtures/c2pa-manifest-stores.json');
+
+let failed = 0;
+const test = (name, fn) => { try { fn(); console.log(`✓ ${name}`); } catch (e) { failed++; console.log(`✗ ${name}\n    ${e.stack.split('\n').slice(0, 3).join('\n    ')}`); } };
+const report = () => ({ c2pa: true, notes: [], xmpFields: {}, suspicion: 10,
+  ai: { signals: [{ label: 'C2PA / AIGC assertion: trainedAlgorithmicMedia', strength: 'proof' }], weak: [], generators: [], verdict: 'confirmed' } });
+
+test('c2pa: SDK is an exact pinned jsDelivr version', () => {
+  assert.strictEqual(C.VERSION, '0.17.0');
+  assert.strictEqual(C.SDK, 'https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.17.0/+esm');
+  assert(C.WASM.startsWith('https://cdn.jsdelivr.net/npm/@contentauth/c2pa-web@0.17.0/'));
+});
+
+test('c2pa: valid credentials report signer, generator and actions, not trust', () => {
+  const s = C.summarise(S.valid);
+  assert.strictEqual(s.state, 'valid'); assert.strictEqual(s.ok, true); assert.strictEqual(s.trusted, false);
+  assert(s.signer); assert(s.generator); assert(s.actions.length >= 1);
+  assert.deepStrictEqual(s.failures, []); assert.strictEqual(s.ai, '');
+  const d = C.describe(s);
+  assert(/^Content Credentials validated: signed by/.test(d.line), d.line);
+  assert(/not that the scene is real/.test(d.simple.text));
+  assert(/not checked against a trust list/.test(d.limitation));
+  assert.strictEqual(d.obs.weight, 'moderate'); assert.strictEqual(d.signal, null);
+});
+
+test('c2pa: tampered files fail validation with their codes', () => {
+  for (const [k, code] of [['dataHashMismatch', 'assertion.dataHash.mismatch'], ['signatureMismatch', 'claimSignature.mismatch']]) {
+    const s = C.summarise(S[k]);
+    assert.strictEqual(s.state, 'invalid', k); assert.strictEqual(s.ok, false);
+    assert(s.failures.includes(code), `${k}: ${s.failures}`); assert(s.tamper);
+    const d = C.describe(s);
+    assert(/FAILED validation: the file was changed after it was signed/.test(d.line), d.line);
+    assert(/Don’t trust what the label says/.test(d.simple.text));
+    assert.strictEqual(d.obs.weight, 'strong');
+  }
+});
+
+test('c2pa: validated signed AI-generation assertion is proof', () => {
+  const s = C.summarise(S.generatedAi);
+  assert.strictEqual(s.ok, true); assert.strictEqual(s.ai, 'generated'); assert.strictEqual(s.aiSourceType, 'trainedAlgorithmicMedia');
+  const d = C.describe(s);
+  assert.strictEqual(d.signal.strength, 'proof'); assert.strictEqual(d.simple.weight, 'proof');
+  assert(/made with AI/.test(d.simple.text));
+  const r = C.apply(report(), s);
+  assert.strictEqual(r.ai.verdict, 'confirmed');
+  assert(/^Validated Content Credentials: signed AI-generation assertion/.test(r.ai.signals[0].label));
+  assert(!r.ai.signals.some(x => /^C2PA \/ AIGC/.test(x.label)), 'unvalidated duplicate removed');
+  assert(r.ai.generators.length);
+});
+
+test('c2pa: an AI label inside failed credentials is downgraded from proof', () => {
+  const r = C.apply(report(), C.summarise(S.dataHashMismatch));
+  assert.strictEqual(r.ai.verdict, 'likely');
+  assert(r.ai.signals.every(x => x.strength !== 'proof'));
+  assert(/failed validation/.test(r.ai.signals[0].label));
+  assert(r.c2paCheck.line.includes('FAILED'));
+});
+
+test('c2pa: marker with no manifest and an unavailable validator are said plainly', () => {
+  assert.strictEqual(C.summarise(null).state, 'none');
+  assert(/no readable Content Credentials/.test(C.describe(C.summarise({})).line));
+  const d = C.describe({ state: 'unavailable', ok: false, actions: [], failures: [], error: 'offline' });
+  assert(/could not be checked/.test(d.line)); assert(/offline/.test(d.limitation));
+});
+
+test('c2pa: investigator details escape manifest text', () => {
+  const s = C.summarise(S.valid);
+  s.signer = '<img src=x onerror=alert(1)>';
+  const html = C.details({ c2pa: true, c2paCheck: { ...s, line: 'x' } });
+  assert(!html.includes('<img'), 'signer is escaped');
+  assert(/Content Credentials/.test(html));
+  assert.strictEqual(C.details({ c2pa: false }), '');
+});
+
+test('factcheck-bd: six sites with verified search URL formats', () => {
+  const L = BD.links('বিকাশ বোনাস');
+  assert.deepStrictEqual(L.map(l => l.name), ['Rumor Scanner', 'Dismislab', 'FactWatch', 'BOOM Bangladesh', 'Jachai', 'AFP Bangla']);
+  const q = encodeURIComponent('বিকাশ বোনাস');
+  assert.deepStrictEqual(L.map(l => l.href), [
+    `https://rumorscanner.com/?s=${q}`, `https://dismislab.com/?s=${q}`, `https://www.fact-watch.org/?s=${q}`,
+    `https://www.boombd.com/search?q=${q}`, `https://jachai.org/fact-checks/search?q=${q}`,
+    `https://www.bing.com/search?q=${encodeURIComponent('site:factcheckbangla.afp.com বিকাশ বোনাস')}`]);
+  assert.deepStrictEqual(BD.links('  '), []);
+});
+
+test('factcheck-bd: query comes from the Google Explorer link; links open in a new tab and are escaped', () => {
+  assert.strictEqual(BD.queryFromExplorer('https://toolbox.google.com/factcheck/explorer/search/free%20Eid%20gift%20bKash;hl=en'), 'free Eid gift bKash');
+  assert.strictEqual(BD.queryFromExplorer('https://example.com/search/x'), '');
+  const h = BD.html('"><script>x</script>');
+  assert(!h.includes('<script>'));
+  assert.strictEqual((h.match(/target="_blank" rel="noopener noreferrer"/g) || []).length, 6);
+  assert(h.includes('<summary>Search Bangladeshi fact-checkers'));
+});
+
+if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
