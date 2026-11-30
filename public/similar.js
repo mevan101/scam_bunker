@@ -540,10 +540,11 @@
       });
     }
     if (!entries.length) return { ok: false, error: 'No usable script entries found in this pack (entries must have at least 6 words).' };
+    const contentKey = entries.map(e => e.normHash).sort().join(',');
     return {
       ok: true,
       pack: {
-        id: 'pack-' + sha256Hex(prov.name + '|' + prov.organization + '|' + prov.updatedAt).slice(0, 12),
+        id: 'pack-' + sha256Hex(prov.name + '|' + prov.organization + '|' + prov.updatedAt + '|' + contentKey).slice(0, 12),
         format: PACK_FORMAT,
         version: PACK_VERSION,
         provenance: prov,

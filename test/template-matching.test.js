@@ -319,6 +319,15 @@ test('community pack export strips PII, keeps only scam verdicts, validates on i
   const bothHits = S.findSimilar(query, [], { packs: [packA, packB] });
   assert.strictEqual(bothHits.length, 1);
   assert.strictEqual(bothHits[0].packName, 'Pack B');
+
+  // Two distinct built-in exports on the same UTC day must receive distinct pack IDs so importing the second does not erase the first
+  const sameDay1 = S.validatePack(S.exportPack([
+    { id: 'sd-1', at: '2026-03-15T10:00:00Z', verdict: 'Scam', text: 'Your courier parcel is held at Dhaka customs office, pay clearance fee today.' },
+  ], { name: 'Scam Bunker exported scripts', organization: 'Local browser export', updatedAt: '2026-03-15' })).pack;
+  const sameDay2 = S.validatePack(S.exportPack([
+    { id: 'sd-2', at: '2026-03-15T12:00:00Z', verdict: 'Scam', text: 'Congratulations, you won our seasonal mobile money giveaway prize, verify your PIN now.' },
+  ], { name: 'Scam Bunker exported scripts', organization: 'Local browser export', updatedAt: '2026-03-15' })).pack;
+  assert.notStrictEqual(sameDay1.id, sameDay2.id, 'same-day exports with different scripts must not share a pack ID');
 });
 
 // ---------- 7. Benchmark: reduces misses without raising false alarms ----------
