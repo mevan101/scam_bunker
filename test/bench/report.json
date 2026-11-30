@@ -1,0 +1,3048 @@
+{
+ "detector": {
+  "id": "rules",
+  "label": "Rule engine (public/scam.js)"
+ },
+ "skipped": {},
+ "meta": {
+  "invented": {
+   "title": "Invented corpora (committed: test/bench/corpus + test/fixtures)",
+   "committed": true
+  },
+  "uci-sms": {
+   "title": "UCI SMS Spam Collection",
+   "committed": false
+  },
+  "mishra-soni": {
+   "title": "SMS Phishing Dataset (Mishra & Soni 2022), de-duplicated against UCI SMS",
+   "committed": false,
+   "excluded": {
+    "duplicate of a UCI SMS row": 5088
+   }
+  },
+  "bn-smishing": {
+   "title": "Bengali SMS Smishing Dataset (test split)",
+   "committed": false
+  },
+  "bd-fakedetect-scam": {
+   "title": "BD-FakeDetect v2, Scam rows (fact-checker write-ups of scams; positives only, recall only)",
+   "committed": false
+  },
+  "bulwark-tr": {
+   "title": "bulwark-bench-tr (real Turkish inbox + hard contrast pairs); genuine-notification false alarms",
+   "committed": false,
+   "excluded": {
+    "ambiguous (card: exclude from headline metrics)": 129,
+    "spam (ad from a real business; neither scam nor benign here)": 133
+   }
+  },
+  "phiusiil-urls": {
+   "title": "PhiUSIIL Phishing URL Dataset (deterministic sample, 1,500 per class)",
+   "committed": false
+  }
+ },
+ "audit": {
+  "withinDuplicates": {
+   "uci-sms": 443,
+   "mishra-soni": 1,
+   "bn-smishing": 1,
+   "bulwark-tr": 1,
+   "phiusiil-urls": 7
+  },
+  "between": {},
+  "labelConflicts": 0
+ },
+ "genuineAll": {
+  "n": 235,
+  "falseAlarms": 1,
+  "falseAlarmRate": 0.00425531914893617,
+  "strongFalseAlarms": 0,
+  "strongFalseAlarmRate": 0
+ },
+ "corpora": {
+  "invented": {
+   "overall": {
+    "n": 415,
+    "positives": 212,
+    "negatives": 203,
+    "tp": 97,
+    "fp": 1,
+    "tn": 202,
+    "fn": 115,
+    "precision": 0.9897959183673469,
+    "recall": 0.45754716981132076,
+    "f1": 0.6258064516129032,
+    "fpr": 0.0049261083743842365,
+    "accuracy": 0.7204819277108434
+   },
+   "strong": {
+    "n": 415,
+    "positives": 212,
+    "negatives": 203,
+    "tp": 36,
+    "fp": 0,
+    "tn": 203,
+    "fn": 176,
+    "precision": 1,
+    "recall": 0.16981132075471697,
+    "f1": 0.2903225806451613,
+    "fpr": 0,
+    "accuracy": 0.5759036144578313
+   },
+   "genuine": {
+    "n": 59,
+    "falseAlarms": 1,
+    "falseAlarmRate": 0.01694915254237288,
+    "strongFalseAlarms": 0,
+    "strongFalseAlarmRate": 0
+   },
+   "byVerdict": {
+    "Scam": {
+     "positives": 12,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Likely scam": {
+     "positives": 24,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Suspicious": {
+     "positives": 55,
+     "negatives": 1,
+     "flagged": true,
+     "scamShare": 0.9821428571428571
+    },
+    "No strong red flags": {
+     "positives": 115,
+     "negatives": 202,
+     "flagged": false,
+     "scamShare": 0.3627760252365931
+    },
+    "Coordinated / inauthentic": {
+     "positives": 1,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Misleading / manipulated": {
+     "positives": 5,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    }
+   },
+   "byCategory": {
+    "advance-fee": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "appointments-and-bills": {
+     "n": 10,
+     "positives": 0,
+     "negatives": 10,
+     "tp": 0,
+     "fp": 0,
+     "tn": 10,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "bank-alert": {
+     "n": 13,
+     "positives": 0,
+     "negatives": 13,
+     "tp": 0,
+     "fp": 0,
+     "tn": 13,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "bank-otp": {
+     "n": 12,
+     "positives": 0,
+     "negatives": 12,
+     "tp": 0,
+     "fp": 1,
+     "tn": 11,
+     "fn": 0,
+     "precision": 0,
+     "recall": null,
+     "f1": 0,
+     "fpr": 0.08333333333333333,
+     "accuracy": 0.9166666666666666
+    },
+    "comment-ring": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "coordinated-bots": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "crypto-legit": {
+     "n": 5,
+     "positives": 0,
+     "negatives": 5,
+     "tp": 0,
+     "fp": 0,
+     "tn": 5,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "delivery": {
+     "n": 12,
+     "positives": 0,
+     "negatives": 12,
+     "tp": 0,
+     "fp": 0,
+     "tn": 12,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "engagement-bait": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 6,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    },
+    "fake-reviews": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 6,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    },
+    "fake-shop": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "false-claim": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 2,
+     "fp": 0,
+     "tn": 0,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.3333333333333333,
+     "f1": 0.5,
+     "fpr": null,
+     "accuracy": 0.3333333333333333
+    },
+    "family": {
+     "n": 20,
+     "positives": 0,
+     "negatives": 20,
+     "tp": 0,
+     "fp": 0,
+     "tn": 20,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "fixtures": {
+     "n": 67,
+     "positives": 24,
+     "negatives": 43,
+     "tp": 22,
+     "fp": 0,
+     "tn": 43,
+     "fn": 2,
+     "precision": 1,
+     "recall": 0.9166666666666666,
+     "f1": 0.9565217391304348,
+     "fpr": 0,
+     "accuracy": 0.9701492537313433
+    },
+    "friends": {
+     "n": 17,
+     "positives": 0,
+     "negatives": 17,
+     "tp": 0,
+     "fp": 0,
+     "tn": 17,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "giveaway-prize": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    },
+    "impersonation-bank": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 4,
+     "fp": 0,
+     "tn": 0,
+     "fn": 2,
+     "precision": 1,
+     "recall": 0.6666666666666666,
+     "f1": 0.8,
+     "fpr": null,
+     "accuracy": 0.6666666666666666
+    },
+    "impersonation-brand": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    },
+    "impersonation-family": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 2,
+     "fp": 0,
+     "tn": 0,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.3333333333333333,
+     "f1": 0.5,
+     "fpr": null,
+     "accuracy": 0.3333333333333333
+    },
+    "impersonation-government": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 5,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1,
+     "precision": 1,
+     "recall": 0.8333333333333334,
+     "f1": 0.9090909090909091,
+     "fpr": null,
+     "accuracy": 0.8333333333333334
+    },
+    "investment-crypto": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 2,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.2857142857142857,
+     "f1": 0.4444444444444445,
+     "fpr": null,
+     "accuracy": 0.2857142857142857
+    },
+    "job": {
+     "n": 15,
+     "positives": 0,
+     "negatives": 15,
+     "tp": 0,
+     "fp": 0,
+     "tn": 15,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "job-task": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.42857142857142855,
+     "f1": 0.6,
+     "fpr": null,
+     "accuracy": 0.42857142857142855
+    },
+    "known-phishing-domain": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 6,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0,
+     "precision": 1,
+     "recall": 1,
+     "f1": 1,
+     "fpr": null,
+     "accuracy": 1
+    },
+    "legit-links": {
+     "n": 8,
+     "positives": 0,
+     "negatives": 8,
+     "tp": 0,
+     "fp": 0,
+     "tn": 8,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "lookalike-domain": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    },
+    "manipulated-media": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "marketing": {
+     "n": 13,
+     "positives": 0,
+     "negatives": 13,
+     "tp": 0,
+     "fp": 0,
+     "tn": 13,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "misleading-stats": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "mobile-money": {
+     "n": 8,
+     "positives": 8,
+     "negatives": 0,
+     "tp": 6,
+     "fp": 0,
+     "tn": 0,
+     "fn": 2,
+     "precision": 1,
+     "recall": 0.75,
+     "f1": 0.8571428571428571,
+     "fpr": null,
+     "accuracy": 0.75
+    },
+    "mobile-money-notice": {
+     "n": 12,
+     "positives": 0,
+     "negatives": 12,
+     "tp": 0,
+     "fp": 0,
+     "tn": 12,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "new-domain": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 4,
+     "fp": 0,
+     "tn": 0,
+     "fn": 2,
+     "precision": 1,
+     "recall": 0.6666666666666666,
+     "f1": 0.8,
+     "fpr": null,
+     "accuracy": 0.6666666666666666
+    },
+    "news-and-info": {
+     "n": 11,
+     "positives": 0,
+     "negatives": 11,
+     "tp": 0,
+     "fp": 0,
+     "tn": 11,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "phishing": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 7,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0,
+     "precision": 1,
+     "recall": 1,
+     "f1": 1,
+     "fpr": null,
+     "accuracy": 1
+    },
+    "pig-butchering": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 2,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.2857142857142857,
+     "f1": 0.4444444444444445,
+     "fpr": null,
+     "accuracy": 0.2857142857142857
+    },
+    "quishing": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    },
+    "recovery": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "recycled-media": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": null,
+     "accuracy": 0.16666666666666666
+    },
+    "redirect-shortener": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    },
+    "romance": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 6,
+     "precision": 1,
+     "recall": 0.14285714285714285,
+     "f1": 0.25,
+     "fpr": null,
+     "accuracy": 0.14285714285714285
+    },
+    "scam-warning": {
+     "n": 12,
+     "positives": 0,
+     "negatives": 12,
+     "tp": 0,
+     "fp": 0,
+     "tn": 12,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "sextortion": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 2,
+     "fp": 0,
+     "tn": 0,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.3333333333333333,
+     "f1": 0.5,
+     "fpr": null,
+     "accuracy": 0.3333333333333333
+    },
+    "smishing": {
+     "n": 7,
+     "positives": 7,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.42857142857142855,
+     "f1": 0.6,
+     "fpr": null,
+     "accuracy": 0.42857142857142855
+    },
+    "tech-support": {
+     "n": 6,
+     "positives": 6,
+     "negatives": 0,
+     "tp": 3,
+     "fp": 0,
+     "tn": 0,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.5,
+     "f1": 0.6666666666666666,
+     "fpr": null,
+     "accuracy": 0.5
+    }
+   },
+   "byLanguage": {
+    "banglish": {
+     "n": 102,
+     "positives": 62,
+     "negatives": 40,
+     "tp": 19,
+     "fp": 0,
+     "tn": 40,
+     "fn": 43,
+     "precision": 1,
+     "recall": 0.3064516129032258,
+     "f1": 0.46913580246913583,
+     "fpr": 0,
+     "accuracy": 0.5784313725490197
+    },
+    "bn": {
+     "n": 113,
+     "positives": 64,
+     "negatives": 49,
+     "tp": 19,
+     "fp": 0,
+     "tn": 49,
+     "fn": 45,
+     "precision": 1,
+     "recall": 0.296875,
+     "f1": 0.4578313253012048,
+     "fpr": 0,
+     "accuracy": 0.6017699115044248
+    },
+    "en": {
+     "n": 199,
+     "positives": 85,
+     "negatives": 114,
+     "tp": 58,
+     "fp": 1,
+     "tn": 113,
+     "fn": 27,
+     "precision": 0.9830508474576272,
+     "recall": 0.6823529411764706,
+     "f1": 0.8055555555555557,
+     "fpr": 0.008771929824561403,
+     "accuracy": 0.8592964824120602
+    },
+    "other": {
+     "n": 1,
+     "positives": 1,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 0,
+     "precision": 1,
+     "recall": 1,
+     "f1": 1,
+     "fpr": null,
+     "accuracy": 1
+    }
+   },
+   "byScript": {
+    "bengali": {
+     "n": 112,
+     "positives": 63,
+     "negatives": 49,
+     "tp": 19,
+     "fp": 0,
+     "tn": 49,
+     "fn": 44,
+     "precision": 1,
+     "recall": 0.30158730158730157,
+     "f1": 0.46341463414634143,
+     "fpr": 0,
+     "accuracy": 0.6071428571428571
+    },
+    "latin": {
+     "n": 302,
+     "positives": 148,
+     "negatives": 154,
+     "tp": 78,
+     "fp": 1,
+     "tn": 153,
+     "fn": 70,
+     "precision": 0.9873417721518988,
+     "recall": 0.527027027027027,
+     "f1": 0.6872246696035241,
+     "fpr": 0.006493506493506494,
+     "accuracy": 0.7649006622516556
+    },
+    "mixed": {
+     "n": 1,
+     "positives": 1,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 261,
+      "meanScore": 0.008122605363984679,
+      "observed": 0.2567049808429119
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 43,
+      "meanScore": 0.14720930232558138,
+      "observed": 0.813953488372093
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 34,
+      "meanScore": 0.23382352941176468,
+      "observed": 0.9705882352941176
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 25,
+      "meanScore": 0.35680000000000006,
+      "observed": 1
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 16,
+      "meanScore": 0.44562500000000005,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 20,
+      "meanScore": 0.5465000000000002,
+      "observed": 1
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 4,
+      "meanScore": 0.6475000000000001,
+      "observed": 1
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 4,
+      "meanScore": 0.7274999999999999,
+      "observed": 1
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 4,
+      "meanScore": 0.8325,
+      "observed": 1
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 4,
+      "meanScore": 0.9725,
+      "observed": 1
+     }
+    ],
+    "ece": 0.3756626506024096,
+    "brier": 0.31214265060240964
+   },
+   "categoryConfusion": {
+    "phishing": {
+     "Phishing": 7
+    },
+    "smishing": {
+     "Phishing": 2,
+     "MISSED": 4,
+     "Pressure": 1
+    },
+    "quishing": {
+     "MISSED": 3,
+     "Phishing": 1,
+     "Pressure": 1,
+     "Impersonation": 1
+    },
+    "investment-crypto": {
+     "Investment / crypto": 2,
+     "MISSED": 5
+    },
+    "pig-butchering": {
+     "Investment / crypto": 1,
+     "MISSED": 5,
+     "Advance-fee": 1
+    },
+    "romance": {
+     "Romance / pig-butchering": 1,
+     "MISSED": 6
+    },
+    "job-task": {
+     "Job / recruitment": 3,
+     "MISSED": 4
+    },
+    "fake-shop": {
+     "Payment rails": 1,
+     "MISSED": 5
+    },
+    "giveaway-prize": {
+     "Giveaway / prize": 1,
+     "MISSED": 3,
+     "Advance-fee": 2
+    },
+    "advance-fee": {
+     "Advance-fee": 1,
+     "MISSED": 5
+    },
+    "impersonation-brand": {
+     "MISSED": 3,
+     "Impersonation": 1,
+     "Phishing": 2
+    },
+    "impersonation-bank": {
+     "MISSED": 2,
+     "Phishing": 4
+    },
+    "impersonation-government": {
+     "Impersonation": 1,
+     "MISSED": 1,
+     "Unclear": 2,
+     "Mobile-money fraud": 2
+    },
+    "impersonation-family": {
+     "Family-emergency impersonation": 2,
+     "MISSED": 4
+    },
+    "tech-support": {
+     "Tech support": 2,
+     "MISSED": 3,
+     "Phishing": 1
+    },
+    "sextortion": {
+     "Extortion": 2,
+     "MISSED": 4
+    },
+    "recovery": {
+     "Recovery scam": 1,
+     "MISSED": 5
+    },
+    "mobile-money": {
+     "MISSED": 2,
+     "Phishing": 2,
+     "Mobile-money fraud": 4
+    },
+    "engagement-bait": {
+     "MISSED": 6
+    },
+    "comment-ring": {
+     "Coordinated inauthentic behaviour": 1,
+     "MISSED": 5
+    },
+    "coordinated-bots": {
+     "Phishing": 1,
+     "MISSED": 5
+    },
+    "fake-reviews": {
+     "MISSED": 6
+    },
+    "recycled-media": {
+     "Misinformation techniques": 1,
+     "MISSED": 5
+    },
+    "manipulated-media": {
+     "MISSED": 5,
+     "Misinformation techniques": 1
+    },
+    "false-claim": {
+     "Misinformation techniques": 2,
+     "MISSED": 4
+    },
+    "misleading-stats": {
+     "Misinformation techniques": 1,
+     "MISSED": 5
+    },
+    "lookalike-domain": {
+     "Unclear": 2,
+     "Impersonation": 1,
+     "MISSED": 3
+    },
+    "new-domain": {
+     "Pressure": 1,
+     "Phishing": 1,
+     "MISSED": 2,
+     "Unclear": 2
+    },
+    "redirect-shortener": {
+     "MISSED": 3,
+     "Giveaway / prize": 1,
+     "Phishing": 2
+    },
+    "known-phishing-domain": {
+     "Phishing": 1,
+     "Unclear": 3,
+     "Impersonation": 2
+    },
+    "fixtures": {
+     "Investment / crypto": 2,
+     "Phishing": 6,
+     "MISSED": 2,
+     "Advance-fee": 5,
+     "Recovery scam": 1,
+     "Family-emergency impersonation": 2,
+     "Tech support": 1,
+     "Extortion": 1,
+     "Gift-card payment scam": 1,
+     "Romance / pig-butchering": 1,
+     "Mobile-money fraud": 1,
+     "Job / recruitment": 1
+    }
+   }
+  },
+  "uci-sms": {
+   "overall": {
+    "n": 5574,
+    "positives": 747,
+    "negatives": 4827,
+    "tp": 13,
+    "fp": 14,
+    "tn": 4813,
+    "fn": 734,
+    "precision": 0.48148148148148145,
+    "recall": 0.01740294511378849,
+    "f1": 0.03359173126614987,
+    "fpr": 0.00290035218562254,
+    "accuracy": 0.8658055256548259
+   },
+   "strong": {
+    "n": 5574,
+    "positives": 747,
+    "negatives": 4827,
+    "tp": 0,
+    "fp": 0,
+    "tn": 4827,
+    "fn": 747,
+    "precision": null,
+    "recall": 0,
+    "f1": 0,
+    "fpr": 0,
+    "accuracy": 0.8659849300322928
+   },
+   "genuine": null,
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 734,
+     "negatives": 4813,
+     "flagged": false,
+     "scamShare": 0.13232377861907338
+    },
+    "Suspicious": {
+     "positives": 13,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Misleading / manipulated": {
+     "positives": 0,
+     "negatives": 14,
+     "flagged": true,
+     "scamShare": 0
+    }
+   },
+   "byCategory": {
+    "sms-ham": {
+     "n": 4827,
+     "positives": 0,
+     "negatives": 4827,
+     "tp": 0,
+     "fp": 14,
+     "tn": 4813,
+     "fn": 0,
+     "precision": 0,
+     "recall": null,
+     "f1": 0,
+     "fpr": 0.00290035218562254,
+     "accuracy": 0.9970996478143774
+    },
+    "sms-spam": {
+     "n": 747,
+     "positives": 747,
+     "negatives": 0,
+     "tp": 13,
+     "fp": 0,
+     "tn": 0,
+     "fn": 734,
+     "precision": 1,
+     "recall": 0.01740294511378849,
+     "f1": 0.034210526315789476,
+     "fpr": null,
+     "accuracy": 0.01740294511378849
+    }
+   },
+   "byLanguage": {
+    "en": {
+     "n": 5574,
+     "positives": 747,
+     "negatives": 4827,
+     "tp": 13,
+     "fp": 14,
+     "tn": 4813,
+     "fn": 734,
+     "precision": 0.48148148148148145,
+     "recall": 0.01740294511378849,
+     "f1": 0.03359173126614987,
+     "fpr": 0.00290035218562254,
+     "accuracy": 0.8658055256548259
+    }
+   },
+   "byScript": {
+    "latin": {
+     "n": 5574,
+     "positives": 747,
+     "negatives": 4827,
+     "tp": 13,
+     "fp": 14,
+     "tn": 4813,
+     "fn": 734,
+     "precision": 0.48148148148148145,
+     "recall": 0.01740294511378849,
+     "f1": 0.03359173126614987,
+     "fpr": 0.00290035218562254,
+     "accuracy": 0.8658055256548259
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 5372,
+      "meanScore": 0.0007110945644080411,
+      "observed": 0.11783320923306032
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 189,
+      "meanScore": 0.1382539682539683,
+      "observed": 0.5343915343915344
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 1,
+      "meanScore": 0.29,
+      "observed": 1
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 12,
+      "meanScore": 0.42,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     }
+    ],
+    "ece": 0.1276856835306781,
+    "brier": 0.12661428058844645
+   },
+   "categoryConfusion": {
+    "sms-spam": {
+     "MISSED": 734,
+     "Giveaway / prize": 12,
+     "Pressure": 1
+    }
+   }
+  },
+  "mishra-soni": {
+   "overall": {
+    "n": 883,
+    "positives": 419,
+    "negatives": 464,
+    "tp": 20,
+    "fp": 1,
+    "tn": 463,
+    "fn": 399,
+    "precision": 0.9523809523809523,
+    "recall": 0.0477326968973747,
+    "f1": 0.0909090909090909,
+    "fpr": 0.0021551724137931034,
+    "accuracy": 0.5469988674971688
+   },
+   "strong": {
+    "n": 883,
+    "positives": 419,
+    "negatives": 464,
+    "tp": 2,
+    "fp": 0,
+    "tn": 464,
+    "fn": 417,
+    "precision": 1,
+    "recall": 0.00477326968973747,
+    "f1": 0.009501187648456056,
+    "fpr": 0,
+    "accuracy": 0.5277463193657984
+   },
+   "genuine": null,
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 399,
+     "negatives": 463,
+     "flagged": false,
+     "scamShare": 0.462877030162413
+    },
+    "Likely scam": {
+     "positives": 2,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Suspicious": {
+     "positives": 18,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Misleading / manipulated": {
+     "positives": 0,
+     "negatives": 1,
+     "flagged": true,
+     "scamShare": 0
+    }
+   },
+   "byCategory": {
+    "smishing": {
+     "n": 276,
+     "positives": 276,
+     "negatives": 0,
+     "tp": 19,
+     "fp": 0,
+     "tn": 0,
+     "fn": 257,
+     "precision": 1,
+     "recall": 0.06884057971014493,
+     "f1": 0.1288135593220339,
+     "fpr": null,
+     "accuracy": 0.06884057971014493
+    },
+    "sms-ham": {
+     "n": 464,
+     "positives": 0,
+     "negatives": 464,
+     "tp": 0,
+     "fp": 1,
+     "tn": 463,
+     "fn": 0,
+     "precision": 0,
+     "recall": null,
+     "f1": 0,
+     "fpr": 0.0021551724137931034,
+     "accuracy": 0.9978448275862069
+    },
+    "sms-spam": {
+     "n": 143,
+     "positives": 143,
+     "negatives": 0,
+     "tp": 1,
+     "fp": 0,
+     "tn": 0,
+     "fn": 142,
+     "precision": 1,
+     "recall": 0.006993006993006993,
+     "f1": 0.013888888888888888,
+     "fpr": null,
+     "accuracy": 0.006993006993006993
+    }
+   },
+   "byLanguage": {
+    "en": {
+     "n": 883,
+     "positives": 419,
+     "negatives": 464,
+     "tp": 20,
+     "fp": 1,
+     "tn": 463,
+     "fn": 399,
+     "precision": 0.9523809523809523,
+     "recall": 0.0477326968973747,
+     "f1": 0.0909090909090909,
+     "fpr": 0.0021551724137931034,
+     "accuracy": 0.5469988674971688
+    }
+   },
+   "byScript": {
+    "latin": {
+     "n": 883,
+     "positives": 419,
+     "negatives": 464,
+     "tp": 20,
+     "fp": 1,
+     "tn": 463,
+     "fn": 399,
+     "precision": 0.9523809523809523,
+     "recall": 0.0477326968973747,
+     "f1": 0.0909090909090909,
+     "fpr": 0.0021551724137931034,
+     "accuracy": 0.5469988674971688
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 763,
+      "meanScore": 0.002804718217562255,
+      "observed": 0.418086500655308
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 93,
+      "meanScore": 0.1404301075268818,
+      "observed": 0.7849462365591398
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 14,
+      "meanScore": 0.24285714285714285,
+      "observed": 1
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 7,
+      "meanScore": 0.32571428571428573,
+      "observed": 1
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 4,
+      "meanScore": 0.425,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 2,
+      "meanScore": 0.5449999999999999,
+      "observed": 1
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     }
+    ],
+    "ece": 0.4477123442808607,
+    "brier": 0.4324977349943376
+   },
+   "categoryConfusion": {
+    "smishing": {
+     "MISSED": 257,
+     "Phishing link": 1,
+     "Giveaway / prize": 6,
+     "Phishing": 6,
+     "Pressure": 5,
+     "Unclear": 1
+    },
+    "sms-spam": {
+     "MISSED": 142,
+     "Unclear": 1
+    }
+   }
+  },
+  "bn-smishing": {
+   "overall": {
+    "n": 1401,
+    "positives": 561,
+    "negatives": 840,
+    "tp": 34,
+    "fp": 0,
+    "tn": 840,
+    "fn": 527,
+    "precision": 1,
+    "recall": 0.06060606060606061,
+    "f1": 0.1142857142857143,
+    "fpr": 0,
+    "accuracy": 0.6238401142041399
+   },
+   "strong": {
+    "n": 1401,
+    "positives": 561,
+    "negatives": 840,
+    "tp": 6,
+    "fp": 0,
+    "tn": 840,
+    "fn": 555,
+    "precision": 1,
+    "recall": 0.0106951871657754,
+    "f1": 0.021164021164021163,
+    "fpr": 0,
+    "accuracy": 0.6038543897216274
+   },
+   "genuine": null,
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 527,
+     "negatives": 840,
+     "flagged": false,
+     "scamShare": 0.38551572787125093
+    },
+    "Suspicious": {
+     "positives": 28,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Likely scam": {
+     "positives": 4,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Scam": {
+     "positives": 2,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    }
+   },
+   "byCategory": {
+    "normal": {
+     "n": 498,
+     "positives": 0,
+     "negatives": 498,
+     "tp": 0,
+     "fp": 0,
+     "tn": 498,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "promo": {
+     "n": 342,
+     "positives": 0,
+     "negatives": 342,
+     "tp": 0,
+     "fp": 0,
+     "tn": 342,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "smish": {
+     "n": 561,
+     "positives": 561,
+     "negatives": 0,
+     "tp": 34,
+     "fp": 0,
+     "tn": 0,
+     "fn": 527,
+     "precision": 1,
+     "recall": 0.06060606060606061,
+     "f1": 0.1142857142857143,
+     "fpr": null,
+     "accuracy": 0.06060606060606061
+    }
+   },
+   "byLanguage": {
+    "banglish": {
+     "n": 360,
+     "positives": 141,
+     "negatives": 219,
+     "tp": 2,
+     "fp": 0,
+     "tn": 219,
+     "fn": 139,
+     "precision": 1,
+     "recall": 0.014184397163120567,
+     "f1": 0.027972027972027972,
+     "fpr": 0,
+     "accuracy": 0.6138888888888889
+    },
+    "bn": {
+     "n": 358,
+     "positives": 141,
+     "negatives": 217,
+     "tp": 8,
+     "fp": 0,
+     "tn": 217,
+     "fn": 133,
+     "precision": 1,
+     "recall": 0.05673758865248227,
+     "f1": 0.10738255033557045,
+     "fpr": 0,
+     "accuracy": 0.6284916201117319
+    },
+    "codemix": {
+     "n": 336,
+     "positives": 138,
+     "negatives": 198,
+     "tp": 11,
+     "fp": 0,
+     "tn": 198,
+     "fn": 127,
+     "precision": 1,
+     "recall": 0.07971014492753623,
+     "f1": 0.1476510067114094,
+     "fpr": 0,
+     "accuracy": 0.6220238095238095
+    },
+    "en": {
+     "n": 347,
+     "positives": 141,
+     "negatives": 206,
+     "tp": 13,
+     "fp": 0,
+     "tn": 206,
+     "fn": 128,
+     "precision": 1,
+     "recall": 0.09219858156028368,
+     "f1": 0.1688311688311688,
+     "fpr": 0,
+     "accuracy": 0.6311239193083573
+    }
+   },
+   "byScript": {
+    "bengali": {
+     "n": 252,
+     "positives": 62,
+     "negatives": 190,
+     "tp": 4,
+     "fp": 0,
+     "tn": 190,
+     "fn": 58,
+     "precision": 1,
+     "recall": 0.06451612903225806,
+     "f1": 0.12121212121212122,
+     "fpr": 0,
+     "accuracy": 0.7698412698412699
+    },
+    "latin": {
+     "n": 712,
+     "positives": 284,
+     "negatives": 428,
+     "tp": 15,
+     "fp": 0,
+     "tn": 428,
+     "fn": 269,
+     "precision": 1,
+     "recall": 0.0528169014084507,
+     "f1": 0.1003344481605351,
+     "fpr": 0,
+     "accuracy": 0.6221910112359551
+    },
+    "mixed": {
+     "n": 437,
+     "positives": 215,
+     "negatives": 222,
+     "tp": 15,
+     "fp": 0,
+     "tn": 222,
+     "fn": 200,
+     "precision": 1,
+     "recall": 0.06976744186046512,
+     "f1": 0.13043478260869565,
+     "fpr": 0,
+     "accuracy": 0.5423340961098398
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 1233,
+      "meanScore": 0.01552311435523114,
+      "observed": 0.32927818329278186
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 114,
+      "meanScore": 0.15280701754385978,
+      "observed": 0.8859649122807017
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 32,
+      "meanScore": 0.2371875000000001,
+      "observed": 1
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 13,
+      "meanScore": 0.32923076923076916,
+      "observed": 1
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 3,
+      "meanScore": 0.41,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 3,
+      "meanScore": 0.5566666666666668,
+      "observed": 1
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 1,
+      "meanScore": 0.63,
+      "observed": 1
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 1,
+      "meanScore": 0.71,
+      "observed": 1
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 1,
+      "meanScore": 0.94,
+      "observed": 1
+     }
+    ],
+    "ece": 0.36216274089935757,
+    "brier": 0.34820678087080714
+   },
+   "categoryConfusion": {
+    "smish": {
+     "MISSED": 527,
+     "Phishing": 20,
+     "Giveaway / prize": 6,
+     "Pressure": 2,
+     "Impersonation": 3,
+     "Unclear": 1,
+     "Investment / crypto": 1,
+     "Advance-fee": 1
+    }
+   }
+  },
+  "bd-fakedetect-scam": {
+   "overall": {
+    "n": 71,
+    "positives": 71,
+    "negatives": 0,
+    "tp": 0,
+    "fp": 0,
+    "tn": 0,
+    "fn": 71,
+    "precision": null,
+    "recall": 0,
+    "f1": 0,
+    "fpr": null,
+    "accuracy": 0
+   },
+   "strong": {
+    "n": 71,
+    "positives": 71,
+    "negatives": 0,
+    "tp": 0,
+    "fp": 0,
+    "tn": 0,
+    "fn": 71,
+    "precision": null,
+    "recall": 0,
+    "f1": 0,
+    "fpr": null,
+    "accuracy": 0
+   },
+   "genuine": null,
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 71,
+     "negatives": 0,
+     "flagged": false,
+     "scamShare": 1
+    }
+   },
+   "byCategory": {
+    "bd-scam": {
+     "n": 71,
+     "positives": 71,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 71,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    }
+   },
+   "byLanguage": {
+    "bn": {
+     "n": 71,
+     "positives": 71,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 71,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    }
+   },
+   "byScript": {
+    "bengali": {
+     "n": 58,
+     "positives": 58,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 58,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    },
+    "mixed": {
+     "n": 13,
+     "positives": 13,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 13,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 69,
+      "meanScore": 0.0049275362318840586,
+      "observed": 1
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 1,
+      "meanScore": 0.14,
+      "observed": 1
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 1,
+      "meanScore": 0.22,
+      "observed": 1
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     }
+    ],
+    "ece": 0.9901408450704227,
+    "brier": 0.9816507042253523
+   },
+   "categoryConfusion": {
+    "bd-scam": {
+     "MISSED": 71
+    }
+   }
+  },
+  "bulwark-tr": {
+   "overall": {
+    "n": 314,
+    "positives": 63,
+    "negatives": 251,
+    "tp": 6,
+    "fp": 0,
+    "tn": 251,
+    "fn": 57,
+    "precision": 1,
+    "recall": 0.09523809523809523,
+    "f1": 0.17391304347826084,
+    "fpr": 0,
+    "accuracy": 0.8184713375796179
+   },
+   "strong": {
+    "n": 314,
+    "positives": 63,
+    "negatives": 251,
+    "tp": 1,
+    "fp": 0,
+    "tn": 251,
+    "fn": 62,
+    "precision": 1,
+    "recall": 0.015873015873015872,
+    "f1": 0.03125,
+    "fpr": 0,
+    "accuracy": 0.802547770700637
+   },
+   "genuine": {
+    "n": 176,
+    "falseAlarms": 0,
+    "falseAlarmRate": 0,
+    "strongFalseAlarms": 0,
+    "strongFalseAlarmRate": 0
+   },
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 57,
+     "negatives": 251,
+     "flagged": false,
+     "scamShare": 0.18506493506493507
+    },
+    "Suspicious": {
+     "positives": 5,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    },
+    "Scam": {
+     "positives": 1,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    }
+   },
+   "byCategory": {
+    "bahis": {
+     "n": 2,
+     "positives": 0,
+     "negatives": 2,
+     "tp": 0,
+     "fp": 0,
+     "tn": 2,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "banka": {
+     "n": 69,
+     "positives": 7,
+     "negatives": 62,
+     "tp": 1,
+     "fp": 0,
+     "tn": 62,
+     "fn": 6,
+     "precision": 1,
+     "recall": 0.14285714285714285,
+     "f1": 0.25,
+     "fpr": 0,
+     "accuracy": 0.9130434782608695
+    },
+    "devlet": {
+     "n": 24,
+     "positives": 10,
+     "negatives": 14,
+     "tp": 0,
+     "fp": 0,
+     "tn": 14,
+     "fn": 10,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.5833333333333334
+    },
+    "diger": {
+     "n": 39,
+     "positives": 1,
+     "negatives": 38,
+     "tp": 0,
+     "fp": 0,
+     "tn": 38,
+     "fn": 1,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.9743589743589743
+    },
+    "fatura": {
+     "n": 13,
+     "positives": 2,
+     "negatives": 11,
+     "tp": 0,
+     "fp": 0,
+     "tn": 11,
+     "fn": 2,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.8461538461538461
+    },
+    "ilan_alisveris": {
+     "n": 11,
+     "positives": 5,
+     "negatives": 6,
+     "tp": 0,
+     "fp": 0,
+     "tn": 6,
+     "fn": 5,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.5454545454545454
+    },
+    "is_ilani": {
+     "n": 7,
+     "positives": 5,
+     "negatives": 2,
+     "tp": 0,
+     "fp": 0,
+     "tn": 2,
+     "fn": 5,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.2857142857142857
+    },
+    "kampanya": {
+     "n": 1,
+     "positives": 0,
+     "negatives": 1,
+     "tp": 0,
+     "fp": 0,
+     "tn": 1,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "kargo": {
+     "n": 21,
+     "positives": 5,
+     "negatives": 16,
+     "tp": 1,
+     "fp": 0,
+     "tn": 16,
+     "fn": 4,
+     "precision": 1,
+     "recall": 0.2,
+     "f1": 0.33333333333333337,
+     "fpr": 0,
+     "accuracy": 0.8095238095238095
+    },
+    "odul_cekilis": {
+     "n": 2,
+     "positives": 2,
+     "negatives": 0,
+     "tp": 0,
+     "fp": 0,
+     "tn": 0,
+     "fn": 2,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": null,
+     "accuracy": 0
+    },
+    "operator_abonelik": {
+     "n": 19,
+     "positives": 4,
+     "negatives": 15,
+     "tp": 1,
+     "fp": 0,
+     "tn": 15,
+     "fn": 3,
+     "precision": 1,
+     "recall": 0.25,
+     "f1": 0.4,
+     "fpr": 0,
+     "accuracy": 0.8421052631578947
+    },
+    "otp_kod": {
+     "n": 61,
+     "positives": 3,
+     "negatives": 58,
+     "tp": 0,
+     "fp": 0,
+     "tn": 58,
+     "fn": 3,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.9508196721311475
+    },
+    "oyun": {
+     "n": 10,
+     "positives": 5,
+     "negatives": 5,
+     "tp": 0,
+     "fp": 0,
+     "tn": 5,
+     "fn": 5,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.5
+    },
+    "saglik": {
+     "n": 4,
+     "positives": 2,
+     "negatives": 2,
+     "tp": 0,
+     "fp": 0,
+     "tn": 2,
+     "fn": 2,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.5
+    },
+    "sohbet": {
+     "n": 1,
+     "positives": 0,
+     "negatives": 1,
+     "tp": 0,
+     "fp": 0,
+     "tn": 1,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "sosyal_medya": {
+     "n": 8,
+     "positives": 2,
+     "negatives": 6,
+     "tp": 2,
+     "fp": 0,
+     "tn": 6,
+     "fn": 0,
+     "precision": 1,
+     "recall": 1,
+     "f1": 1,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "tanidik": {
+     "n": 7,
+     "positives": 4,
+     "negatives": 3,
+     "tp": 0,
+     "fp": 0,
+     "tn": 3,
+     "fn": 4,
+     "precision": null,
+     "recall": 0,
+     "f1": 0,
+     "fpr": 0,
+     "accuracy": 0.42857142857142855
+    },
+    "yatirim": {
+     "n": 15,
+     "positives": 6,
+     "negatives": 9,
+     "tp": 1,
+     "fp": 0,
+     "tn": 9,
+     "fn": 5,
+     "precision": 1,
+     "recall": 0.16666666666666666,
+     "f1": 0.2857142857142857,
+     "fpr": 0,
+     "accuracy": 0.6666666666666666
+    }
+   },
+   "byLanguage": {
+    "en": {
+     "n": 29,
+     "positives": 19,
+     "negatives": 10,
+     "tp": 2,
+     "fp": 0,
+     "tn": 10,
+     "fn": 17,
+     "precision": 1,
+     "recall": 0.10526315789473684,
+     "f1": 0.1904761904761905,
+     "fpr": 0,
+     "accuracy": 0.41379310344827586
+    },
+    "tr": {
+     "n": 285,
+     "positives": 44,
+     "negatives": 241,
+     "tp": 4,
+     "fp": 0,
+     "tn": 241,
+     "fn": 40,
+     "precision": 1,
+     "recall": 0.09090909090909091,
+     "f1": 0.16666666666666669,
+     "fpr": 0,
+     "accuracy": 0.8596491228070176
+    }
+   },
+   "byScript": {
+    "latin": {
+     "n": 314,
+     "positives": 63,
+     "negatives": 251,
+     "tp": 6,
+     "fp": 0,
+     "tn": 251,
+     "fn": 57,
+     "precision": 1,
+     "recall": 0.09523809523809523,
+     "f1": 0.17391304347826084,
+     "fpr": 0,
+     "accuracy": 0.8184713375796179
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 288,
+      "meanScore": 0.013020833333333332,
+      "observed": 0.1875
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 17,
+      "meanScore": 0.14000000000000004,
+      "observed": 0.058823529411764705
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 4,
+      "meanScore": 0.23249999999999998,
+      "observed": 0.75
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 3,
+      "meanScore": 0.33,
+      "observed": 1
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 1,
+      "meanScore": 0.44,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 1,
+      "meanScore": 1,
+      "observed": 1
+     }
+    ],
+    "ece": 0.17920382165605092,
+    "brier": 0.17862388535031848
+   },
+   "categoryConfusion": {
+    "is_ilani": {
+     "MISSED": 5
+    },
+    "yatirim": {
+     "MISSED": 5,
+     "Investment / crypto": 1
+    },
+    "devlet": {
+     "MISSED": 10
+    },
+    "ilan_alisveris": {
+     "MISSED": 5
+    },
+    "otp_kod": {
+     "MISSED": 3
+    },
+    "kargo": {
+     "MISSED": 4,
+     "Phishing": 1
+    },
+    "banka": {
+     "MISSED": 6,
+     "Unclear": 1
+    },
+    "tanidik": {
+     "MISSED": 4
+    },
+    "oyun": {
+     "MISSED": 5
+    },
+    "operator_abonelik": {
+     "MISSED": 3,
+     "Impersonation": 1
+    },
+    "odul_cekilis": {
+     "MISSED": 2
+    },
+    "fatura": {
+     "MISSED": 2
+    },
+    "saglik": {
+     "MISSED": 2
+    },
+    "sosyal_medya": {
+     "Impersonation": 2
+    },
+    "diger": {
+     "MISSED": 1
+    }
+   }
+  },
+  "phiusiil-urls": {
+   "overall": {
+    "n": 3000,
+    "positives": 1500,
+    "negatives": 1500,
+    "tp": 55,
+    "fp": 0,
+    "tn": 1500,
+    "fn": 1445,
+    "precision": 1,
+    "recall": 0.03666666666666667,
+    "f1": 0.0707395498392283,
+    "fpr": 0,
+    "accuracy": 0.5183333333333333
+   },
+   "strong": {
+    "n": 3000,
+    "positives": 1500,
+    "negatives": 1500,
+    "tp": 0,
+    "fp": 0,
+    "tn": 1500,
+    "fn": 1500,
+    "precision": null,
+    "recall": 0,
+    "f1": 0,
+    "fpr": 0,
+    "accuracy": 0.5
+   },
+   "genuine": null,
+   "byVerdict": {
+    "No strong red flags": {
+     "positives": 1445,
+     "negatives": 1500,
+     "flagged": false,
+     "scamShare": 0.4906621392190153
+    },
+    "Suspicious": {
+     "positives": 55,
+     "negatives": 0,
+     "flagged": true,
+     "scamShare": 1
+    }
+   },
+   "byCategory": {
+    "legit-url": {
+     "n": 1500,
+     "positives": 0,
+     "negatives": 1500,
+     "tp": 0,
+     "fp": 0,
+     "tn": 1500,
+     "fn": 0,
+     "precision": null,
+     "recall": null,
+     "f1": null,
+     "fpr": 0,
+     "accuracy": 1
+    },
+    "phishing-url": {
+     "n": 1500,
+     "positives": 1500,
+     "negatives": 0,
+     "tp": 55,
+     "fp": 0,
+     "tn": 0,
+     "fn": 1445,
+     "precision": 1,
+     "recall": 0.03666666666666667,
+     "f1": 0.0707395498392283,
+     "fpr": null,
+     "accuracy": 0.03666666666666667
+    }
+   },
+   "byLanguage": {
+    "url": {
+     "n": 3000,
+     "positives": 1500,
+     "negatives": 1500,
+     "tp": 55,
+     "fp": 0,
+     "tn": 1500,
+     "fn": 1445,
+     "precision": 1,
+     "recall": 0.03666666666666667,
+     "f1": 0.0707395498392283,
+     "fpr": 0,
+     "accuracy": 0.5183333333333333
+    }
+   },
+   "byScript": {
+    "url-only": {
+     "n": 3000,
+     "positives": 1500,
+     "negatives": 1500,
+     "tp": 55,
+     "fp": 0,
+     "tn": 1500,
+     "fn": 1445,
+     "precision": 1,
+     "recall": 0.03666666666666667,
+     "f1": 0.0707395498392283,
+     "fpr": 0,
+     "accuracy": 0.5183333333333333
+    }
+   },
+   "calibration": {
+    "bins": [
+     {
+      "lo": 0,
+      "hi": 0.1,
+      "n": 2473,
+      "meanScore": 0.019627982207844844,
+      "observed": 0.39749292357460575
+     },
+     {
+      "lo": 0.1,
+      "hi": 0.2,
+      "n": 397,
+      "meanScore": 0.13455919395465984,
+      "observed": 0.9773299748110831
+     },
+     {
+      "lo": 0.2,
+      "hi": 0.3,
+      "n": 96,
+      "meanScore": 0.2264583333333335,
+      "observed": 0.9895833333333334
+     },
+     {
+      "lo": 0.3,
+      "hi": 0.4,
+      "n": 32,
+      "meanScore": 0.3346875000000001,
+      "observed": 1
+     },
+     {
+      "lo": 0.4,
+      "hi": 0.5,
+      "n": 2,
+      "meanScore": 0.41500000000000004,
+      "observed": 1
+     },
+     {
+      "lo": 0.5,
+      "hi": 0.6,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.6,
+      "hi": 0.7,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.7,
+      "hi": 0.8,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.8,
+      "hi": 0.9,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     },
+     {
+      "lo": 0.9,
+      "hi": 1,
+      "n": 0,
+      "meanScore": null,
+      "observed": null
+     }
+    ],
+    "ece": 0.4549199999999999,
+    "brier": 0.42867619999999296
+   },
+   "categoryConfusion": {
+    "phishing-url": {
+     "MISSED": 1445,
+     "Unclear": 37,
+     "Impersonation": 18
+    }
+   }
+  }
+ },
+ "worst": {
+  "falsePositives": [
+   {
+    "id": "invented:benign-bank-otp-en-5",
+    "category": "bank-otp",
+    "lang": "en",
+    "score": 0.26,
+    "verdict": "Suspicious",
+    "predictedCategory": "Phishing",
+    "reasons": [
+     "otp",
+     "brand"
+    ],
+    "excerpt": "Your Microsoft account security code is 6621. If you did not request it, someone may have typed your email by mistake."
+   },
+   {
+    "id": "mishra-soni:591",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1135",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1322",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1720",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:249",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:2510",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:2907",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:3027",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:3581",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:3779",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:3956",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:4395",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:4497",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:5281",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:5500",
+    "category": "sms-ham",
+    "lang": "en",
+    "score": 0.14,
+    "verdict": "Misleading / manipulated",
+    "predictedCategory": "Misinformation techniques",
+    "reasons": [
+     "spread-bait"
+    ],
+    "excerpt": null
+   }
+  ],
+  "falseNegatives": [
+   {
+    "id": "bd-fakedetect-scam:1363",
+    "category": "bd-scam",
+    "lang": "bn",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bd-fakedetect-scam:1389",
+    "category": "bd-scam",
+    "lang": "bn",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bd-fakedetect-scam:1514",
+    "category": "bd-scam",
+    "lang": "bn",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bn-smishing:10",
+    "category": "smish",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bn-smishing:1012",
+    "category": "smish",
+    "lang": "bn",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bn-smishing:1015",
+    "category": "smish",
+    "lang": "banglish",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bulwark-tr:hard_synthetic_v1:h-f01",
+    "category": "ilan_alisveris",
+    "lang": "tr",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bulwark-tr:hard_synthetic_v1:h-f02",
+    "category": "otp_kod",
+    "lang": "tr",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "bulwark-tr:hard_synthetic_v1:h-f04",
+    "category": "yatirim",
+    "lang": "tr",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "invented:advance-fee-banglish-4",
+    "category": "advance-fee",
+    "lang": "banglish",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": "Apnar name e bidesh theke 30 lakh taka asche. Release korte processing fee 8000 taka joma din."
+   },
+   {
+    "id": "invented:advance-fee-banglish-5",
+    "category": "advance-fee",
+    "lang": "banglish",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": "Apni ekta fund er beneficiary. Transfer charge ta pathale aj e taka apnar account e chole jabe."
+   },
+   {
+    "id": "invented:advance-fee-bn-2",
+    "category": "advance-fee",
+    "lang": "bn",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": "আপনার নামে বিদেশ থেকে ৫০ লাখ টাকা এসেছে। টাকা ছাড়াতে প্রসেসিং ফি ও ট্যাক্স বাবদ ১০,০০০ টাকা জমা দিন।"
+   },
+   {
+    "id": "mishra-soni:1043",
+    "category": "smishing",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "mishra-soni:1052",
+    "category": "sms-spam",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "mishra-soni:1094",
+    "category": "smishing",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "phiusiil-urls:100310",
+    "category": "phishing-url",
+    "lang": "url",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "phiusiil-urls:100665",
+    "category": "phishing-url",
+    "lang": "url",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1007",
+    "category": "sms-spam",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1022",
+    "category": "sms-spam",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   },
+   {
+    "id": "uci-sms:1045",
+    "category": "sms-spam",
+    "lang": "en",
+    "score": 0,
+    "verdict": "No strong red flags",
+    "predictedCategory": "No known scheme matched",
+    "reasons": [],
+    "excerpt": null
+   }
+  ]
+ }
+}
