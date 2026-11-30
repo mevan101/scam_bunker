@@ -35,7 +35,7 @@ function rateLimiter({ max = 20, windowMs = 60e3, now = Date.now } = {}) {
 function createBot({
   token, fetch = globalThis.fetch, engine, appUrl, defaultCountry, log = console,
   apiBase = 'https://api.telegram.org', pollTimeout = 50, perChat = 20, perMinute = 600, now = Date.now,
-  sleep = ms => new Promise(r => setTimeout(r, ms).unref?.()),
+  sleep = ms => new Promise(r => setTimeout(r, ms)), // keeps a stand-alone bot alive while it backs off
 } = {}) {
   if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not set');
   engine = engine || createEngine({ appUrl, defaultCountry });
