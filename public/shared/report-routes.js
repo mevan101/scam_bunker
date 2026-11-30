@@ -44,7 +44,7 @@
     providers: [
       { key: 'bkash', match: /\bb[ie]?kash\b|বিকাশ/i, name: 'bKash', url: 'https://www.bkash.com/en/customer-service/avoid-fraud', phone: '16247', checked: '2026-12-01' },
       { key: 'nagad', match: /\bnagad\b|নগদ/i, name: 'Nagad', url: 'https://www.nagad.com.bd/en/', phone: null, checked: '2026-12-01' },
-      { key: 'rocket', match: /\brocket\b(?!\s*(?:token|coin|pool|swap|chain|lab|league))|রকেট/i, name: 'Rocket (Dutch-Bangla Bank)', url: 'https://www.dutchbanglabank.com/rocket/rocket.html', phone: '16216', checked: '2026-12-01' },
+      { key: 'rocket', match: /\brocket\b(?![ \t-]*(?:token|coin|pool|swap|chain|lab|league))|রকেট/i, name: 'Rocket (Dutch-Bangla Bank)', url: 'https://www.dutchbanglabank.com/rocket/rocket.html', phone: '16216', checked: '2026-12-01' },
     ],
     platforms: [
       { key: 'meta', match: /facebook|instagram|messenger|threads|\bmeta\b/i, name: 'Facebook / Instagram (Meta)', url: 'https://www.meta.com/safety/scam-protection-center/safety-tips/how-to-report-on-meta/', what: 'Use “Report” on the post, profile or message; this page lists every route.', checked: '2026-12-01' },

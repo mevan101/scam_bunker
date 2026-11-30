@@ -131,6 +131,7 @@ t('review fixes: Rocket Token/USDT is crypto, codes get account recovery, UK tex
   assert.strictEqual(R.railOf({ text: 'Earn 10% a day in USDT. Pay the 500 tk joining fee by bKash to 01700000000.', heuristics: { hits: [], entities: {} } }), 'mobile-money', 'a bKash payment keeps the bKash helpline');
   assert.match(R.paidSteps('GB', 'code').steps[1].text, /sign out other devices/);
   assert.match(R.paidSteps('GB', 'code').steps[1].text, /call that provider now/);
+  assert.strictEqual(R.providersIn({ text: 'Send the fee by Rocket\nToken number: 4821' }).length, 1, 'Rocket at a line end is still the wallet');
   assert.strictEqual(R.railOf({ text: 'Your Rocket account is blocked, send your PIN', heuristics: { hits: [], entities: {} } }), 'mobile-money');
   const code = R.paidSteps('GB', 'code').steps.map(s => s.text).join(' ');
   assert.match(code, /one-time code/); assert.match(code, /account-recovery/);
