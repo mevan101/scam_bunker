@@ -184,6 +184,9 @@
   const ruleIdsOf = c => [...new Set((c?.heuristics?.hits || []).map(h => h.id).filter(Boolean))].sort();
   const verdictOf = c => c ? (c.final || c.local || {}) : {};
   const isFlagged = verdict => FLAGGED.includes(verdict);
+  // Verdicts Scam Bunker itself can produce; anything else (e.g. free text from an AI model) is not put in a URL.
+  const KNOWN_VERDICTS = [...FLAGGED, 'No strong red flags', 'Likely legitimate', 'Insufficient evidence'];
+  const urlVerdict = v => !v ? '' : KNOWN_VERDICTS.includes(v) ? v : 'other';
   const sameRules = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // The earlier "safe" answer for exactly this pattern, if any (never the same case).
@@ -251,10 +254,10 @@
   }
   // The issue form is pre-filled with the answer, verdict, rule IDs and app version only: never text, numbers, links or file names.
   function issueUrl(answer, c) {
-    const v = verdictOf(c), q = new URLSearchParams({
+    const vd = urlVerdict(verdictOf(c).verdict), q = new URLSearchParams({
       template: 'feedback-case.yml',
-      title: `Feedback: ${ANSWERS[answer] || answer} (${v.verdict || 'no verdict'})`,
-      answer: ANSWERS[answer] || answer, verdict: v.verdict || '', rule_ids: ruleIdsOf(c).join(', ') || '(none)', app_version: APP_VERSION,
+      title: `Feedback: ${ANSWERS[answer] || answer} (${vd || 'no verdict'})`,
+      answer: ANSWERS[answer] || answer, verdict: vd, rule_ids: ruleIdsOf(c).join(', ') || '(none)', app_version: APP_VERSION,
     });
     return `${REPO}/issues/new?${q}`;
   }

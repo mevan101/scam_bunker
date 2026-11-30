@@ -222,5 +222,12 @@ ok('the investigator log export counts wrong answers per rule ID and strips any 
   const missed = J(F.wrongByRule([{ answer: 'scam', verdict: 'No strong red flags', ruleIds: [] }]));
   assert.deepStrictEqual(missed, { '(no rule fired)': 1 });
 });
+ok('an unknown verdict (e.g. an AI model echoing the message) never reaches the issue URL', () => {
+  const c = { ...mkCase('iv', SCAMMY), final: { verdict: 'Pay Nadia Rahman at 07700 900417', risk: 90 } };
+  const u = new URL(F.issueUrl('safe', c));
+  assert.strictEqual(u.searchParams.get('verdict'), 'other');
+  assert(!/Nadia|07700|900417/.test(decodeURIComponent(u.search)), u.search);
+  assert.strictEqual(new URL(F.issueUrl('safe', { ...c, final: { verdict: 'Likely legitimate', risk: 5 } })).searchParams.get('verdict'), 'Likely legitimate');
+});
 ok('APP_VERSION matches package.json', () => assert.strictEqual(F.APP_VERSION, require('../package.json').version));
 console.log(`\n${n} feedback checks passed`);
