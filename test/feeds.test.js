@@ -110,6 +110,8 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const r = K.plainReason('parcel-fee.example', hits, 'page');
     assert.strictEqual(r.quote, 'parcel-fee.example/pay/now');
     assert.match(r.text, /^This page is on a public list of known phishing pages \(OpenPhish, list from 30 November 2026\).*Only this page is listed, not the rest of parcel-fee\.example\.$/);
+    const two = K.plainReason('parcel-fee.example', [...hits, { ...hits[0], matched: 'parcel-fee.example/pay/later' }], 'page');
+    assert.match(two.text, /^2 pages on parcel-fee\.example are on a public list of known phishing pages \(parcel-fee\.example\/pay\/now, parcel-fee\.example\/pay\/later; OpenPhish, list from 30 November 2026\)\..*Only those pages are listed/);
   });
 
   await t('freshness: refresh at most once a day', () => {

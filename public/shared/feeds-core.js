@@ -146,9 +146,12 @@ function plainReason(host, hits, level = 'domain') {
   const names = [...new Set(hits.map(x => x.list.name))];
   const oldest = Math.min(...hits.map(x => x.list.fetchedAt)), stale = hits.some(x => x.list.stale);
   const src = `${listWords(names)}, list from ${plainDate(oldest)}${stale ? ', an older copy because we couldn’t get a newer one' : ''}`;
+  const pages = [...new Set(hits.map(x => x.matched || host))];
   return level === 'page'
-    ? { weight: 'strong', quote: hits[0].matched || host, source: 'phishing-lists', level,
-      text: `This page is on a public list of known phishing pages (${src}). Don’t open it or type anything into it. Only this page is listed, not the rest of ${host}.` }
+    ? { weight: 'strong', quote: pages[0], source: 'phishing-lists', level,
+      text: pages.length > 1
+        ? `${pages.length} pages on ${host} are on a public list of known phishing pages (${pages.join(', ')}; ${src}). Don’t open them or type anything into them. Only those pages are listed, not the rest of ${host}.`
+        : `This page is on a public list of known phishing pages (${src}). Don’t open it or type anything into it. Only this page is listed, not the rest of ${host}.` }
     : { weight: 'strong', quote: host, source: 'phishing-lists', level,
       text: `This website is on a public list of known phishing sites (${src}). Don’t open it or type anything into it.` };
 }
