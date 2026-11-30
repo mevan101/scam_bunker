@@ -93,17 +93,18 @@
       const w = workers[kind] = new Worker(new URL('ai-local-worker.js', scriptUrl), { type: 'module', name: `scambunker-ai-local-${kind}` });
       w.onmessage = e => {
         const m = e.data || {};
+        if (m.type === 'aborted') { if (w.onaborted) w.onaborted(); return; }
+        if (workers[kind] !== w) return; // a stopped worker's late messages are ignored
         if (m.type === 'progress') { state.progress[m.kind] = { loaded: m.loaded, total: m.total }; paintProgress(m.kind); return; }
         const p = waiting.get(m.id); if (!p) return;
         waiting.delete(m.id); m.ok ? p.resolve(m.result) : p.reject(new Error(m.error));
       };
-      w.onerror = e => rejectAll(kind, new Error(e.message || 'AI worker failed'));
+      w.onerror = e => { if (workers[kind] !== w) return; delete workers[kind]; rejectAll(kind, new Error(e.message || 'AI worker failed')); };
     }
     return workers[kind];
   }
   function rejectAll(kind, err) {
     for (const [id, p] of waiting) if (p.kind === kind) { waiting.delete(id); p.reject(err); }
-    delete workers[kind];
   }
   function call(msg) {
     const kind = msg.kind || msg.spec.kind;
@@ -112,9 +113,11 @@
   // Stop: abort the worker's fetches, end the worker, and drop a half-downloaded model from the Cache API.
   async function stopWorker(kind) {
     const w = workers[kind]; if (!w) return;
-    try { w.postMessage({ type: 'abort' }); } catch {}
-    w.terminate();
+    delete workers[kind];
     rejectAll(kind, new Error('On-device AI was turned off'));
+    // Wait (briefly) for the worker to confirm its fetches are aborted: terminate() alone can leave a Cache API write finishing.
+    await new Promise(done => { const t = setTimeout(done, 2500); w.onaborted = () => { clearTimeout(t); done(); }; try { w.postMessage({ type: 'abort' }); } catch { done(); } });
+    w.terminate();
   }
   async function clearPartial(spec) {
     try {
@@ -208,7 +211,8 @@
   function loadingHtml(kind) {
     const m = mbText(kind);
     return `<progress id="ail-${kind}-bar" max="100" value="${m.value}" aria-label="Model download"></progress>
-      <p class="ail-meta" id="ail-${kind}-txt" role="status" aria-live="polite">Downloading the model: ${esc(m.text)}. You can keep using Scam Bunker meanwhile.</p>`;
+      <p class="ail-meta" id="ail-${kind}-txt" role="status" aria-live="polite">Downloading the model: ${esc(m.text)}. You can keep using Scam Bunker meanwhile.</p>
+      <div class="ail-row"><button type="button" class="ghost s-btn" data-ail="stop-${kind}">Stop download</button></div>`;
   }
   function offerHtml(spec, label, extra) {
     return `<p class="ail-privacy">Runs on this device, nothing is uploaded.</p>
@@ -270,6 +274,7 @@
     const b = e.target.closest('[data-ail]'); if (!b) return;
     const a = b.dataset.ail;
     if (a === 'off') { disable('classifier'); disable('explainer'); SB.toast && SB.toast('On-device AI is off. The downloaded model stays in this browser’s cache until you clear site data.'); return; }
+    if (a === 'stop-classifier' || a === 'stop-explainer') { await disable(a.slice(5)); SB.toast && SB.toast('Download stopped. Nothing from it was kept.'); return; }
     if (a === 'on-classifier') { setPref('classifier', true); runClassifier(current); }
     if (a === 'on-explainer') { try { await enable('explainer'); } catch { return; } runExplainer(current); }
     if (a === 'explain') runExplainer(current);

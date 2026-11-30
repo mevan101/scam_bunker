@@ -10,8 +10,8 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => console.l
 
 function load({ withDocument = true, sb = null } = {}) {
   const listeners = {}, workers = [];
-  const ctx = { console, URL, Promise, Map, WebAssembly: {} };
-  ctx.Worker = function (url, opts) { const w = { url: String(url), opts, sent: [], terminated: false }; workers.push(w); this.postMessage = m => w.sent.push(m); this.terminate = () => { w.terminated = true; }; };
+  const ctx = { console, URL, Promise, Map, WebAssembly: {}, setTimeout, clearTimeout };
+  ctx.Worker = function (url, opts) { const w = { url: String(url), opts, sent: [], terminated: false }; workers.push(w); this.postMessage = m => { w.sent.push(m); if (m.type === 'abort') setTimeout(() => this.onmessage({ data: { type: 'aborted' } }), 0); }; this.terminate = () => { w.terminated = true; }; };
   if (withDocument) {
     ctx.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
     ctx.location = { href: 'https://example.test/scam_bunker/index.html' };
@@ -141,7 +141,7 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
   function runWorker({ withCaches }) {
     const posted = [], seen = [];
     const fakeLib = { env: {}, pipeline: async (task, repo, opts) => { await fakeLib.env.fetch(`https://huggingface.co/${repo}/resolve/main/onnx/model_quantized.onnx`); return async () => [{ label: 'fraud', score: 0.9 }]; } };
-    const ctx = { console, AbortController, Promise, String, Error, Array };
+    const ctx = { console, AbortController, Promise, String, Error, Array, Object, setTimeout };
     ctx.self = { postMessage: m => posted.push(m), __import: async () => fakeLib };
     ctx.fetch = (url, init) => { seen.push({ url, signal: init && init.signal }); return new Promise((res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted')))); };
     if (withCaches) ctx.caches = {};
@@ -167,7 +167,7 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     assert.strictEqual(w.seen.length, 1); assert.strictEqual(w.seen[0].signal.aborted, false);
     w.send({ type: 'abort' }); await tick();
     assert.strictEqual(w.seen[0].signal.aborted, true);
-    assert.deepStrictEqual(w.posted.map(m => [m.id, m.ok]), [[1, false]]);
+    assert.deepStrictEqual(w.posted.map(m => m.type === 'aborted' ? 'aborted' : [m.id, m.ok]), [[1, false], 'aborted']);
   });
 
   await test('stop during a download: aborts and ends that worker, state goes off (not ready/error), partial cache removed', async () => {
@@ -176,8 +176,10 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     const urls = ['config.json', 'tokenizer.json'].map(f => `https://huggingface.co/${L.CLASSIFIER.repo}/resolve/main/${f}`).concat('https://huggingface.co/other/repo/resolve/main/config.json');
     const entries = new Set(urls);
     ctx.caches = { open: async () => ({ match: async u => entries.has(u) ? {} : undefined, keys: async () => [...entries].map(url => ({ url })), delete: async r => entries.delete(r.url) }) };
+    L.setCurrent({ id: 'c1', text: 'Send the OTP now' });
     const p = L.enable('classifier'); let err = null; p.catch(e => { err = e; });
-    assert.strictEqual(L.state.classifier, 'loading'); assert.strictEqual(workers.length, 1);
+    assert.strictEqual(L.state.classifier, 'loading');
+    assert.match(L.classifierHtml(), /data-ail="stop-classifier"[^>]*>Stop download</, 'a download in progress can be stopped'); assert.strictEqual(workers.length, 1);
     await L.disable('classifier'); await tick();
     assert.strictEqual(workers[0].terminated, true);
     assert.ok(workers[0].sent.some(m => m.type === 'abort'));

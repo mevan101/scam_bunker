@@ -44,7 +44,13 @@ self.onmessage = async e => {
   const { id, type, kind, spec, text, messages, maxTokens } = e.data || {};
   try {
     let result = null;
-    if (type === 'abort') { aborter.abort(); return; }
+    if (type === 'abort') {
+      // Abort every fetch (an unfinished Cache API write then fails instead of storing the model), let the loads settle, then confirm.
+      aborter.abort();
+      await Promise.race([Promise.allSettled(Object.values(pipes)), new Promise(r => setTimeout(r, 1500))]);
+      self.postMessage({ type: 'aborted' });
+      return;
+    }
     if (type === 'load') { await load(kind, spec); result = true; }
     else if (type === 'classify') {
       const clf = await load('classifier', spec);
