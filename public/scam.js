@@ -391,6 +391,9 @@
   const ASK = /\b(send|transfer|wire|pay|lend|deposit)\b[^.!?\n]{0,40}(\b(money|cash|funds|bill|invoice|fee|payment|rent)\b|\d[\d,.]*\s?k?\s?(usd|usdt|usdc|gbp|eur|inr|bdt|tk|taka|rs|rupees?|dollars?|pounds?|euros?|bucks)\b)|\b(pay|wire|lend)\b( me| us| it)?\b[^.!?\n]{0,10}\b(now|asap|today|urgently)\b|\b(bank details|account number|sort code|card number|cvv|password|pin)\b|[$€£₹৳]\s?\d|\b(taka|tk)\b[^.!?\n]{0,30}\b(pathao|pathan|pathaba|pathabe|din|den|dao|lagbe)\b|(টাকা|৳)[^।.!?\n]{0,30}(পাঠা|দাও|দিন|দেন|লাগবে)|\b(transferencia|transferência|virement|pix|kirim (uang|dana))\b|पैसे भेज|(أرسل|حوّل|حول)[^.!?\n]{0,10}(المال|مبلغ)/iu;
   const NON_SCHEME = ['Pressure', 'Payment rails', 'Off-platform move', 'Manipulation / misinformation', 'Engagement bait', 'Impersonation'];
   const SIGNATURE_FLOOR = 55;
+  // Fewer words than this, with no link, number, email, wallet or handle, is too little to judge (docs/COMPETITORS.md §4 item 2).
+  const SHORT_INPUT_WORDS = 6;
+  const wordCount = s => String(s || '').split(/\s+/).filter(w => /[\p{L}\p{N}]/u.test(w)).length;
   // The text a rule's `unless` guard is tested on: the sentence around the match, its neighbours, or the whole message.
   const sentenceAt = (s, i, len, scope) => {
     const back = a => { while (a > 0 && !/[.!?।\n]/.test(s[a - 1])) a--; return a; }, fwd = b => { while (b < s.length && !/[.!?।\n]/.test(s[b])) b++; return b; };
@@ -443,6 +446,7 @@
     else if (misinfo >= 16) { verdict = 'Misleading / manipulated'; category = 'Misinformation techniques'; }
     else if (score >= 25) { verdict = 'Suspicious'; category = scamCats[0]?.[0] || Object.keys(byCat)[0] || 'Unclear'; }
     else if (!text.trim() && !url) { verdict = 'Insufficient evidence'; category = '—'; }
+    else if (!hits.length && !coord.length && wordCount(text) < SHORT_INPUT_WORDS && !['urls', 'phones', 'emails', 'wallets', 'handles'].some(k => (entities[k] || []).length)) { verdict = 'Insufficient evidence'; category = 'Too little to judge'; }
     else { verdict = 'No strong red flags'; category = 'No known scheme matched'; }
 
     return { score, verdict, category, hits, byCategory: byCat, signatureFloor, entities, links, coordination: coord, platform, playbook: platform ? PLATFORM_PLAYBOOK[platform] || [] : [] };
@@ -484,5 +488,5 @@
   }
 
   const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); const m = re.exec(t); return !!m && !(o.unless && o.unless.test(sentenceAt(t, m.index, m[0].length, o.unlessScope))); } }));
-  window.DeduceHeuristics = { analyze, analyzeUrl, PLATFORM_PLAYBOOK, RULES: RULE_INDEX, ADVICE, REPORTING, adviceFor, normalizePhone, walletCheck, eip55 };
+  window.DeduceHeuristics = { analyze, analyzeUrl, SHORT_INPUT_WORDS, wordCount, PLATFORM_PLAYBOOK, RULES: RULE_INDEX, ADVICE, REPORTING, adviceFor, normalizePhone, walletCheck, eip55 };
 })();

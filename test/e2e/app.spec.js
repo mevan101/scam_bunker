@@ -2,7 +2,7 @@
 // `static` (the GitHub Pages build under /scam_bunker/, where there is no /api).
 const path = require('path');
 const { AxeBuilder } = require('@axe-core/playwright');
-const { test, expect, INVENTED_WALLET, INVENTED_PHOTO, SAMPLE_VERDICTS, hasModes, setMode, aiPng, gpsJpeg, openApp, runSample, runText, runImage, visibleTabs } = require('./fixtures');
+const { test, expect, INVENTED_WALLET, INVENTED_PHOTO, SAMPLE_VERDICTS, hasModes, setMode, aiPng, gpsJpeg, openApp, completeCase, runSample, runText, runImage, visibleTabs } = require('./fixtures');
 const { AGENTS } = require(path.resolve(__dirname, '../../public/shared/prompt.js'));
 
 test.beforeEach(async ({ page }) => { await openApp(page); });
@@ -119,9 +119,19 @@ test('section nav is keyboard operable', async ({ page }) => {
 test('"Investigate with Claude" builds a prompt with every agent role', async ({ page, context }) => {
   await context.grantPermissions(['clipboard-read', 'clipboard-write']);
   await runSample(page, 'crypto');
-  const popupP = context.waitForEvent('page');
+  let opened = 0; context.on('page', () => opened++);
   await page.locator('[data-handoff]:visible').first().click();
+  const dlg = page.getByRole('dialog', { name: /claude\.ai/ });
+  await expect(dlg).toBeVisible();
+  await expect(dlg).toContainText('This sends the message text, links and any numbers in it to claude.ai, a service run by Anthropic.');
+  await expect(dlg.getByRole('checkbox', { name: 'Remove phone numbers, emails and names first' })).toBeChecked();
+  await expect(dlg.getByRole('button', { name: 'Send' })).toBeEnabled();
+  await page.waitForTimeout(300);
+  expect(opened, 'nothing opens before Send').toBe(0);
+  const popupP = context.waitForEvent('page');
+  await dlg.getByRole('button', { name: 'Send' }).click();
   const popup = await popupP;
+  await expect(dlg).toBeHidden();
   const url = new URL(popup.url());
   expect(url.origin + url.pathname).toBe('https://claude.ai/new');
   await expect.poll(() => page.evaluate(() => navigator.clipboard.readText())).toContain('Scam Bunker');
@@ -132,8 +142,26 @@ test('"Investigate with Claude" builds a prompt with every agent role', async ({
   }
   expect(prompt).toContain('### Lead investigator');
   expect(prompt).toContain('expert trader'); // the case itself is included
+  expect(prompt).not.toMatch(/\+44 ?7700|support@/i); // removal was on by default
+  expect(prompt).toContain('[phone number removed]');
   if (url.searchParams.has('q')) expect(url.searchParams.get('q')).toBe(prompt);
   await expect(page.locator('#toast')).toContainText(/Claude|Case copied/);
+});
+
+test('handoff consent: Cancel and Escape send nothing; keyboard stays in the dialog', async ({ page, context }) => {
+  await runSample(page, 'phish');
+  let opened = 0; context.on('page', () => opened++);
+  const btn = page.locator('[data-handoff]:visible').first();
+  const dlg = page.getByRole('dialog', { name: /claude\.ai/ });
+  await btn.click(); await expect(dlg).toBeVisible();
+  await dlg.getByRole('button', { name: 'Cancel' }).click(); await expect(dlg).toBeHidden();
+  await btn.focus(); await page.keyboard.press('Enter'); await expect(dlg).toBeVisible();
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('Tab'); expect(await page.evaluate(() => !!document.activeElement.closest('#dlg-handoff')), 'focus trapped').toBe(true); }
+  for (let i = 0; i < 8; i++) { await page.keyboard.press('Shift+Tab'); expect(await page.evaluate(() => !!document.activeElement.closest('#dlg-handoff')), 'focus trapped (backwards)').toBe(true); }
+  await page.keyboard.press('Escape'); await expect(dlg).toBeHidden();
+  expect(await page.evaluate(() => !!document.activeElement.closest('[data-handoff]')), 'focus returns to the button').toBe(true);
+  await page.waitForTimeout(300);
+  expect(opened).toBe(0);
 });
 
 test('repeat offender: two cases sharing a wallet are linked', async ({ page }) => {
@@ -257,6 +285,43 @@ test.describe('simple mode', () => {
   test('every sample completes without errors', async ({ page }) => {
     for (const key of Object.keys(SAMPLE_VERDICTS)) await runSample(page, key);
   });
+  test('too little input: honest "couldn\u2019t tell", no fact-check button', async ({ page }) => {
+    await page.fill('#s-text', 'hello');
+    await completeCase(page, () => page.locator('#simple form [type=submit]').click());
+    await expect(page.locator('#s-verdict-h')).toHaveText('We couldn’t tell from this alone');
+    await expect(page.locator('#simple')).toContainText('Paste the whole message, or add a screenshot of it.');
+    await expect(page.getByRole('link', { name: /existing fact-checks/ })).toHaveCount(0);
+  });
+  test('headline agrees with a warning-sign reason', async ({ page }) => {
+    await page.fill('#s-text', 'Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.');
+    await completeCase(page, () => page.locator('#simple form [type=submit]').click());
+    await expect(page.locator('#s-verdict-h')).toHaveText('We found a warning sign, but not enough to call it a scam');
+  });
+  test('handoff: consent first, then the footer says it was sent', async ({ page, context }) => {
+    await runSample(page, 'job');
+    const foot = page.locator('.s-foot .s-quiet');
+    await expect(foot).toContainText('Nothing was uploaded');
+    let opened = 0; context.on('page', p => { opened++; p.close().catch(() => {}); });
+    await page.getByRole('button', { name: 'Get an AI second opinion (opens claude.ai)' }).click();
+    const dlg = page.getByRole('dialog', { name: /claude\.ai/ });
+    await expect(dlg).toBeVisible();
+    expect(opened).toBe(0);
+    await dlg.getByRole('button', { name: 'Send' }).click();
+    await expect.poll(() => opened).toBe(1);
+    await expect(foot).toContainText('You sent this case to claude.ai.');
+    await expect(foot).not.toContainText('Nothing was uploaded');
+  });
+  for (const theme of ['light', 'dark']) {
+    test(`handoff dialog: axe-core zero violations, ${theme} theme`, async ({ page }) => {
+      await page.click(`[data-theme-set="${theme}"]`);
+      await runSample(page, 'crypto');
+      await page.locator('[data-handoff]:visible').first().click();
+      await expect(page.locator('#dlg-handoff [data-handoff-send]')).toBeEnabled();
+      await page.locator('#dlg-handoff summary').click();
+      const { violations } = await new AxeBuilder({ page }).include('#dlg-handoff').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      expect(violations.map(v => `${v.id}: ${v.nodes.slice(0, 5).map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+    });
+  }
   test('mode is remembered across reloads', async ({ page }) => {
     await page.reload(); await openApp(page, { mode: 'simple' });
     await page.reload(); await page.waitForFunction(() => window.ScamBunker?.mode?.() === 'simple');

@@ -68,7 +68,7 @@ check(all.every(id => tested.has(id)), `every signature rule has a floor test ($
 
 // ----- Benign corpus: no false positives; non-context rules must stay at <= 1% hit rate -----
 const BENIGN = require('./fixtures/benign-corpus.js');
-const flagged = BENIGN.map(t => [t, H.analyze({ text: t })]).filter(([, v]) => v.verdict !== 'No strong red flags');
+const flagged = BENIGN.map(t => [t, H.analyze({ text: t })]).filter(([, v]) => !['No strong red flags', 'Insufficient evidence'].includes(v.verdict)); // "couldn't tell" is honest, not a flag
 for (const [t, v] of flagged) check(false, `benign flagged: "${t}" → ${v.verdict} (${v.score}) ${v.hits.map(h => h.id).join(',')}`);
 check(!flagged.length, `${BENIGN.length} benign messages, ${flagged.length} flagged`);
 const counts = {}; for (const t of BENIGN) for (const h of H.analyze({ text: t }).hits) counts[h.id] = (counts[h.id] || 0) + 1;
