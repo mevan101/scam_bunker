@@ -64,6 +64,15 @@ test('c2pa: a validated AI edit is strong, not proof of AI generation', () => {
   assert.strictEqual(C.apply(report(), s).ai.verdict, 'likely');
 });
 
+test('c2pa: an AI-generated component placed into a photo is an AI edit, an AI parent is AI generation', () => {
+  const ai = S.generatedAi.manifests[S.generatedAi.active_manifest];
+  const store = rel => ({ active_manifest: 'urn:photo', validation_state: 'Valid', validation_results: { activeManifest: { success: [], informational: [], failure: [] } },
+    manifests: { 'urn:ai': ai, 'urn:photo': { claim_generator: 'Invented Editor', signature_info: { common_name: 'Invented Signer' },
+      assertions: [{ label: 'c2pa.actions', data: { actions: [{ action: 'c2pa.placed' }] } }], ingredients: [{ relationship: rel, active_manifest: 'urn:ai' }] } } });
+  assert.strictEqual(C.summarise(store('componentOf')).ai, 'edited');
+  assert.strictEqual(C.summarise(store('parentOf')).ai, 'generated');
+});
+
 test('c2pa: an AI label inside failed credentials is downgraded from proof', () => {
   const r = C.apply(report(), C.summarise(S.dataHashMismatch));
   assert.strictEqual(r.ai.verdict, 'likely');

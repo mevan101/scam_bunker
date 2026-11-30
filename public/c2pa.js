@@ -47,8 +47,9 @@
     const failures = failuresAll.filter(c => c !== UNTRUSTED);
     const sig = active.signature_info || {};
     const actions = actionsOf(active);
-    const parents = (active.ingredients || []).map(i => i.active_manifest && store.manifests[i.active_manifest]).filter(Boolean);
-    const inherited = parents.flatMap(actionsOf).filter(a => a.ai);
+    // An AI-generated parent makes the whole picture AI-made; an AI-generated component placed into it is an AI edit.
+    const inherited = (active.ingredients || []).filter(i => i.active_manifest && store.manifests[i.active_manifest])
+      .flatMap(i => actionsOf(store.manifests[i.active_manifest]).filter(a => a.ai).map(a => i.relationship === 'parentOf' ? a : { ...a, ai: 'edited' }));
     const aiHere = actions.find(a => a.ai === 'generated') || actions.find(a => a.ai === 'edited');
     const aiParent = !deltas.length && (inherited.find(a => a.ai === 'generated') || inherited.find(a => a.ai === 'edited'));
     const ai = aiHere || aiParent || null;
