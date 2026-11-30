@@ -413,7 +413,7 @@
     if (url && !entities.urls.includes(url)) entities.urls.unshift(url);
     const links = entities.urls.slice(0, 15).map(analyzeUrl);
     const coord = coordination(text);
-    const platform = links.find(l => l.platform)?.platform || null; // from each link's host, so ?ref=facebook.com doesn't count
+    const platform = (url && links[entities.urls.indexOf(url)]?.platform) || links.find(l => l.platform)?.platform || null; // the given URL first; from link hosts, so ?ref=facebook.com doesn't count
 
     // Score
     const byCat = {};
