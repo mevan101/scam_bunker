@@ -1,0 +1,37 @@
+name: Accuracy benchmark
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      # Public datasets are downloaded (SHA-256 pinned) into the git-ignored cache; never committed.
+      - uses: actions/cache@v4
+        with:
+          path: test/bench/.cache
+          key: bench-data-${{ hashFiles('test/bench/datasets.js') }}
+          restore-keys: bench-data-
+      - name: Baseline (rule engine from the PR base branch, committed corpora)
+        if: github.event_name == 'pull_request'
+        run: |
+          git show "origin/${{ github.base_ref }}:public/scam.js" > "$RUNNER_TEMP/base-scam.js"
+          node test/bench/run.js --offline --quiet --rules "$RUNNER_TEMP/base-scam.js" --out "$RUNNER_TEMP/base"
+      - name: Benchmark (gate = committed corpora; external datasets = report only)
+        run: node test/bench/run.js --check --baseline "$RUNNER_TEMP/base/report.json" --out "$RUNNER_TEMP/bench"
+      - name: Job summary
+        if: always()
+        run: test -f "$RUNNER_TEMP/bench/report.md" && sed -n '1,/^## Overlap audit/p' "$RUNNER_TEMP/bench/report.md" >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-report
+          path: |
+            ${{ runner.temp }}/bench/report.md
+            ${{ runner.temp }}/bench/report.json

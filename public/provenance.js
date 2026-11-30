@@ -301,7 +301,7 @@
     if (v.dates.length) L.push('Dated evidence:', ...v.dates.map(d => `- ${fmtDate(d.date)} · ${d.source} · ${d.item} · trust ${d.trust}${d.note ? ' · ' + d.note : ''}`));
     if (v.contradictions.length) L.push('Contradictions:', ...v.contradictions.map(c => `- [${c.weight}] ${c.text}`));
     const cands = (p.items || []).filter(i => !i.isCase);
-    if (cands.length) L.push('Copies compared:', ...cands.map(i => `- ${i.label}: ${i.error ? 'error: ' + i.error : i.localOnly ? 'not compared (needs the local app): ' + i.localOnly + urlHistory(i) : `${i.compare.label} (${i.compare.matchPct} % match, dHash ${i.compare.d}/64, pHash ${i.compare.p}/64), ${i.width}×${i.height}`} <${i.imageUrl}>${i.pageUrl ? ' on <' + i.pageUrl + '>' : ''}`));
+    if (cands.length) L.push('Copies compared:', ...cands.map(i => `- ${i.label}: ${i.error ? 'error: ' + i.error : i.localOnly ? 'not compared: ' + i.localOnly + urlHistory(i) : `${i.compare.label} (${i.compare.matchPct} % match, dHash ${i.compare.d}/64, pHash ${i.compare.p}/64), ${i.width}×${i.height}`} <${i.imageUrl}>${i.pageUrl ? ' on <' + i.pageUrl + '>' : ''}`));
     return L;
   }
 
@@ -355,7 +355,6 @@
   const isStatic = () => !!(SB.isStatic && SB.isStatic());
   const isSimple = () => typeof SB.mode === 'function' && SB.mode() === 'simple';
   const addReasons = (c, r) => { if (typeof SB.addReasons === 'function' && r.length) SB.addReasons(c, r); };
-  const localAppHtml = (what, detail) => direct ? direct.localAppHtml(esc, what, detail) : `<p class="muted">${esc(what)}: available in the local app.</p>`;
   const waybackLookup = url => isStatic() ? (direct ? direct.wayback(url) : Promise.resolve({ ok: false, url, error: 'Needs the local app' })) : postJson('/api/provenance/wayback', { url }).catch(e => ({ ok: false, url, error: e.message }));
   const wayback = url => { if (!url) return Promise.resolve(null); if (!waybackCache.has(url)) waybackCache.set(url, waybackLookup(url)); return waybackCache.get(url); };
   async function fetchCandidate(it, entry) {
@@ -545,7 +544,7 @@
     if (it.localOnly) {
       const wb = wbLine('Wayback: URL', it.wayback && it.wayback.image) + (it.pageUrl ? wbLine('Wayback: page', it.wayback && it.wayback.page) : '');
       return `<article class="linkcard prov-card" data-id="${esc(it.id)}" aria-label="${esc(it.label)}"><div class="top"><code>${esc(it.imageUrl)}</code><span class="tag">not compared</span><button type="button" class="link" data-prov-remove="${esc(it.id)}" aria-label="Remove ${esc(it.label)}">Remove</button></div>
-        ${localAppHtml('Comparing this copy', `${it.localOnly}. Fetching copies from any website, with their preview image and publish date, needs the Scam Bunker server.`)}
+        <p class="muted">${esc(it.localOnly)}. Open it, save the picture and drop it into a new case to compare it.</p>
         ${wb ? `<div class="kv">${wb}</div>` : ''}
         <p class="prov-links"><a href="${safeHref(it.imageUrl)}" target="_blank" rel="noopener">Open ↗</a> · Search this copy: ${manualSearchLinks(it.imageUrl).map(([n, u]) => `<a href="${safeHref(u)}" target="_blank" rel="noopener">${n} ↗</a>`).join(' ')}</p></article>`;
     }
@@ -615,7 +614,7 @@
       </section>
       <section aria-labelledby="prov-find-h"><h3 id="prov-find-h">1 · Find copies</h3>
         ${srv.reverseSearch ? `<div class="callout"><label class="field" style="margin:0 0 8px"><span>Public URL of this image, if it is published somewhere (automatic Google Lens search via SerpApi)</span><input type="url" id="prov-rev-url" placeholder="https://…/image.jpg"></label><button type="button" class="primary sm" id="prov-rev-run" aria-describedby="prov-rev-sends">Search automatically</button> <span class="muted" id="prov-rev-status" role="status"></span><p class="muted os-sends" id="prov-rev-sends">Your Scam Bunker server sends the image URL you enter to SerpApi (Google Lens). Nothing is sent until you click.</p><div id="prov-rev-results"></div></div>`
-          : isStatic() ? `${localAppHtml('Automatic reverse search', 'Google Lens search through SerpApi needs a secret API key, which only the local server can hold.')}<p class="muted">Search by hand:</p>`
+          : isStatic() ? '<p class="muted">Search by hand:</p>'
           : `<p class="muted">Automatic reverse search is off (set <code>SERPAPI_API_KEY</code> on the server to enable it). Search by hand:</p>`}
         <ol class="prov-steps"><li>Open each engine below and upload the case image (drag the file in).</li><li>Look for the <b>largest</b> and <b>oldest</b> copies: TinEye → sort by “Oldest”; Google Lens → “Exact matches”; Bing → “Pages with this image”.</li><li>Right-click each promising result's picture → “Copy image address”, and paste it below. Add the page it appeared on after a space; a page URL on its own also works.</li></ol>
         <div class="rev">${manualSearchLinks(null).map(([n, u, how]) => `<a href="${safeHref(u)}" target="_blank" rel="noopener"><b>${n} ↗</b><span>${esc(how)}</span></a>`).join('')}</div>
@@ -651,7 +650,7 @@
     const recycled = v && v.contradictions.find(x => /^Recycled/.test(x.text));
     if (!recycled || !v.earliest || c._provReason === v.earliest.date) return;
     c._provReason = v.earliest.date;
-    addReasons(c, [{ text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
+    addReasons(c, [{ key: 'reason.recycled', vars: { date: fmtDate(v.earliest.date).slice(0, 10), claimed: claimed.date }, text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
   }
   document.addEventListener('sb:case', e => sync(e.detail));
   document.addEventListener('sb:mode', () => sync(SB.current));
@@ -670,7 +669,7 @@
   async function reverseSearch(c) {
     const u = $('#prov-rev-url').value.trim(), st = $('#prov-rev-status'), out = $('#prov-rev-results');
     if (!/^https?:\/\//i.test(u)) { st.textContent = 'Enter the public URL of the image first.'; return; }
-    if (isStatic()) { st.textContent = 'Automatic search needs the local app.'; return; }
+    if (isStatic()) { return; }
     st.textContent = 'Searching…';
     try {
       const r = await postJson('/api/provenance/reverse', { imageUrl: u });

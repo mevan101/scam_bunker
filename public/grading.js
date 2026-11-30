@@ -337,7 +337,7 @@
         ${est.notes.length ? `<ul class="list gr-notes">${est.notes.map(n => `<li>${esc(n)}</li>`).join('')}</ul>` : ''}
       </section>
       <section><h3>Verification checklist</h3><p class="muted">First Draft's five pillars. Statuses are pre-filled from the automated checks; only you can mark a pillar done.</p><div class="gr-pillars">${pillars}</div></section>
-      <section><h3>Evidence grading</h3><p class="muted">Admiralty code: source reliability A (completely reliable) to F (cannot be judged), information credibility 1 (confirmed) to 6 (cannot be judged). Judge the two separately. Change a grade to override the default.</p><div class="obs">${rows || '<p class="empty">No evidence items to grade.</p>'}</div></section>
+      ${rows ? `<section><h3>Evidence grading</h3><p class="muted">Admiralty code: source reliability A (completely reliable) to F (cannot be judged), information credibility 1 (confirmed) to 6 (cannot be judged). Judge the two separately. Change a grade to override the default.</p><div class="obs">${rows}</div></section>` : ''}
       <section><h3>Limitations</h3><ul class="list">${(v.limitations || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>
       <section><h3>What would change this verdict</h3><ul class="list">${(v.would_change_if || []).map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>`;
     if (focusId && document.getElementById(focusId)) document.getElementById(focusId).focus();

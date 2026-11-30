@@ -126,7 +126,7 @@ code, kbd, samp { font-family: var(--mono); }
 .mode-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgba(16, 24, 40, .08); }
 .inv-bar { display: flex; align-items: center; gap: var(--s5); height: 45px; padding: 0 var(--s5); border-top: 1px solid var(--line); background: var(--subtle); }
 /* Modes: Simple hides every expert surface (kept in the DOM so modules keep working). */
-html[data-mode="simple"] .inv-bar, html[data-mode="simple"] .layout, html[data-mode="simple"] .static-notice { display: none !important; }
+html[data-mode="simple"] .inv-bar, html[data-mode="simple"] .layout, html[data-mode="simple"] .more-tools { display: none !important; }
 html[data-mode="investigator"] .simple { display: none !important; }
 .brand { display: flex; align-items: center; gap: 10px; flex: none; }
 .brand > div { display: flex; align-items: baseline; gap: 10px; }
@@ -379,7 +379,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 .drawer textarea { font: var(--fs-md)/1.6 var(--mono); min-height: 300px; }
 .x { display: grid; place-items: center; width: 32px; height: 32px; background: none; border: 0; border-radius: var(--radius); font-size: 0; position: relative; line-height: 1; cursor: pointer; color: var(--muted); }
 .x:hover { background: var(--subtle); color: var(--ink); }
-.hist { display: flex; gap: var(--s3); align-items: center; padding: 10px var(--s3); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; cursor: pointer; background: var(--surface); }
+.hist { display: flex; gap: var(--s3); align-items: center; padding: 10px var(--s3); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; cursor: pointer; background: var(--surface); width: 100%; text-align: left; color: inherit; }
 .hist:hover { background: var(--subtle); border-color: var(--line-2); }
 .hist .d { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .hist .t { flex: 1; min-width: 0; }
@@ -388,7 +388,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 #offender-index { margin-bottom: var(--s3); }
 #offender-index h4 { margin: 0 0 var(--s2); font-size: var(--fs-base); font-weight: 600; color: var(--red); }
 .offender .linkcard { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
-.toast { position: fixed; bottom: var(--s5); left: 50%; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); background: var(--ink); color: var(--on-ink); padding: 10px 14px; border-radius: var(--radius); font-size: var(--fs-md); box-shadow: var(--shadow-overlay); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.toast { position: fixed; bottom: var(--s5); left: 50%; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); overflow-wrap: anywhere; background: var(--ink); color: var(--on-ink); padding: 10px 14px; border-radius: var(--radius); font-size: var(--fs-md); box-shadow: var(--shadow-overlay); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Responsive ---------- */
@@ -504,12 +504,10 @@ fieldset > legend { padding: 0 6px; margin-left: -6px; font-size: var(--fs-base)
 @media (max-width: 640px) { .panel .row { align-items: stretch; } .panel .row > button { align-self: flex-start; } .panel .row > button + button { margin-top: var(--s2); } }
 
 /* Static hosting notice (GitHub Pages): shown only when no local server is detected */
-.static-notice { display: none; border-bottom: 1px solid var(--line); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-xs); }
-.static-notice p { margin: 0 auto; padding: 8px 24px; max-width: 1440px; line-height: 1.5; }
-.static-notice a { color: var(--accent); }
-.static-notice strong { color: var(--ink); }
-:root[data-static] .static-notice { display: block; }
-@media (max-width: 640px) { .static-notice p { padding: 8px 16px; } }
+.more-tools { display: none; margin: 0; padding: 10px 24px; border-top: 1px solid var(--line); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.5; }
+.more-tools a { color: var(--accent); }
+:root[data-static] .more-tools { display: block; }
+@media (max-width: 640px) { .more-tools { padding: 10px 16px; } }
 
 /* =====================================================================================
    Simple mode (public/simple.js). Calm, friendly, mobile first. Uses the same tokens;
@@ -676,3 +674,6 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 :lang(bn) .w, :lang(bn) .eyebrow, :lang(bn) .tab-group, :lang(bn) .report-label, :lang(bn) .gd-label { text-transform: none; letter-spacing: normal; }
 :lang(bn) button, :lang(bn) .ghost, :lang(bn) .primary, :lang(bn) .s-chip { line-height: 1.45; }
 :lang(bn) .s-box textarea, :lang(bn) textarea { line-height: 1.75; }
+
+/* Long URLs (redirect chains, fetched-page titles) must wrap inside link cards on phones. */
+.linkcard, .linkcard ul, .linkcard li { min-width: 0; overflow-wrap: anywhere; }

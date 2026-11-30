@@ -343,7 +343,7 @@ How I want you to work:
     const ids = Object.keys(c.agents).sort((a, b) => (a === 'lead') - (b === 'lead'));
     const done = ids.filter(i => c.agents[i].status === 'done').length;
     $('#agents-count').textContent = `${done}/${ids.length}`;
-    const callout = server.ai ? '' : `<div class="callout handoff"><div><b>Run the full agent team without an API key.</b> “Investigate with Claude” packs this case, along with the Image Forensics, Fraud, OSINT, Fact-check and Lead Investigator roles, into one prompt and opens it in claude.ai on your own Claude plan. For free agents that run offline on your machine, install <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> and run <code>ollama pull gemma3</code>. Scam Bunker detects it on the next start.</div><button type="button" class="primary sm" data-handoff>Investigate with Claude ↗</button></div>`;
+    const callout = server.ai ? '' : `<div class="callout handoff"><div><b>Run the full agent team without an API key.</b> “Investigate with Claude” packs this case, along with the Image Forensics, Fraud, OSINT, Fact-check and Lead Investigator roles, into one prompt and opens it in claude.ai on your own Claude plan.${server.static ? '' : ' For free agents that run offline on your machine, install <a href="https://ollama.com" target="_blank" rel="noopener">Ollama</a> and run <code>ollama pull gemma3</code>. Scam Bunker detects it on the next start.'}</div><button type="button" class="primary sm" data-handoff>Investigate with Claude ↗</button></div>`;
     panel('agents').innerHTML = callout + `<div class="agents">${ids.map(id => {
       const a = c.agents[id], m = AGENT_META[id];
       const st = { run: 'Investigating', done: 'Reported', err: 'Failed', wait: 'Awaiting reports' }[a.status] || a.status;
@@ -393,7 +393,7 @@ How I want you to work:
     const ent = [['Wallets', e.wallets.map(w => `<a href="${w.explorer}" target="_blank" rel="noopener">${esc(w.chain)}: ${esc(w.addr)}</a>`)], ['Handles', e.handles.map(esc)], ['Phones', e.phones.map(esc)], ['Emails', e.emails.map(esc)], ['Money amounts', e.money.map(esc)], ['Hashtags', e.hashtags.map(esc)]].filter(([, v]) => v.length);
     panel('links').innerHTML = `
       ${h.hits.length ? `<section><h3>Language patterns</h3>${h.hits.map(x => `<div class="hit"><b>${esc(x.label)}</b><span class="cat">${esc(x.category)} · +${x.weight}</span><q>${mark(x.excerpt, x.match)}</q></div>`).join('')}</section>` : ''}
-      <section><h3>Links</h3>${linkCards || '<p class="empty">No links found.</p>'}${page}</section>
+      ${linkCards || page ? `<section><h3>Links</h3>${linkCards}${page}</section>` : ''}
       ${ent.length ? `<section><h3>Extracted entities</h3><div class="ent">${ent.map(([k, v]) => `<div class="box"><div class="k">${k}</div><ul>${v.map(x => `<li>${x}</li>`).join('')}</ul></div>`).join('')}</div></section>` : ''}
       ${h.coordination.length ? `<section><h3>Coordination signals</h3><ul class="list">${h.coordination.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
       ${h.playbook.length ? `<section><h3>Known playbook on ${esc(h.platform)}</h3><ul class="list">${h.playbook.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
@@ -434,7 +434,7 @@ How I want you to work:
     const idx = {}; list.forEach(x => (x.indicators || []).forEach(i => { (idx[i.key] = idx[i.key] || { ...i, n: 0 }).n++; }));
     const repeat = Object.values(idx).filter(i => i.n > 1).sort((a, b) => b.n - a.n);
     $('#offender-index').innerHTML = repeat.length ? `<h4>Repeat offenders across your cases</h4><ul class="list red">${repeat.slice(0, 12).map(i => `<li><b>${esc(i.label)}</b> · ${esc(i.type)} · in ${i.n} cases</li>`).join('')}</ul>` : '';
-    $('#history-list').innerHTML = list.length ? list.map(x => `<div class="hist" data-id="${x.id}"><span class="d" style="background:${VERDICT_COLOR[x.verdict] || 'var(--muted)'}"></span><div class="t"><b>${esc(x.verdict)} · ${x.risk}</b><span>${esc(x.text || x.url || 'Image case')}</span></div><small class="muted">${new Date(x.at).toLocaleDateString()}</small></div>`).join('') : '<p class="empty">No saved cases yet.</p>';
+    $('#history-list').innerHTML = list.length ? list.map(x => `<button type="button" class="hist" data-id="${esc(x.id)}"><span class="d" style="background:${VERDICT_COLOR[x.verdict] || 'var(--muted)'}"></span><span class="t"><b>${esc(x.verdict)} · ${x.risk}</b><span>${esc(x.text || x.url || 'Image case')}</span></span><small class="muted">${new Date(x.at).toLocaleDateString()}</small></button>`).join('') : '<p class="empty">No saved cases yet.</p>';
     $$('#history-list .hist').forEach(el => el.addEventListener('click', () => { if (openCase(el.dataset.id)) $('#dlg-history').close(); }));
     $('#dlg-history').showModal();
   });

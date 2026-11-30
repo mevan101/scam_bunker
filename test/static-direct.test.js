@@ -103,7 +103,7 @@ async function main() {
       let out;
       try { out = { code: 200, body: plain(await fn(s[2])) }; } catch (e) { out = { status: e.status || 500, error: e.message }; }
       const want = expected[s[0]];
-      if (s[0] === 'wallet: ETH without a key') { assert.strictEqual(out.body.available, false); assert.match(out.body.note, /local app/); assert.strictEqual(out.body.explorer, want.out.body.explorer); assert.deepStrictEqual(log, []); return; }
+      if (s[0] === 'wallet: ETH without a key') { assert.strictEqual(out.body.available, false); assert.match(out.body.note, /Etherscan API key/); assert.strictEqual(out.body.explorer, want.out.body.explorer); assert.deepStrictEqual(log, []); return; }
       assert.deepStrictEqual(out, want.out);
       assert.deepStrictEqual(log.map(l => l.url), want.urls, 'same upstream requests in the same order');
     });

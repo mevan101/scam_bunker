@@ -1,6 +1,8 @@
 // Simple mode: plain-language answers and intake selection (public/simple.js pure helpers). Run: npm test
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
+vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public/i18n.js'), 'utf8'), ctx);
+ctx.window.ScamBunkerI18n.add('en', JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public/locales/en.json'), 'utf8')));
 for (const f of ['public/scam.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
 const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple;
 assert(S, 'simple.js exports window.ScamBunkerSimple');
@@ -37,8 +39,8 @@ for (const [name, input, expect] of CASES) {
 { const c = { heuristics: { hits: [{ id: 'urgency', category: 'Pressure', weight: 16, label: 'x', match: 'act now', plain: 'Custom plain sentence.' }], links: [], entities: {}, coordination: [] } };
   assert.strictEqual(S.plainReasons(c)[0].text, 'Custom plain sentence.'); console.log('✓ hit.plain overrides the built-in sentence'); }
 
-// Every rule has a plain sentence (via its id, its base id, or its category).
-for (const r of H.RULES) assert(S.plainFor({ id: r.id, category: r.category, label: r.label }) !== `${r.label}.`, `rule ${r.id} has a plain sentence`);
+// Every rule has a plain sentence (its own `plain` field from scam.js, else via its id, its base id, or its category).
+for (const r of H.RULES) assert(S.plainFor({ id: r.id, category: r.category, label: r.label, plain: r.plain }) !== `${r.label}.`, `rule ${r.id} has a plain sentence`);
 console.log(`✓ all ${H.RULES.length} rules have plain sentences`);
 
 // Risk words and hidden-data copy.

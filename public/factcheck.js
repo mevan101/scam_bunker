@@ -44,9 +44,9 @@
     if (contributed.get(c) === key) return; contributed.set(c, key);
     const short = t => (t.length > 90 ? window.ScamBunkerClaims.cut(t, 87).trimEnd() + '…' : t);
     try {
-      if (typeof SB.addActions === 'function') SB.addActions(c, fc.claims.slice(0, 2).filter(cl => cl.explorerUrl).map(cl => ({ text: `See what fact-checkers have said about “${short(cl.text)}”`, href: cl.explorerUrl })));
+      if (typeof SB.addActions === 'function') SB.addActions(c, fc.claims.slice(0, 2).filter(cl => cl.explorerUrl).map(cl => ({ key: 'act.factcheck', vars: { claim: short(cl.text) }, text: `See what fact-checkers have said about “${short(cl.text)}”`, href: cl.explorerUrl })));
       if (typeof SB.addReasons === 'function' && fc.available) {
-        const rs = fc.claims.map(cl => { const m = (cl.matches || [])[0], r = m && m.reviews[0]; return r ? { text: `Fact-checkers have already looked at a claim like “${short(cl.text)}”: ${r.publisher} rated it “${r.rating}”. Open it to make sure it is the same claim.`, weight: 'weak', source: 'factcheck' } : null; }).filter(Boolean);
+        const rs = fc.claims.map(cl => { const m = (cl.matches || [])[0], r = m && m.reviews[0]; return r ? { key: 'reason.factcheck', vars: { claim: short(cl.text), publisher: r.publisher, rating: r.rating }, text: `Fact-checkers have already looked at a claim like “${short(cl.text)}”: ${r.publisher} rated it “${r.rating}”. Open it to make sure it is the same claim.`, weight: 'weak', source: 'factcheck' } : null; }).filter(Boolean);
         if (rs.length) SB.addReasons(c, rs);
       }
     } catch { }
@@ -97,11 +97,13 @@
     else if (fc.status === 'run') claims = '<p class="muted" role="status">Extracting claims and searching published fact-checks…</p>';
     else if (fc.error) claims = `<div class="callout">Could not search fact-checks: ${esc(fc.error)}. Try <a style="color:var(--blue)" href="${EXPLORER_HOME}" target="_blank" rel="noopener">Google Fact Check Explorer ↗</a> by hand.</div>`;
     else claims = `<p class="muted">${fc.local
-      ? 'Claims were extracted in this browser and nothing was sent to a third party. The automatic Google Fact Check Tools search needs the local app (<code>npm start</code>) with <code>GOOGLE_FACTCHECK_API_KEY</code>; here, open each claim in Google Fact Check Explorer.'
+      ? 'Claims were extracted in this browser and nothing was sent to a third party. Open each claim in Google Fact Check Explorer to see published fact-checks.'
       : fc.available
       ? 'Each claim below was sent to the Google Fact Check Tools API, which searches fact-checks published with ClaimReview markup. A match may be about a different claim. Open it and confirm before relying on the rating.'
       : 'Automatic lookup is off (set <code>GOOGLE_FACTCHECK_API_KEY</code> on the server to enable it). Nothing was sent to a third party. Search each claim in Google Fact Check Explorer by hand.'}</p>
       ${(fc.claims || []).length ? fc.claims.map(cl => claimHtml(cl, fc)).join('') : `<p class="empty">No checkable factual claims found. Claims are sentences with numbers, dates, names, or words such as “cures” or “confirmed”. <a style="color:var(--blue)" href="${EXPLORER_HOME}" target="_blank" rel="noopener">Google Fact Check Explorer ↗</a></p>`}`;
+    const noClaims = fc && fc.status !== 'run' && !fc.error && !(fc.claims || []).length;
+    if (sim && (!c.text || noClaims)) { el.innerHTML = sim; return; } // only earlier-case matches to show
     el.innerHTML = `<section aria-labelledby="fc-h"><h3 id="fc-h">Checkable claims and existing fact-checks</h3>${claims}</section>${sim}`;
   }
 
