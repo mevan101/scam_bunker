@@ -99,6 +99,16 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert(payReq.includes('Payment Required:') && payRec.includes('Payment Received:'), `${payReq} | ${payRec}`);
   assert.notStrictEqual(S.normHash(payReq), S.normHash(payRec), 'distinct headings must not collapse to the same normalised hash');
 
+  // Colon-terminated wrapped recipient names (with or without honorific) and names whose surname matches a heading word are still redacted
+  const colonHonorific = S.stripPii('Hello,\nMr. Rahim Ahmed:\nPlease verify your details.');
+  assert(!/Rahim|Ahmed/.test(colonHonorific) && colonHonorific.includes('[NAME]'), colonHonorific);
+  const colonPlain = S.stripPii('Hello,\nRahim Ahmed:\nPlease verify your details.');
+  assert(!/Rahim|Ahmed/.test(colonPlain) && colonPlain.includes('[NAME]'), colonPlain);
+  const surnameWordWrap = S.stripPii('Dear\nJohn Order,\nPlease verify your details.');
+  assert(!/John|Order/.test(surnameWordWrap) && surnameWordWrap.includes('[NAME]'), surnameWordWrap);
+  const surnameWordCaps = S.stripPii('Dear John ORDER,\nPlease verify your details.');
+  assert(!/John|ORDER/.test(surnameWordCaps) && surnameWordCaps.includes('[NAME]'), surnameWordCaps);
+
   // Wrapped recipient names (EN + Bangla) stripped across line breaks
   const wrapName1 = S.stripPii('Dear\nRahim Ahmed,\nPlease send money now.');
   assert(!/Rahim|Ahmed/.test(wrapName1) && wrapName1.includes('[NAME]'), wrapName1);
