@@ -398,8 +398,7 @@ bulwark-bench-tr (real Turkish inbox + hard contrast pairs); genuine-notificatio
 
 | Group | Pos / neg | Precision | Recall | F1 | Benign FPR |
 |---|---|---|---|---|---|
-| en | 19 / 10 | 100.0% | 10.5% | 19.0% | 0.0% |
-| tr | 44 / 241 | 100.0% | 9.1% | 16.7% | 0.0% |
+| tr | 63 / 251 | 100.0% | 9.5% | 17.4% | 0.0% |
 
 ### Per script
 
@@ -507,8 +506,8 @@ PhiUSIIL Phishing URL Dataset (deterministic sample, 1,500 per class)
 
 | Score bin | Items | Mean score | Observed scam rate |
 |---|---|---|---|
-| 0.0–0.1 | 2473 | 0.02 | 39.7% |
-| 0.1–0.2 | 397 | 0.13 | 97.7% |
+| 0.0–0.1 | 2472 | 0.02 | 39.7% |
+| 0.1–0.2 | 398 | 0.13 | 97.7% |
 | 0.2–0.3 | 96 | 0.23 | 99.0% |
 | 0.3–0.4 | 32 | 0.33 | 100.0% |
 | 0.4–0.5 | 2 | 0.42 | 100.0% |
