@@ -157,7 +157,9 @@ How I want you to work:
     try {
       const { imageData, ...leanCase } = caseData;
       const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
-      if (r.verdict) { c.final = r.verdict; c.agents.lead = { status: 'done', report: r.verdict.deduction }; }
+      // Model output: only a real verdict replaces the saved one, and its risk must be a number (it is shown in history).
+      const v = r.verdict;
+      if (v && typeof v.verdict === 'string' && v.verdict.trim()) { c.final = { ...v, risk: Number.isFinite(+v.risk) ? +v.risk : (c.local || {}).risk }; c.agents.lead = { status: 'done', report: v.deduction }; }
       else c.agents.lead = { status: 'done', report: r.raw };
     } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
     renderAll(c);
@@ -437,7 +439,7 @@ How I want you to work:
     const idx = {}; list.forEach(x => (x.indicators || []).forEach(i => { (idx[i.key] = idx[i.key] || { ...i, n: 0 }).n++; }));
     const repeat = Object.values(idx).filter(i => i.n > 1).sort((a, b) => b.n - a.n);
     $('#offender-index').innerHTML = repeat.length ? `<h4>Repeat offenders across your cases</h4><ul class="list red">${repeat.slice(0, 12).map(i => `<li><b>${esc(i.label)}</b> · ${esc(i.type)} · in ${i.n} cases</li>`).join('')}</ul>` : '';
-    $('#history-list').innerHTML = list.length ? list.map(x => `<button type="button" class="hist" data-id="${esc(x.id)}"><span class="d" style="background:${VERDICT_COLOR[x.verdict] || 'var(--muted)'}"></span><span class="t"><b>${esc(x.verdict)} · ${x.risk}</b><span>${esc(x.text || x.url || 'Image case')}</span></span><small class="muted">${new Date(x.at).toLocaleDateString()}</small></button>`).join('') : '<p class="empty">No saved cases yet.</p>';
+    $('#history-list').innerHTML = list.length ? list.map(x => `<button type="button" class="hist" data-id="${esc(x.id)}"><span class="d" style="background:${VERDICT_COLOR[x.verdict] || 'var(--muted)'}"></span><span class="t"><b>${esc(x.verdict)} · ${esc(x.risk)}</b><span>${esc(x.text || x.url || 'Image case')}</span></span><small class="muted">${new Date(x.at).toLocaleDateString()}</small></button>`).join('') : '<p class="empty">No saved cases yet.</p>';
     $$('#history-list .hist').forEach(el => el.addEventListener('click', () => { if (openCase(el.dataset.id)) $('#dlg-history').close(); }));
     $('#dlg-history').showModal();
   });
