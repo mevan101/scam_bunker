@@ -620,7 +620,20 @@
     // Contribute plain-language reason to Simple mode via ScamBunker.addReasons (deduplicated per case).
     c.simpleReasons = (c.simpleReasons || []).filter(r => r && r.source !== 'similar');
     const sr = simpleReason(c.similar);
+    // Avoid showing "No warning signs found" when a known scam script matched; lift to Suspicious (never Scam alone).
+    if (c.local) {
+      if (sr && c.local.verdict === 'No strong red flags') {
+        if (!c._simBaseLocal) c._simBaseLocal = { verdict: c.local.verdict, risk: c.local.risk, headline: c.local.headline };
+        c.local.verdict = 'Suspicious';
+        c.local.risk = Math.max(+c.local.risk || 0, 35);
+        c.local.headline = sr.text;
+      } else if (!sr && c._simBaseLocal) {
+        Object.assign(c.local, c._simBaseLocal);
+        delete c._simBaseLocal;
+      }
+    }
     if (sr && typeof SB.addReasons === 'function') SB.addReasons(c, [sr]);
+    else if (typeof SB.addReasons === 'function') SB.addReasons(c, []); // re-render Simple mode if a pack was toggled off
     if (persist) saveTemplateForCase(c);
     SB.renderAll();
     document.dispatchEvent(new CustomEvent('sb:similar', { detail: c }));
