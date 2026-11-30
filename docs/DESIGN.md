@@ -115,7 +115,7 @@ Simple mode uses the same tokens with bigger type (17px input, 28px verdict), `-
 | `.s-box` | The smart input card: textarea, attached-file row (`.s-file`) and a bar with `.s-attach` (file picker) and `.s-go` (Check it). Accepts drag and drop and paste. Its `:focus-within` ring marks the whole card. |
 | `.s-chip` | Example buttons (`[data-sample]`), 44px tall. |
 | `.s-card` | A result card. |
-| `.s-verdict.tone-{danger,warn,ok,info}` | The verdict: icon, tone word (Danger, Warning, Looks OK, Not sure), a plain sentence, a one-line next step, and `.s-risk`, which shows scam risk as 4 bars plus Low, Medium, High or Very high. The number appears only in the tooltip. Colour is never the only cue. |
+| `.s-verdict.tone-{danger,warn,none,info}` | The verdict: icon, tone word (Danger, Warning, No known pattern, Not sure; `none` is neutral, never green), a plain sentence, a one-line next step, and `.s-risk`, which shows scam risk as 4 bars plus Low, Medium, High or Very high. The number appears only in the tooltip. Colour is never the only cue. |
 | `.s-reasons` | "Why we think so": a `.w` weight badge with words (Strong sign, Warning sign, Weak hint), the quoted words in `<q>`, then one plain sentence. Left rule in the weight colour. |
 | `.s-actions` | "What to do now": a numbered checklist with optional report links. |
 | `.s-tools` / `.s-tool` | "Check it yourself": link buttons to free tools (reverse image search, domain age, Safe Browsing, number search, block explorer, Fact Check Explorer). |

@@ -18,8 +18,9 @@
   // Verdict → tone + sentence (key "verdict.<slug>"). Tone always ships with an icon and words, never colour alone.
   const VERDICTS = Object.fromEntries(Object.entries({
     'Scam': 'danger', 'Likely scam': 'danger', 'Suspicious': 'warn', 'Misleading / manipulated': 'warn', 'Coordinated / inauthentic': 'warn',
-    'AI-generated content': 'warn', 'Edited image': 'warn', 'Likely legitimate': 'ok', 'No strong red flags': 'ok', 'Insufficient evidence': 'info',
+    'AI-generated content': 'warn', 'Edited image': 'warn', 'Likely legitimate': 'none', 'No strong red flags': 'none', 'Insufficient evidence': 'info',
   }).map(([v, tone]) => [v, { tone, key: `verdict.${slug(v)}`, get title() { return t(this.key); } }]));
+  // 'none' = no known pattern matched: a neutral tone, never a green "safe" one.
   const toneWord = tone => t(`tone.${tone}`);
 
   // Rule categories (public/scam.js) → what the scheme is ("scheme.<slug>") and why it matters ("why.<slug>").
@@ -60,7 +61,7 @@
   const ALARMING = ['proof', 'strong', 'moderate'];
   const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
   function verdictCopy(v, c) {
-    if (VERDICTS[v.verdict]?.tone === 'ok' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
+    if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
       const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk), rw = riskWord(risk);
       return { tone: WARNING_SIGN.tone, toneWord: toneWord(WARNING_SIGN.tone), title: t('verdict.warning-sign'), sub: t('sub.warningSign'), risk, riskWord: rw, riskLabel: riskLabel(rw) };
     }
@@ -74,7 +75,7 @@
         : v.verdict === 'AI-generated content' ? t('sub.ai')
         : v.verdict === 'Edited image' ? t('sub.edited')
         : t('sub.warn'),
-      ok: t('sub.ok'),
+      none: t('sub.none'),
       info: t('sub.info'),
     }[base.tone];
     const rw = riskWord(v.risk);
@@ -329,7 +330,7 @@
   const ICON = {
     danger: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.3 2.5h7.4l5.3 5.3v7.4l-5.3 5.3H8.3L3 15.2V7.8z"/><path d="M12 7.5v5.5M12 16.4v.1"/></svg>',
     warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.2 22 20.5H2z"/><path d="M12 9.5v5M12 17.6v.1"/></svg>',
-    ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="m7.8 12.3 2.9 2.9 5.6-6"/></svg>',
+    none: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M8 12h8"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v6M12 7.6v.1"/></svg>',
     ext: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5H3.5v9h9V10M9 3h4v4M13 3 7.5 8.5"/></svg>',
     eye: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',

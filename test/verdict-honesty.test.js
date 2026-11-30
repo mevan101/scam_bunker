@@ -15,7 +15,7 @@ const check = (text, url = '') => {
   return { h, c, v, vc: S.verdictCopy(v, c), reasons: S.plainReasons(c), acts: S.plainActions(c, v), checks: S.selfChecks(c, v) };
 };
 const FACTCHECK = /existing fact-checks/;
-const REASSURING = 'No warning signs found, but stay careful';
+const REASSURING = 'We didn’t find known scam patterns';
 
 // ---- Item 1 ----
 const parcel = check('Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.');
@@ -30,7 +30,15 @@ console.log('✓ item 1: parcel-QR text → warning title, risk', parcel.vc.risk
 const benign = check('Hey, are we still on for lunch on Thursday at the usual place?');
 assert.strictEqual(benign.vc.title, REASSURING, 'reassuring title kept when every reason is ok/info');
 assert(benign.reasons.every(r => ['ok', 'info'].includes(r.weight)));
-console.log('✓ item 1: all-ok reasons keep the reassuring title');
+console.log('✓ item 1: all-ok reasons keep the no-pattern title');
+
+// No match never implies safety: neutral tone, honest sub-line, no green 'ok' tone anywhere.
+assert.strictEqual(benign.vc.tone, 'none', 'no-match tone is neutral');
+assert.strictEqual(benign.vc.toneWord, 'No known pattern');
+assert.strictEqual(benign.vc.sub, 'That doesn’t mean it’s safe. Scams change fast — if it asks for money, a code, or urgency, verify through a channel you trust.');
+for (const verdict of ['No strong red flags', 'Likely legitimate']) assert.strictEqual(S.verdictCopy({ verdict, risk: 0 }, benign.c).tone, 'none', verdict);
+assert(!/Looks OK|No warning signs found/.test(fs.readFileSync(path.join(ROOT, 'public/locales/en.json'), 'utf8')), 'no reassuring wording left in en.json');
+console.log('✓ no-match result: neutral tone, “doesn’t mean it’s safe” sub-line');
 
 // verdictCopy + plainReasons together never pair the reassuring title with a moderate/strong/proof reason.
 const ALARM = ['moderate', 'strong', 'proof'];
