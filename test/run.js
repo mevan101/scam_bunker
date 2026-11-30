@@ -11,6 +11,8 @@ const cases = [
   ['wrong-number opener', { text: 'Hello, is this Anna?' }, v => v.hits.some(h => h.id === 'wrong-number')],
   ['date is not a phone', { text: 'Meeting moved to 2024-11-26 10 in room 4' }, v => v.entities.phones.length === 0],
   ['invalid TRON wallet ignored', { text: 'Send to TJYeasTPa6gpEEfYqCP9sMBc7NJqKPDJvT' }, v => v.entities.wallets.length === 0],
+  ['Bangla job/visa fee "বিকাশ করুন"', { text: 'বিদেশে চাকরির ভিসা রেডি। মেডিকেল ও প্রসেসিং ফি ৮,৫০০ টাকা আজই এই নম্বরে বিকাশ করুন, তারপর ফ্লাইট কনফার্ম হবে।' }, v => ['Scam', 'Likely scam'].includes(v.verdict)],
+  ['genuine bKash notice', { text: 'আপনি ৫০০ টাকা বিকাশ করেছেন। TrxID AB12CD34EF. আপনার নতুন ব্যালেন্স ১,২৩০ টাকা। কখনো পিন শেয়ার করবেন না।' }, v => !['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict)],
   ['benign message', { text: 'Hey, are we still on for lunch on Thursday at the usual place?' }, v => v.verdict === 'No strong red flags'],
 ];
 let fail = 0;
