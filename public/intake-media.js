@@ -105,6 +105,12 @@
       .join('\n').replace(/\n{3,}/g, '\n\n').trim();
   }
 
+  // Screens wrap sentences across lines; the rule engine reads a line break as the end of a sentence.
+  // Lines of one paragraph are joined unless a line already ends a sentence.
+  function unwrapOcr(t) {
+    return String(t || '').split(/\n{2,}/).map(p => p.split('\n').reduce((a, l) => !a ? l : /[.!?।:]$/.test(a) ? `${a}\n${l}` : `${a} ${l}`, '')).join('\n\n');
+  }
+
   // ---------- QR payload analysis (pure) ----------
   const PURPOSES = [
     ['parking', /\b(parking|park ?(and|&) ?pay|pay ?(and|&) ?display|parking meter|meter|penalty charge|parking fine)\b|পার্কিং/i, 'pay for parking'],
@@ -265,7 +271,7 @@
     return bits.length ? `Sends ${list(bits)}.` : '';
   }
 
-  const API = { CDN, pixelFeatures, screenshotScore, exifCamera, formatOf, cleanOcr, classifyPayload, parseEmv, analyzeQr, registrable, rdapAge, extractionOf, sendsNote };
+  const API = { CDN, pixelFeatures, screenshotScore, exifCamera, formatOf, cleanOcr, unwrapOcr, classifyPayload, parseEmv, analyzeQr, registrable, rdapAge, extractionOf, sendsNote };
   root.ScamBunkerIntakeMedia = API;
   if (typeof document === 'undefined' || !document.createElement) return;
 
@@ -537,7 +543,7 @@
     const H = window.DeduceHeuristics, S = window.ScamBunkerSimple || {};
     if (!(r.ocr && r.ocr.text) || !H || !H.analyze) return null;
     // The screenshot is also scored alone: a rule's `unless` guard can fire on the caption and hide the screenshot's match.
-    const alone = H.analyze({ text: r.ocr.text }), both = c && c.text ? H.analyze({ text: `${c.text}\n\n${r.ocr.text}` }) : alone;
+    const read = unwrapOcr(r.ocr.text), alone = H.analyze({ text: read }), both = c && c.text ? H.analyze({ text: `${c.text}\n\n${read}` }) : alone;
     const h = both.score > alone.score ? both : alone, level = w => w >= 20 ? 'strong' : w >= 14 ? 'moderate' : 'weak';
     const had = new Set(((c && c.heuristics && c.heuristics.hits) || []).map(x => x.id || x.label)), key = x => x.id || x.label;
     const all = alone.hits.concat(both.hits.filter(x => !alone.hits.some(y => key(y) === key(x))));

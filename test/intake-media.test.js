@@ -150,6 +150,11 @@ ok('the image text and QR link never become the shell input (they would be sent 
   assert(!/paypa1|parking fine|CafeExample|invented/.test(s), s);
   assert.strictEqual(x.attachments[1].qrCodes, 2); assert.strictEqual(x.attachments[1].ocrWords, 10);
 });
+ok('screenshot lines wrapped mid-sentence are joined before the rule engine reads them', () => {
+  assert.strictEqual(M.unwrapOcr('To withdraw, you must first pay\na withdrawal fee of 300 USDT\nto unlock your funds.'), 'To withdraw, you must first pay a withdrawal fee of 300 USDT to unlock your funds.');
+  assert.strictEqual(M.unwrapOcr('Parking Notice:\nYour fee is unpaid.\nPay now\n\nCafe Example'), 'Parking Notice:\nYour fee is unpaid.\nPay now\n\nCafe Example');
+});
+
 ok('lookups say what they send, and where', () => {
   assert.strictEqual(M.sendsNote([{ what: 'domain', values: ['paypa1-parking.top'], to: 'rdap.org' }]), 'Sends the domain paypa1-parking.top to rdap.org.');
   assert.strictEqual(M.sendsNote([]), '');
