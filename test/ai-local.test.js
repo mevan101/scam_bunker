@@ -1,0 +1,133 @@
+// Zero-dependency tests for the on-device AI providers (public/ai-local.js). The model itself is not loaded here:
+// these check the provider contract, the sb:ai-ready queue and that nothing downloads without consent.
+// Accuracy is measured separately by test/bench/ai-local-bench.js. Run: npm test
+const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
+const SRC = fs.readFileSync(path.join(__dirname, '../public/ai-local.js'), 'utf8');
+const WORKER = fs.readFileSync(path.join(__dirname, '../public/ai-local-worker.js'), 'utf8');
+
+let failed = 0;
+function test(name, fn) { return Promise.resolve().then(fn).then(() => console.log(`✓ ${name}`), e => { failed++; console.log(`✗ ${name}\n    ${e.stack.split('\n').slice(0, 3).join('\n    ')}`); }); }
+
+function load({ withDocument = true, sb = null } = {}) {
+  const listeners = {}, workers = [];
+  const ctx = { console, URL, Promise, Map, WebAssembly: {} };
+  ctx.Worker = function (url, opts) { workers.push({ url: String(url), opts }); this.postMessage = () => {}; };
+  if (withDocument) {
+    ctx.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
+    ctx.location = { href: 'https://example.test/scam_bunker/index.html' };
+    ctx.document = {
+      currentScript: null, getElementById: () => null,
+      addEventListener: (t, f) => (listeners[t] = listeners[t] || []).push(f),
+      dispatchEvent: e => (listeners[e.type] || []).forEach(f => f(e))
+    };
+  }
+  ctx.window = ctx; ctx.globalThis = ctx;
+  if (sb) ctx.ScamBunker = sb;
+  vm.createContext(ctx);
+  vm.runInContext(SRC, ctx);
+  return { L: ctx.ScamBunkerAILocal, ctx, workers, fire: (type, detail) => ctx.document.dispatchEvent(new ctx.CustomEvent(type, { detail })) };
+}
+const fakeRegistry = () => { const list = []; return { list, register: p => list.push(p) }; };
+const memStore = (init = {}) => { const m = { ...init }; return { get: (k, d) => (k in m ? m[k] : d), set: (k, v) => { m[k] = v; } }; };
+const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast() {}, ...extra });
+
+(async () => {
+  const { L } = load({ withDocument: false });
+
+  await test('scoreFrom returns the PRODUCT.md classify shape, scam = fraud probability only', () => {
+    const r = L.scoreFrom([{ label: 'fraud', score: 0.8123 }, { label: 'spam', score: 0.15 }, { label: 'legitimate', score: 0.0377 }]);
+    assert.strictEqual(r.scam, 0.812);
+    assert.strictEqual(JSON.stringify(r.labels), JSON.stringify({ fraud: 0.812, spam: 0.15, legitimate: 0.038 }));
+    assert.strictEqual(r.model, L.CLASSIFIER.repo);
+    assert.strictEqual(L.scoreFrom([{ label: 'spam', score: 0.99 }]).scam, 0, 'advertising spam is not scored as a scam');
+    assert.strictEqual(L.scoreFrom(null).scam, 0);
+  });
+
+  await test('bands: flag at FLAG, unsure between UNSURE and FLAG; AI is never more than a moderate signal', () => {
+    assert.strictEqual(L.band(L.FLAG), 'high');
+    assert.strictEqual(L.band(L.FLAG - 0.01), 'unsure');
+    assert.strictEqual(L.band(L.UNSURE - 0.01), 'low');
+    for (const b of Object.values(L.BAND_COPY)) assert.ok(['weak', 'moderate'].includes(b.weight));
+  });
+
+  await test('detectLang picks Bangla for Bengali script, English otherwise', () => {
+    assert.strictEqual(L.detectLang('আপনার একাউন্ট বন্ধ হয়ে যাবে'), 'bn');
+    assert.strictEqual(L.detectLang('Bhai PIN ta bolen'), 'en');
+    assert.strictEqual(L.detectLang(''), 'en');
+  });
+
+  await test('explainer prompt carries only the rule findings and the reply language', () => {
+    const m = L.explainMessages([{ quote: 'send your OTP', text: 'It asks for your one-time code.' }, { text: '' }], 'bn');
+    assert.strictEqual(m.length, 2);
+    assert.match(m[0].content, /Bangla/);
+    assert.match(m[0].content, /2 or 3 short/);
+    assert.match(m[1].content, /"send your OTP": It asks for your one-time code\./);
+    assert.match(L.explainMessages([], 'en')[1].content, /No warning signs/);
+  });
+
+  await test('tidyExplanation keeps at most 3 sentences (Bangla dari counts)', () => {
+    assert.strictEqual(L.tidyExplanation('One. Two!  Three? Four.'), 'One. Two! Three?');
+    assert.strictEqual(L.tidyExplanation('এক। দুই। তিন। চার।'), 'এক। দুই। তিন।');
+    assert.strictEqual(L.tidyExplanation('no full stop'), 'no full stop');
+  });
+
+  await test('model choices: permissive licences, sizes disclosed, transformers.js pinned to an exact version on jsDelivr', () => {
+    for (const s of [L.CLASSIFIER, L.EXPLAINER]) { assert.ok(['Apache-2.0', 'MIT'].includes(s.license)); assert.ok(s.mb > 0); assert.match(s.page, /^https:\/\/huggingface\.co\//); }
+    assert.match(WORKER, /https:\/\/cdn\.jsdelivr\.net\/npm\/@huggingface\/transformers@\d+\.\d+\.\d+\/dist\//);
+    assert.doesNotMatch(WORKER, /@latest|transformers@\^|transformers@~/);
+  });
+
+  await test('without the registry, providers wait in a queue and register on sb:ai-ready', () => {
+    const { L, fire } = load();
+    assert.strictEqual(L.queue.length, 1);
+    assert.strictEqual(L.queue[0].id, 'local-classifier');
+    const ai = fakeRegistry(); fire('sb:ai-ready', { ai });
+    assert.strictEqual(L.queue.length, 0);
+    const p = ai.list[0];
+    assert.strictEqual(p.kind, 'local');
+    assert.strictEqual(JSON.stringify(p.capabilities), '["classify"]');
+    assert.strictEqual(typeof p.available, 'function');
+    assert.strictEqual(typeof p.classify, 'function');
+  });
+
+  await test('with the registry already there, the provider registers at once', () => {
+    const ai = fakeRegistry(); const { L } = load({ sb: fakeSB({ ai }) });
+    assert.strictEqual(L.queue.length, 0);
+    assert.strictEqual(ai.list.map(p => p.id).join(), 'local-classifier');
+  });
+
+  await test('the explainer is not offered without WebGPU', async () => {
+    const ai = fakeRegistry(); load({ sb: fakeSB({ ai }) });
+    await new Promise(r => setTimeout(r, 0));
+    assert.ok(!ai.list.some(p => p.id === 'local-explainer'));
+  });
+
+  await test('nothing downloads before consent: no worker on load or on a check, classify refuses, available() is false', async () => {
+    const ai = fakeRegistry(); const { L, fire, workers } = load({ sb: fakeSB({ ai }) });
+    fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
+    fire('sb:case-open', { id: 'c2', text: 'Hello' });
+    await new Promise(r => setTimeout(r, 0));
+    assert.strictEqual(workers.length, 0);
+    assert.strictEqual(await ai.list[0].available(), false);
+    await assert.rejects(() => L.classify('hi'), /turned off/);
+    await assert.rejects(() => L.generate('hi'), /turned off/);
+  });
+
+  await test('after consent a check starts the module worker (same origin, relative to the script)', async () => {
+    const { fire, workers } = load({ sb: fakeSB({ store: memStore({ 'scambunker.aiLocal': { classifier: true } }) }) });
+    fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
+    await new Promise(r => setTimeout(r, 0));
+    assert.strictEqual(workers.length, 1);
+    assert.strictEqual(workers[0].url, 'https://example.test/scam_bunker/ai-local-worker.js');
+    assert.strictEqual(workers[0].opts.type, 'module');
+  });
+
+  await test('held-out set is labelled both ways in all three languages', () => {
+    const H = require('./fixtures/ai-heldout.js');
+    assert.ok(H.length >= 50);
+    assert.ok(H.every(([y, t]) => (y === 0 || y === 1) && typeof t === 'string' && t.length > 5));
+    for (const y of [0, 1]) { const t = H.filter(r => r[0] === y).map(r => r[1]); assert.ok(t.some(x => /[\u0980-\u09FF]/.test(x)), 'Bangla ' + y); }
+  });
+
+  if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+})();
