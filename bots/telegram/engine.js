@@ -63,7 +63,7 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
     const body = truncated ? input.slice(0, MAX_CHARS) : input;
     const hidden = [...new Set(links.filter(u => /^https?:\/\//i.test(u) && !body.includes(u)))].slice(0, 10);
     // A message that is only a link is checked as a link, like the website does.
-    const link = body.trim().replace(/[.,;:!?)\]]+$/, ''); // sentence punctuation after a pasted link isn't part of it
+    const link = body.trim().replace(/[.,;:!?)]+$/, ''); // sentence punctuation after a pasted link isn't part of it
     const bare = !hidden.length && URL_ONLY.test(link) ? link.replace(/^(?!https?:)/i, 'https://') : '';
     const msg = bare ? '' : body, url = hidden[0] || bare;
     const h = E.H.analyze({ text: [msg, ...hidden.slice(1)].join('\n'), url });
