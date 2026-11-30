@@ -102,6 +102,8 @@
       ? 'Each claim below was sent to the Google Fact Check Tools API, which searches fact-checks published with ClaimReview markup. A match may be about a different claim. Open it and confirm before relying on the rating.'
       : 'Automatic lookup is off (set <code>GOOGLE_FACTCHECK_API_KEY</code> on the server to enable it). Nothing was sent to a third party. Search each claim in Google Fact Check Explorer by hand.'}</p>
       ${(fc.claims || []).length ? fc.claims.map(cl => claimHtml(cl, fc)).join('') : `<p class="empty">No checkable factual claims found. Claims are sentences with numbers, dates, names, or words such as “cures” or “confirmed”. <a style="color:var(--blue)" href="${EXPLORER_HOME}" target="_blank" rel="noopener">Google Fact Check Explorer ↗</a></p>`}`;
+    const noClaims = fc && fc.status !== 'run' && !fc.error && !(fc.claims || []).length;
+    if (sim && (!c.text || noClaims)) { el.innerHTML = sim; return; } // only earlier-case matches to show
     el.innerHTML = `<section aria-labelledby="fc-h"><h3 id="fc-h">Checkable claims and existing fact-checks</h3>${claims}</section>${sim}`;
   }
 
