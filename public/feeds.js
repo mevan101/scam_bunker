@@ -156,13 +156,19 @@ function persist(c) {
   Object.assign(row, { feeds: c.feeds, final: c.final || null, local: c.local, verdict: v.verdict, risk: v.risk, headline: v.headline });
   SB.store.set('scambunker.cases', list);
 }
+// sb:feeds lets the grading module re-grade the case after feed evidence was added or removed.
+function update(c) {
+  observations(c); contribute(c);
+  document.dispatchEvent(new CustomEvent('sb:feeds', { detail: c }));
+  persist(c);
+  if (SB.current === c) { SB.renderAll(); render(c); }
+}
 const running = new WeakMap();
 function run(c) {
   if (!c) return;
   if (running.has(c)) return running.get(c);
   const p = check(c).catch(() => { c.feeds = null; }).then(() => {
-    observations(c); contribute(c); persist(c);
-    if (SB.current === c) { SB.renderAll(); render(c); }
+    update(c);
   }).finally(() => running.delete(c));
   running.set(c, p);
   return p;
@@ -222,7 +228,7 @@ if (linksPanel) {
 
 document.addEventListener('sb:case', e => run(e.detail));
 document.addEventListener('sb:case-open', e => run(e.detail));
-document.addEventListener('sb:case-complete', e => { const c = e.detail; if (!c) return; observations(c); contribute(c); persist(c); if (SB.current === c) { SB.renderAll(); render(c); } });
+document.addEventListener('sb:case-complete', e => { if (e.detail) update(e.detail); });
 document.addEventListener('sb:mode', () => render(SB.current));
 
 window.ScamBunkerFeeds = { run, check, load, lists: ALL };

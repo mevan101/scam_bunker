@@ -73,11 +73,13 @@ test('the raised verdict is saved, and turning the list off restores the origina
   await runText(page, 'Hi! The photos from Saturday are here: https://picnic-photos.test/album');
   await expect(page.locator('#v-title')).toHaveText('Suspicious');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].verdict)).toBe('Suspicious');
+  expect(await page.evaluate(() => window.ScamBunker.current.grading.items.some(i => i.o.feeds && i.grade === 'C2'))).toBe(true);
   await page.click('#tab-links');
   await lists(page).getByLabel('Phishing.Database').uncheck();
   await expect(lists(page)).toContainText('The link in this case is not on the lists checked');
   await expect(page.locator('#v-title')).not.toHaveText('Suspicious');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].verdict)).not.toBe('Suspicious');
+  expect(await page.evaluate(() => window.ScamBunker.current.grading.items.some(i => i.o.feeds))).toBe(false);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
