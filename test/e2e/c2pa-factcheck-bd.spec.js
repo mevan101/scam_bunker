@@ -186,4 +186,15 @@ test.describe('Search Bangladeshi fact-checkers', () => {
       for (const theme of ['light', 'dark']) { await page.click(`[data-theme-set="${theme}"]`); await axe(page, `${mode} ${theme}`); }
     });
   }
+  test('Bangla UI: the action and the C2PA result read in Bangla', async ({ page, context }) => {
+    test.setTimeout(120_000);
+    await context.route(/^https:\/\/cdn\.jsdelivr\.net\/npm\//, route => route.continue());
+    await page.click('[data-lang-set="bn"]');
+    await setMode(page, 'simple');
+    await runText(page, VIRAL);
+    await expect(page.locator('.fc-bd summary:visible').first()).toHaveText(/বাংলাদেশি ফ্যাক্ট-চেকারদের সাইটে খুঁজুন/);
+    await runImage(page, await jpeg('adobe-20220124-E-dat-CA.jpg'));
+    await expect(page.locator('.s-reasons')).toContainText('সই করার পরে ফাইলটা বদলানো হয়েছে');
+    await axe(page, 'simple bn');
+  });
 });

@@ -69,12 +69,12 @@
   function describe(s) {
     const by = s.signer ? `“${s.signer}”` : 'an unnamed signer';
     const what = s.ai === 'generated' ? `says the picture was made with AI${s.aiAgent ? ` (${s.aiAgent})` : ''}` : s.ai === 'edited' ? `says AI was used to change the picture${s.aiAgent ? ` (${s.aiAgent})` : ''}` : s.actions.length ? `records: ${[...new Set(s.actions.map(a => a.word))].slice(0, 4).join(', ')}` : 'records no edits';
-    if (s.state === 'unavailable') return { line: 'Content Credentials found but could not be checked (the checker did not load)', simple: { weight: 'info', text: 'This file carries a digital label (Content Credentials) about where it came from, but we could not check it right now. Try again when you are online.' }, limitation: `Content Credentials were found, but the validator could not run (${s.error || 'not loaded'}), so they are unchecked.` };
+    if (s.state === 'unavailable') return { line: 'Content Credentials found but could not be checked (the checker did not load)', simple: { weight: 'info', key: 'reason.c2pa.unavailable', text: 'This file carries a digital label (Content Credentials) about where it came from, but we could not check it right now. Try again when you are online.' }, limitation: `Content Credentials were found, but the validator could not run (${s.error || 'not loaded'}), so they are unchecked.` };
     if (s.state === 'none') return { line: 'C2PA marker found, but no readable Content Credentials', simple: null, limitation: 'A Content Credentials marker was found, but the file holds no readable manifest; nothing could be validated.' };
     if (!s.ok) {
       const why = s.tamper ? 'the file was changed after it was signed' : s.failures.length ? 'the signature could not be verified' : 'it did not pass the checks';
       return { line: `Content Credentials FAILED validation: ${why} (${s.failures.slice(0, 3).join(', ') || 'invalid'})`,
-        simple: { weight: s.tamper ? 'strong' : 'moderate', quote: s.signer || '', text: `This file has a digital label (Content Credentials) saying who made it, but the check failed: ${why}. Don’t trust what the label says.` },
+        simple: { weight: s.tamper ? 'strong' : 'moderate', quote: s.signer || '', key: s.tamper ? 'reason.c2pa.failed.tamper' : s.failures.length ? 'reason.c2pa.failed.signature' : 'reason.c2pa.failed.other', text: `This file has a digital label (Content Credentials) saying who made it, but the check failed: ${why}. Don’t trust what the label says.` },
         limitation: `Content Credentials failed validation (${s.failures.join(', ') || 'invalid'}); nothing they claim about origin or edits can be relied on.`,
         obs: { fact: 'Content Credentials (failed validation)', inference: `Signed by ${by}, but ${why} (${s.failures.join(', ') || 'invalid'}). Its claims about origin and edits cannot be relied on.`, weight: s.tamper ? 'strong' : 'moderate', source: 'content credentials', provenance: true } };
     }
@@ -83,7 +83,7 @@
     const plain = s.ai === 'generated' ? `This picture carries a valid digital label (Content Credentials) signed by ${by}. It says the picture was made with AI.`
       : s.ai === 'edited' ? `This picture carries a valid digital label (Content Credentials) signed by ${by}. It says AI was used to change it.`
       : `This picture carries a valid digital label (Content Credentials) signed by ${by}, and it has not been changed since. It shows who signed it, not that the scene is real.`;
-    return { line, simple: { weight: s.ai === 'generated' ? 'proof' : s.ai ? 'strong' : 'info', quote: s.ai ? '' : (s.generator || ''), text: plain },
+    return { line, simple: { weight: s.ai === 'generated' ? 'proof' : s.ai ? 'strong' : 'info', quote: s.ai ? '' : (s.generator || ''), key: s.ai === 'generated' ? 'reason.c2pa.generated' : s.ai ? 'reason.c2pa.edited' : 'reason.c2pa.valid', vars: { by }, text: plain },
       limitation: `Content Credentials validated on this device (signature and file hashes match), ${trust}.`,
       obs: s.ai ? null : { fact: 'Content Credentials (validated)', inference: `Signed by ${by}${s.generator ? ` using ${s.generator}` : ''}; the file has not changed since signing. It ${what}. This shows who signed it, not that the content is true.`, weight: 'moderate', source: 'content credentials', provenance: true },
       signal: s.ai ? { label: `Validated Content Credentials: signed ${s.ai === 'generated' ? 'AI-generation' : 'AI-edit'} assertion (${s.aiSourceType}) by ${s.aiSigner || 'unnamed signer'}${s.aiAgent ? `, ${s.aiAgent}` : ''}`, strength: s.ai === 'generated' ? 'proof' : 'strong', c2pa: true } : null };

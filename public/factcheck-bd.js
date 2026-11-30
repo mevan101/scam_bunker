@@ -21,13 +21,14 @@
     if (!m) return '';
     try { return clean(decodeURIComponent(m[1])); } catch { return ''; }
   }
+  const tx = (k, f) => (typeof window !== 'undefined' && window.ScamBunkerI18n ? window.ScamBunkerI18n.tx(k, f) : f);
   const links = q => (q = clean(q)) ? SITES.map(s => ({ id: s.id, name: s.name, href: s.url(q) })) : [];
   function html(q) {
     const L = links(q);
     if (!L.length) return '';
-    return `<details class="fc-bd"><summary>Search Bangladeshi fact-checkers<span class="sr-only"> for this claim</span></summary>`
-      + `<p class="fc-bd-note">Opens the fact-checker’s own search in a new tab. Nothing is sent until you click.</p>`
-      + `<ul>${L.map(l => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" data-fc-bd="${esc(l.id)}">${esc(l.name)}<span class="sr-only"> (opens in a new tab)</span> ↗</a></li>`).join('')}</ul></details>`;
+    return `<details class="fc-bd"><summary>${esc(tx('factcheckbd.search', 'Search Bangladeshi fact-checkers'))}<span class="sr-only"> ${esc(tx('factcheckbd.sr', 'for this claim'))}</span></summary>`
+      + `<p class="fc-bd-note">${esc(tx('factcheckbd.note', 'Opens the fact-checker’s own search in a new tab. Nothing is sent until you click.'))}</p>`
+      + `<ul>${L.map(l => `<li><a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer" data-fc-bd="${esc(l.id)}">${esc(l.name)}<span class="sr-only"> ${esc(tx('a11y.newTab', '(opens in a new tab)'))}</span> ↗</a></li>`).join('')}</ul></details>`;
   }
 
   const api = { SITES, links, html, queryFromExplorer };

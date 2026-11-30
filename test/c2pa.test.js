@@ -134,3 +134,12 @@ test('factcheck-bd: query comes from the Google Explorer link; links open in a n
 });
 
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
+
+test('c2pa: every Simple-mode result has an en.json key that matches its built-in English', () => {
+  const en = require('../public/locales/en.json');
+  const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => (v && k in v ? v[k] : m));
+  const tampered = C.summarise(S.dataHashMismatch);
+  const cases = [C.summarise(S.valid), tampered, { ...tampered, tamper: false }, { ...tampered, tamper: false, failures: [] }, C.summarise(S.generatedAi),
+    { ...C.summarise(S.generatedAi), ai: 'edited' }, { state: 'unavailable', ok: false, actions: [], failures: [] }];
+  for (const s of cases) { const r = C.describe(s).simple; assert(r.key in en, r.key); assert.strictEqual(fill(en[r.key], r.vars), r.text, r.key); }
+});
