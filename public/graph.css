@@ -4,7 +4,7 @@
 .lg-wrap > * { min-width: 0; }
 .lg-wrap > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .lg-wrap > header h3 { font-size: var(--fs-lg); }
-.lg-note { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--line); border-left: 3px solid var(--ink); border-radius: var(--radius-sm); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-md); line-height: 1.55; }
+.lg-note { margin: 0; padding: var(--s3) var(--s4); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-md); line-height: 1.55; }
 .lg-note b { color: var(--ink); }
 .lg-bar { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); align-items: center; }
 .lg-bar .grow { flex: 1; }
