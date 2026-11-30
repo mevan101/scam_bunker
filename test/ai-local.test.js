@@ -11,7 +11,7 @@ function test(name, fn) { return Promise.resolve().then(fn).then(() => console.l
 function load({ withDocument = true, sb = null } = {}) {
   const listeners = {}, workers = [];
   const ctx = { console, URL, Promise, Map, WebAssembly: {} };
-  ctx.Worker = function (url, opts) { workers.push({ url: String(url), opts }); this.postMessage = () => {}; };
+  ctx.Worker = function (url, opts) { const w = { url: String(url), opts, sent: [], terminated: false }; workers.push(w); this.postMessage = m => w.sent.push(m); this.terminate = () => { w.terminated = true; }; };
   if (withDocument) {
     ctx.CustomEvent = class { constructor(type, init) { this.type = type; this.detail = init && init.detail; } };
     ctx.location = { href: 'https://example.test/scam_bunker/index.html' };
@@ -135,6 +135,66 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     assert.strictEqual(workers.length, 1);
     assert.strictEqual(workers[0].url, 'https://example.test/scam_bunker/ai-local-worker.js');
     assert.strictEqual(workers[0].opts.type, 'module');
+  });
+
+  // Runs public/ai-local-worker.js with a fake transformers.js in place of the CDN import.
+  function runWorker({ withCaches }) {
+    const posted = [], seen = [];
+    const fakeLib = { env: {}, pipeline: async (task, repo, opts) => { await fakeLib.env.fetch(`https://huggingface.co/${repo}/resolve/main/onnx/model_quantized.onnx`); return async () => [{ label: 'fraud', score: 0.9 }]; } };
+    const ctx = { console, AbortController, Promise, String, Error, Array };
+    ctx.self = { postMessage: m => posted.push(m), __import: async () => fakeLib };
+    ctx.fetch = (url, init) => { seen.push({ url, signal: init && init.signal }); return new Promise((res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted')))); };
+    if (withCaches) ctx.caches = {};
+    vm.createContext(ctx);
+    const src = WORKER.replace('await import(TRANSFORMERS)', 'await self.__import(TRANSFORMERS)');
+    assert.notStrictEqual(src, WORKER);
+    vm.runInContext(src, ctx);
+    return { send: d => ctx.self.onmessage({ data: d }), posted, seen, lib: fakeLib };
+  }
+  const tick = async (n = 5) => { for (let i = 0; i < n; i++) await new Promise(r => setTimeout(r, 0)); };
+
+  await test('worker: no Cache API (plain-http LAN address) runs uncached instead of failing', async () => {
+    for (const withCaches of [false, true]) {
+      const w = runWorker({ withCaches });
+      w.send({ id: 1, type: 'load', kind: 'classifier', spec: { repo: 'r/m', dtype: 'q8' } }); await tick();
+      assert.strictEqual(w.lib.env.useBrowserCache, withCaches);
+    }
+  });
+
+  await test('worker: an abort message cancels the model download through its AbortController', async () => {
+    const w = runWorker({ withCaches: true });
+    w.send({ id: 1, type: 'load', kind: 'classifier', spec: { repo: 'r/m', dtype: 'q8' } }); await tick();
+    assert.strictEqual(w.seen.length, 1); assert.strictEqual(w.seen[0].signal.aborted, false);
+    w.send({ type: 'abort' }); await tick();
+    assert.strictEqual(w.seen[0].signal.aborted, true);
+    assert.deepStrictEqual(w.posted.map(m => [m.id, m.ok]), [[1, false]]);
+  });
+
+  await test('stop during a download: aborts and ends that worker, state goes off (not ready/error), partial cache removed', async () => {
+    const store = memStore();
+    const { L, ctx, workers } = load({ sb: fakeSB({ store }) });
+    const urls = ['config.json', 'tokenizer.json'].map(f => `https://huggingface.co/${L.CLASSIFIER.repo}/resolve/main/${f}`).concat('https://huggingface.co/other/repo/resolve/main/config.json');
+    const entries = new Set(urls);
+    ctx.caches = { open: async () => ({ match: async u => entries.has(u) ? {} : undefined, keys: async () => [...entries].map(url => ({ url })), delete: async r => entries.delete(r.url) }) };
+    const p = L.enable('classifier'); let err = null; p.catch(e => { err = e; });
+    assert.strictEqual(L.state.classifier, 'loading'); assert.strictEqual(workers.length, 1);
+    await L.disable('classifier'); await tick();
+    assert.strictEqual(workers[0].terminated, true);
+    assert.ok(workers[0].sent.some(m => m.type === 'abort'));
+    assert.strictEqual(L.state.classifier, 'off');
+    assert.match(String(err && err.message), /turned off/);
+    assert.strictEqual(store.get('scambunker.aiLocal', {}).classifier, false);
+    assert.deepStrictEqual([...entries], ['https://huggingface.co/other/repo/resolve/main/config.json']);
+    L.enable('classifier').catch(() => {}); await tick(); assert.strictEqual(workers.length, 2, 'a new click starts a fresh worker');
+  });
+
+  await test('a check without message text offers no Deeper check button', () => {
+    const { L } = load({ sb: fakeSB() });
+    L.setCurrent({ id: 'c1', text: '', urls: ['https://example.test'] });
+    assert.doesNotMatch(L.classifierHtml(), /data-ail="on-classifier"/);
+    assert.match(L.classifierHtml(), /no text to read/);
+    L.setCurrent({ id: 'c2', text: 'Send the OTP now' });
+    assert.match(L.classifierHtml(), /Deeper check \(downloads 343 MB once, runs on this device\)/);
   });
 
   await test('held-out set is labelled both ways in all three languages', () => {
