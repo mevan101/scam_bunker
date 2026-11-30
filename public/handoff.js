@@ -38,7 +38,7 @@
   const PH = { phone: '[phone number removed]', email: '[email removed]', name: '[name removed]' };
   const EMAIL = /[\w.+-]+(?:@|%40)[\w-]+\.[\w.-]*\w/gi;
   // Same shape as the phone extractor in public/scam.js, plus Bangla digits; at least 7 digits; dates are kept.
-  const PHONE = /(?<![\w+.:/-])\+?\(?[\d০-৯][\d০-৯ \t().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
+  const PHONE = /(?<![\w+.:/-])\+?\(?[\d০-৯][\d০-৯ \t\u00a0\u2007\u2009\u202f().-]{5,}[\d০-৯](?![\w-]|\.\d)/g;
   const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?![-./]?\d)/;
   // "Order #20241126103" is an ID, "Phone #07700900123" is not.
   const ID_HASH = /(?<!\b(?:phone|tel|telephone|mobile|cell|whatsapp|contact)(?:\s+(?:no|number))?\.?\s*)#$/i;
