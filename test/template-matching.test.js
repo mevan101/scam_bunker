@@ -92,6 +92,67 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const h2 = S.stripPii('Hello,\nPARCEL UNDELIVERABLE:\nYour order arrived.');
   assert(h1.includes('PARCEL DELIVERED') && h2.includes('PARCEL UNDELIVERABLE'), `${h1} | ${h2}`);
   assert.notStrictEqual(S.normalize(h1), S.normalize(h2));
+
+  // Wrapped recipient names (EN + Bangla) stripped across line breaks
+  const wrapName1 = S.stripPii('Dear\nRahim Ahmed,\nPlease send money now.');
+  assert(!/Rahim|Ahmed/.test(wrapName1) && wrapName1.includes('[NAME]'), wrapName1);
+  const wrapName2 = S.stripPii('Dear Rahim\nAhmed,\nPlease send money now.');
+  assert(!/Rahim|Ahmed/.test(wrapName2) && wrapName2.includes('[NAME]'), wrapName2);
+  const wrapNameBn = S.stripPii('প্রিয়\nকরিম ভাই, আপনার অ্যাকাউন্ট বন্ধ হবে।');
+  assert(!/করিম/.test(wrapNameBn) && wrapNameBn.includes('[NAME]'), wrapNameBn);
+
+  // Phone followed by hyphen + newline + extra digits (>15 digits total) still redacts the phone
+  const phonePlusDigits = S.stripPii('Call +1 415-555-2671-\n99999 immediately.');
+  assert(!/415-555-2671/.test(phonePlusDigits) && phonePlusDigits.includes('[PHONE]'), phonePlusDigits);
+
+  // Payment amount after a line ending in "bank" must not be mistaken for an account number
+  const bankAmt = S.stripPii('Please pay at the bank\n120000 taka before Friday.');
+  assert(bankAmt.includes('120000 taka') && !bankAmt.includes('[ACCOUNT]'), bankAmt);
+
+  // Wrapped ISO deadline must not be mistaken for a phone number
+  const wrapDate = S.stripPii('Deadline is 2026-\n03-15 for all claims.');
+  assert(wrapDate.includes('2026-\n03-15') && !wrapDate.includes('[PHONE]'), wrapDate);
+});
+
+test('adversarial exportPack: zero PII leaks across wrapped names, greetings, URLs, cards, and metadata fields', () => {
+  const invented = {
+    id: 'case-rahim-01712345678',
+    at: '2026-03-15T14:22:31.999Z',
+    verdict: 'Scam',
+    category: 'Impersonation targeting victim.zero@example.org',
+    platform: 'WhatsApp +8801712345678',
+    text: [
+      'Dear',
+      'Nadia Sultana,',
+      'Hi Tariq',
+      'Hasan,',
+      'Send funds to 4532015112830366 or Account No:',
+      '9988776655',
+      'Call +1 415-555-2671-',
+      '99999 or +880 1712-',
+      '345678 or open https://claim.example/u?email=nadia.s@example.org&phone=+8801911223344',
+      'Reply to mailto:ops.lead@example.net immediately before 2026-03-15.',
+    ].join('\n'),
+  };
+  const pack = S.exportPack([invented], {
+    name: 'Club Pack for nadia.s@example.org',
+    organization: 'Dhaka Club +8801712345678',
+    url: 'https://club.example/packs?token=secret&email=admin@example.org',
+    notes: 'Collected from Dear Kamrul Islam, phone 01812345678',
+  });
+  assert.strictEqual(pack.entries.length, 1);
+  const json = JSON.stringify(pack);
+  for (const secret of [
+    'Nadia', 'Sultana', 'Tariq', 'Hasan', 'Kamrul', 'Islam',
+    '4532015112830366', '9988776655', '415-555-2671', '1712', '345678',
+    '01712345678', '01812345678', '1911223344', 'nadia.s@example.org',
+    'victim.zero@example.org', 'ops.lead@example.net', 'admin@example.org',
+    'token=secret', 'case-rahim',
+  ]) {
+    assert(!json.includes(secret), `PII leaked in exported pack: ${secret}\n${json}`);
+  }
+  assert(pack.entries[0].id.startsWith('script-'), pack.entries[0].id);
+  assert.strictEqual(pack.entries[0].addedAt, '2026-03-15');
 });
 
 test('stripPii preserves generic greeting words, dates and IP addresses', () => {

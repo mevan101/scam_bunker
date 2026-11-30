@@ -77,13 +77,14 @@
     'স্যার', 'ম্যাডাম', 'সবাই', 'আপনি', 'আপনার', 'আমি', 'আমাদের', 'সুধী', 'মহাশয়',
   ]);
   const isDateOrIpOrMoney = raw => {
-    const s = bnDigitsToAscii(raw).trim();
+    const s = bnDigitsToAscii(String(raw || '').replace(/-[ \t]*\r?\n[ \t]*/g, '-')).trim();
     if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:\s+\d{1,2}(?::\d{2})?)?$/.test(s)) return true;
     if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}$/.test(s)) return true;
     if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(s)) return true;
     if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s)) return true;
     return false;
   };
+  const CURRENCY_AFTER = /^[ \t]*(?:taka|tk\.?|bdt|usd|eur|gbp|inr|usdt|dollars?|pounds?|টাকা)(?![A-Za-z\u0980-\u09FF])/i;
   const digitCount = s => (bnDigitsToAscii(s).match(/\d/g) || []).length;
 
   // Redact personal data that can hide inside URLs (query strings, fragments, wa.me/tel/mailto, embedded emails/phones).
@@ -116,27 +117,36 @@
       counts.accounts++; return '[ACCOUNT]';
     });
     s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    // Labeled account numbers: allow newline between label and value, but only horizontal separators inside the value (never prose or next-line amounts).
-    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)[ \t]*(?:no\.?|num(?:ber)?|#)?[ \t]*[:#-]?\s*)((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val) => {
+    // Labeled account numbers: allow a newline after an explicit label delimiter (no./:/#/-), keep horizontal separators
+    // inside the value, and never redact payment amounts followed by a currency unit (e.g. "bank\n120000 taka").
+    s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)(?:[ \t]*(?:no\.?|num(?:ber)?|#)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|[ \t]+))((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val, offset, full) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
+      if (CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
       counts.accounts++; return pre + '[ACCOUNT]';
     });
-    s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)[ \t]*(?:নম্বর|নাম্বার|নং)?[ \t]*[:#-]?\s*)([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val) => {
+    s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)(?:[ \t]*(?:নম্বর|নাম্বার|নং)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|[ \t]+))([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val, offset, full) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
+      if (CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
       counts.accounts++; return pre + '[ACCOUNT]';
     });
 
     // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local) — run before unlabeled card numbers
     // so unspaced +8801712345678 (13 digits) is tagged as [PHONE] just like +880 1712-345678, without slicing longer account numbers.
-    // Also handle hyphen-wrapped line breaks (e.g. "+880 1712-\n345678").
+    // Match same-line generic phones before hyphen-wrapped phones so a phone followed by "-\n<more digits>" is never skipped for >15 digits.
     s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|00880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|0)1[3-9]\d(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
     s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?৮৮০(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|০)১[৩-৯][\u09E6-\u09EF](?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF](?:[\d\u09E6-\u09EF \t().-]|-[ \t]*\r?\n[ \t]*){7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
       if (isDateOrIpOrMoney(val)) return m;
       const d = digitCount(val);
       if (d < 8 || d > 15) return m;
       // Standalone 12-15 digit sequences without + or phone formatting are usually account/reference numbers
-      if (!val.startsWith('+') && !/[ \t().\r\n-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
+      if (!val.startsWith('+') && !/[ \t().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
+      counts.phones++; return pre + '[PHONE]';
+    });
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,14}-[ \t]*\r?\n[ \t]*[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,12}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+      if (isDateOrIpOrMoney(val)) return m;
+      const d = digitCount(val);
+      if (d < 8 || d > 15) return m;
       counts.phones++; return pre + '[PHONE]';
     });
 
@@ -144,9 +154,10 @@
     s = s.replace(/\b\d{13,19}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
     s = s.replace(/[\u09E6-\u09EF]{13,19}/g, () => { counts.accounts++; return '[ACCOUNT]'; });
 
-    // 4. Names after greetings (same line only so next-line headings like "Hello,\nPARCEL DELIVERED:" are never erased)
+    // 4. Names after greetings:
+    // 4a. Same-line names after greetings (Title Case, mixed Title+ALL-CAPS, or punctuation-delimited ALL-CAPS)
     const NOT_ALLCAPS_NAME = new Set(['no', 'not', 'payment', 'required', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
-    s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
+    s = s.replace(/(^|[\n.!?:;"'“‘(\s])((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b[,:]?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
       const trail = full[offset + m.length] || '';
       const words = cand.split(/\s+/);
       const validWords = words.every(w => {
@@ -160,7 +171,20 @@
       if (allCapsOnly && !/^[,\n!:]$/.test(trail)) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
-    s = s.replace(/(^|[\n।.!?]\s*)((?:প্রিয়|আসসালামু\s*আলাইকুম|সালাম|হ্যালো|হাই),?\s+)([\u0980-\u09FF]{2,20}(?:\s+[\u0980-\u09FF]{2,20})?)(?=[,\s!।.:;\n]|$)/gm, (m, lead, greet, cand) => {
+    // 4b. Wrapped Title-Case recipient names across a line break (e.g. "Dear\nRahim Ahmed," or "Dear Rahim\nAhmed,")
+    // Strictly Title Case so next-line ALL-CAPS headings ("Hello,\nPARCEL DELIVERED:") are never erased.
+    s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,!\n:;]|$)/gim, (m, lead, greet, cand) => {
+      if (!/\r?\n/.test(m)) return m;
+      const words = cand.split(/\s+/);
+      if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
+      counts.names++; return lead + greet + '[NAME]';
+    });
+    // Also catch a trailing wrapped surname after an already-redacted [NAME] (e.g. "Dear [NAME]\nAhmed,")
+    s = s.replace(/(\[NAME\][ \t]*\r?\n[ \t]*)([A-Z][a-z]{1,20})(?=[,!\n:;]|$)/g, (m, pre, surname) => {
+      if (GENERIC_EN.has(surname.toLowerCase())) return m;
+      return '[NAME]';
+    });
+    s = s.replace(/(^|[\n।.!?][ \t]*)((?:প্রিয়|আসসালামু[ \t]*আলাইকুম|সালাম|হ্যালো|হাই),?\s+)([\u0980-\u09FF]{2,20}(?:\s+[\u0980-\u09FF]{2,20})?)(?=[,\s!।.:;\n]|$)/gm, (m, lead, greet, cand) => {
       const words = cand.split(/\s+/);
       if (words.some(w => GENERIC_BN.has(w))) {
         // Keep trailing honorific if first word is a name (e.g. "প্রিয় রাহুল ভাই")
@@ -447,12 +471,12 @@
 
   function exportPack(items, provenance = {}) {
     const prov = {
-      name: cleanStr(provenance.name, 120) || 'Scam Bunker community script pack',
-      organization: cleanStr(provenance.organization, 120) || 'Local export',
-      license: cleanStr(provenance.license, 60) || 'CC0-1.0',
-      updatedAt: provenance.updatedAt || new Date().toISOString(),
-      url: safeHttpUrl(provenance.url),
-      notes: cleanStr(provenance.notes, 300) || 'PII-stripped scam scripts exported from Scam Bunker. Phone numbers, emails, account numbers and names after greetings were removed.',
+      name: cleanStr(stripPii(provenance.name || ''), 120) || 'Scam Bunker community script pack',
+      organization: cleanStr(stripPii(provenance.organization || ''), 120) || 'Local export',
+      license: cleanStr(stripPii(provenance.license || ''), 60) || 'CC0-1.0',
+      updatedAt: String(provenance.updatedAt || new Date().toISOString()).slice(0, 10),
+      url: safeHttpUrl(redactUrlPii(provenance.url || '')),
+      notes: cleanStr(stripPii(provenance.notes || ''), 300) || 'PII-stripped scam scripts exported from Scam Bunker. Phone numbers, emails, account numbers and names after greetings were removed.',
     };
     const seen = new Set(), entries = [];
     for (const item of items || []) {
@@ -462,13 +486,13 @@
       if (seen.has(rec.normHash)) continue;
       seen.add(rec.normHash);
       entries.push({
-        id: rec.id,
+        id: 'script-' + rec.normHash.slice(0, 12),
         verdict: rec.verdict,
-        category: rec.category || '',
-        platform: rec.platform || '',
-        strippedText: rec.strippedText,
+        category: cleanStr(stripPii(rec.category || ''), 80),
+        platform: cleanStr(stripPii(rec.platform || ''), 60),
+        strippedText: stripPii(rec.strippedText),
         normHash: rec.normHash,
-        addedAt: rec.at || prov.updatedAt,
+        addedAt: String(rec.at || prov.updatedAt).slice(0, 10),
       });
       if (entries.length >= MAX_PACK_ENTRIES) break;
     }
@@ -576,12 +600,15 @@
       .sim-file-label { cursor: pointer; position: relative; }
       .sim-file-label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
       .sim-packs-list { margin-top: var(--s3); }
+      .sim-export-preview { margin-top: var(--s3); padding: var(--s3); border: 1px solid var(--line-2); border-radius: var(--radius); background: var(--bg); }
+      .sim-export-text { width: 100%; box-sizing: border-box; min-height: 140px; margin-top: var(--s2); padding: var(--s2); font: 12px/1.45 var(--mono, ui-monospace, monospace); color: var(--ink); background: var(--subtle); border: 1px solid var(--line-2); border-radius: var(--radius); resize: vertical; }
     `;
     document.head.appendChild(st);
   }
 
   const packsEnabled = () => !!SB.store.get(STORE_PACKS_ON, false);
   const setPacksEnabled = on => SB.store.set(STORE_PACKS_ON, !!on);
+  let pendingExport = null;
   const loadPacks = () => { const p = SB.store.get(STORE_PACKS, []); return Array.isArray(p) ? p : []; };
   const savePacks = list => {
     const trimmed = (list || []).slice(0, 20);
@@ -713,6 +740,17 @@
             <label class="ghost sm sim-file-label">Import JSON pack<input type="file" accept="application/json,.json" data-sim-pack-import class="sr-only"></label>
             <button type="button" class="ghost sm" data-sim-pack-export>Export local scam scripts (JSON)</button>
           </div>
+          ${pendingExport ? `
+            <div class="sim-export-preview" data-sim-export-preview>
+              <div><b>Review exact export text before saving</b> (${pendingExport.count} script${pendingExport.count === 1 ? '' : 's'})</div>
+              <p class="muted" style="margin:4px 0 0">Check that no personal names, numbers, or private details remain in the JSON below.</p>
+              <textarea readonly class="sim-export-text" data-sim-export-text aria-label="Exact community pack JSON to export">${esc(pendingExport.json)}</textarea>
+              <div class="sim-packs-actions">
+                <button type="button" class="ghost sm" data-sim-export-confirm>Download JSON</button>
+                <button type="button" class="ghost sm" data-sim-export-cancel>Cancel</button>
+              </div>
+            </div>
+          ` : ''}
           ${packs.length ? `<ul class="list sim-packs-list">${packs.map(pk => {
             const p = pk.provenance || {};
             const link = safeHttpUrl(p.url) ? ` · <a style="color:var(--blue)" href="${esc(p.url)}" target="_blank" rel="noopener">Source ↗</a>` : '';
@@ -729,6 +767,7 @@
   document.addEventListener('change', async e => {
     const toggle = e.target.closest('[data-sim-pack-toggle]');
     if (toggle) {
+      if (!toggle.checked) pendingExport = null;
       setPacksEnabled(toggle.checked);
       if (SB.current) apply(SB.current);
       else document.dispatchEvent(new CustomEvent('sb:similar', { detail: SB.current }));
@@ -761,15 +800,31 @@
   document.addEventListener('click', e => {
     const exp = e.target.closest('[data-sim-pack-export]');
     if (exp) {
-      const pack = exportPack(loadTemplates(), { name: 'Scam Bunker exported scripts', organization: 'Local browser export' });
+      const items = [...loadTemplates()];
+      if (SB.current) items.unshift(SB.current);
+      const pack = exportPack(items, { name: 'Scam Bunker exported scripts', organization: 'Local browser export' });
       if (!pack.entries.length) { SB.toast('No local scam cases to export yet'); return; }
-      const blob = new Blob([JSON.stringify(pack, null, 2)], { type: 'application/json' });
+      pendingExport = { json: JSON.stringify(pack, null, 2), count: pack.entries.length };
+      document.dispatchEvent(new CustomEvent('sb:similar', { detail: SB.current }));
+      return;
+    }
+    if (e.target.closest('[data-sim-export-confirm]')) {
+      if (!pendingExport) return;
+      const { json, count } = pendingExport;
+      const blob = new Blob([json], { type: 'application/json' });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = `scam-bunker-scripts-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      SB.toast(`Exported ${pack.entries.length} PII-stripped scam script${pack.entries.length === 1 ? '' : 's'}`);
+      pendingExport = null;
+      document.dispatchEvent(new CustomEvent('sb:similar', { detail: SB.current }));
+      SB.toast(`Exported ${count} PII-stripped scam script${count === 1 ? '' : 's'}`);
+      return;
+    }
+    if (e.target.closest('[data-sim-export-cancel]')) {
+      pendingExport = null;
+      document.dispatchEvent(new CustomEvent('sb:similar', { detail: SB.current }));
       return;
     }
     const rem = e.target.closest('[data-sim-pack-remove]');
