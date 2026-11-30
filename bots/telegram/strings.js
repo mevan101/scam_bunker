@@ -1,5 +1,5 @@
 // Bot-only copy (the frame around a result), in English and Bangla. The verdict, reasons and actions themselves come
-// from the web app's shared wording, public/shared/plain-words.js (+ plain-words-bn.js).
+// from the web app's shared wording, public/shared/plain-words.js (translated from public/locales/*.json).
 'use strict';
 
 const en = {

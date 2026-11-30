@@ -1,12 +1,13 @@
 // Runs the web app's own engine on a message: public/scam.js (rules) and public/shared/plain-words.js (the Simple-mode
-// wording, with Bangla from plain-words-bn.js), loaded into a vm context exactly as the browser loads them.
+// wording, translated by public/i18n.js from public/locales/*.json), loaded into a vm context as the browser loads them.
 'use strict';
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const strings = require('./strings');
 const fallbackReporting = require('./reporting');
 
 const ROOT = path.join(__dirname, '..', '..');
-const FILES = ['public/scam.js', 'public/shared/plain-words.js', 'public/shared/plain-words-bn.js'];
+const FILES = ['public/i18n.js', 'public/scam.js', 'public/shared/plain-words.js'];
+const LOCALES = ['en', 'bn'];
 const MAX_CHARS = 4096; // Telegram's own message limit
 const MAX_REPLY = 4000;
 const SCAMMY = ['Scam', 'Likely scam', 'Suspicious'];
@@ -15,7 +16,10 @@ const URL_ONLY = /^(https?:\/\/\S+|(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i
 function load(root = ROOT) {
   const ctx = { window: {}, URL, console: { log() { }, warn() { }, error() { } } };
   vm.createContext(ctx);
-  for (const f of FILES) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+  for (const f of FILES) {
+    vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });
+    if (f === 'public/i18n.js') for (const l of LOCALES) ctx.window.ScamBunkerI18n.add(l, JSON.parse(fs.readFileSync(path.join(root, 'public/locales', `${l}.json`), 'utf8')));
+  }
   const H = ctx.window.DeduceHeuristics, P = ctx.window.ScamBunkerPlain;
   if (!H || !P) throw new Error('Could not load public/scam.js and public/shared/plain-words.js');
   return { H, P, reporting: H.REPORTING || fallbackReporting.REPORTING };

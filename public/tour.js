@@ -42,6 +42,9 @@
   const store = (() => { try { return window.localStorage; } catch (e) { return null; } })();
   const reduce = () => !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const visible = el => !!el && !el.closest('[hidden]') && el.getClientRects().length > 0;
+  // Words come from public/locales/<lang>.json ("tour.*"); the English below is the fallback and the source.
+  const tx = (k, f, v) => (window.ScamBunkerI18n ? window.ScamBunkerI18n.tx(k, f, v) : String(f).replace(/\{(\w+)\}/g, (m, n) => (v && n in v ? v[n] : m)));
+  const esc = x => String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let card = null, step = -1, marked = [], returnFocus = null, loading = false;
 
   function targetsFor(s) {
@@ -104,9 +107,12 @@
     const last = next < 0 && !nextNeedsLoad;
     const alt = !!(s.altTitle && SB() && SB().mode && SB().mode() === 'investigator');
     const plan = planned(), pos = Math.max(1, plan.filter(j => j <= i).length), total = Math.max(pos, plan.length);
-    card.innerHTML = `<p class="tour-step">Tour · step ${pos} of ${total}</p><h2 id="tour-h" tabindex="-1">${alt ? s.altTitle : s.title}</h2><p id="tour-p">${alt ? s.altBody : s.draftBody && hasDraft() && !hasCase() ? s.draftBody : s.body}</p>`
-      + (last ? '<p>The <a href="guide.html">user guide</a> explains more, including how to date a photo and where to report a scam.</p>' : '')
-      + `<div class="tour-actions"><button type="button" class="link" data-tour-act="end">${last ? 'Close' : 'Skip tour'}</button>${prev >= 0 ? '<button type="button" class="ghost" data-tour-act="back">Back</button>' : ''}<button type="button" class="primary sm" data-tour-act="next">${last ? 'Finish' : nextNeedsLoad ? 'Load an example' : 'Next'}</button></div>`;
+    const k = `tour.${[].concat(s.key).join('-')}`;
+    const title = alt ? tx(`${k}.altTitle`, s.altTitle) : tx(`${k}.title`, s.title);
+    const body = alt ? tx(`${k}.altBody`, s.altBody) : s.draftBody && hasDraft() && !hasCase() ? tx(`${k}.draftBody`, s.draftBody) : tx(`${k}.body`, s.body);
+    card.innerHTML = `<p class="tour-step">${esc(tx('tour.step', 'Tour · step {pos} of {total}', { pos, total }))}</p><h2 id="tour-h" tabindex="-1">${esc(title)}</h2><p id="tour-p">${esc(body)}</p>`
+      + (last ? `<p>${tx('tour.guide', 'The <a href="guide.html">user guide</a> explains more, including how to date a photo and where to report a scam.')}</p>` : '')
+      + `<div class="tour-actions"><button type="button" class="link" data-tour-act="end">${esc(last ? tx('tour.close', 'Close') : tx('tour.skip', 'Skip tour'))}</button>${prev >= 0 ? `<button type="button" class="ghost" data-tour-act="back">${esc(tx('tour.back', 'Back'))}</button>` : ''}<button type="button" class="primary sm" data-tour-act="next">${esc(last ? tx('tour.finish', 'Finish') : nextNeedsLoad ? tx('tour.load', 'Load an example') : tx('tour.next', 'Next'))}</button></div>`;
     if (focus) card.querySelector('#tour-h').focus({ preventScroll: true });
   }
 
@@ -170,6 +176,13 @@
     e.preventDefault(); end();
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-tour-start]'); if (b) { e.preventDefault(); start({ currentTarget: b }); } });
+  const relang = () => {
+    if (!card || step < 0) return;
+    const a = document.activeElement, inside = card.contains(a), act = inside && a.dataset && a.dataset.tourAct;
+    show(step, false);
+    if (inside) (act && card.querySelector(`[data-tour-act="${act}"]`) || card.querySelector('#tour-h')).focus({ preventScroll: true });
+  };
+  document.addEventListener('sb:lang', relang); document.addEventListener('sb:lang-ready', relang);
   document.addEventListener('sb:tour', () => start({ currentTarget: document.getElementById('btn-tour') }));
 
   function init() {

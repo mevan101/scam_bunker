@@ -208,15 +208,16 @@ test('quotes mask codes and card numbers; replies stay under Telegram\'s limit',
 });
 
 test('the web app and the bot share one wording implementation', () => {
-  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const fs = require('fs'), path = require('path'), vm = require('vm'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const ctx = { window: {}, URL }; vm.createContext(ctx);
-  for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+  for (const f of ['public/i18n.js', 'public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(read(f), ctx);
   assert.strictEqual(ctx.window.ScamBunkerSimple.verdictCopy, ctx.window.ScamBunkerPlain.verdictCopy);
-  const html = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8');
-  assert.ok(html.indexOf('shared/plain-words.js') < html.indexOf('"simple.js"'), 'index.html loads the shared wording before simple.js');
-  const bn = require('../public/shared/plain-words-bn.js'), P = ctx.window.ScamBunkerPlain;
-  for (const k of Object.keys(P.PLAIN)) assert.ok(bn[`plain.${k}`], `Bangla for plain.${k}`);
-  for (const k of Object.keys(P.VERDICTS)) assert.ok(bn[`verdict.${P.slug(k)}`], `Bangla for verdict ${k}`);
+  const html = read('public/index.html');
+  assert.ok(html.indexOf('"i18n.js"') < html.indexOf('shared/plain-words.js') && html.indexOf('shared/plain-words.js') < html.indexOf('"simple.js"'), 'index.html loads i18n.js, then the shared wording, then simple.js');
+  const bn = JSON.parse(read('public/locales/bn.json'));
+  for (const k of Object.keys(ctx.window.ScamBunkerPlain.VERDICTS)) assert.ok(bn[`verdict.${ctx.window.ScamBunkerPlain.slug(k)}`], `Bangla for verdict ${k}`);
+  const r = engine.check({ text: BN_SCAM, languageCode: 'bn' }).reply;
+  assert.ok(r.includes(bn['tone.danger']) && r.includes(bn['act.noMoney']), 'the bot replies with bn.json sentences');
 });
 
 (async () => {

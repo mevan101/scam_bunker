@@ -379,7 +379,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 .drawer textarea { font: var(--fs-md)/1.6 var(--mono); min-height: 300px; }
 .x { display: grid; place-items: center; width: 32px; height: 32px; background: none; border: 0; border-radius: var(--radius); font-size: 0; position: relative; line-height: 1; cursor: pointer; color: var(--muted); }
 .x:hover { background: var(--subtle); color: var(--ink); }
-.hist { display: flex; gap: var(--s3); align-items: center; padding: 10px var(--s3); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; cursor: pointer; background: var(--surface); }
+.hist { display: flex; gap: var(--s3); align-items: center; padding: 10px var(--s3); border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 6px; cursor: pointer; background: var(--surface); width: 100%; text-align: left; color: inherit; }
 .hist:hover { background: var(--subtle); border-color: var(--line-2); }
 .hist .d { width: 10px; height: 10px; border-radius: 2px; flex: none; }
 .hist .t { flex: 1; min-width: 0; }

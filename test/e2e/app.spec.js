@@ -153,6 +153,13 @@ test('repeat offender: two cases sharing a wallet are linked', async ({ page }) 
   await expect(dlg.locator('#offender-index')).toContainText('Repeat offenders across your cases');
   await expect(dlg.locator('#offender-index li', { hasText: INVENTED_WALLET })).toContainText('in 2 cases');
   await expect(dlg.locator('.hist')).toHaveCount(2);
+
+  const latest = dlg.getByRole('button', { name: /InventedCoin anniversary giveaway/ });
+  await latest.focus();
+  await expect(latest).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(dlg).toBeHidden();
+  await expect(page.locator('#text')).toHaveValue(/InventedCoin anniversary giveaway/);
 });
 
 test('theme toggle switches light and dark and persists', async ({ page }) => {
