@@ -62,7 +62,7 @@
     const body = { model: cfg.model || preset.model, messages, max_tokens: opts.maxTokens || 800, temperature: opts.temperature ?? 0.1, stream: false };
     if (opts.json && preset.json) body.response_format = { type: 'json_object' };
     if (preset.noTraining) body.provider = { data_collection: 'deny' };
-    return { url: `${base}/chat/completions`, init: { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' } };
+    return { url: `${base}/chat/completions`, init: { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error' } };
   }
 
   // GET <base>/models with the same key: fills the model picker (OmniRoute lists its models and combos there).

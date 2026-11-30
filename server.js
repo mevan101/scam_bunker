@@ -84,7 +84,7 @@ async function llm({ lead = false, system, content, maxTokens = 1800 }) {
     const r = await fetch(`${provider.base}/chat/completions`, {
       method: 'POST', headers: { 'Content-Type': 'application/json', ...(provider.key ? { Authorization: `Bearer ${provider.key}` } : {}) },
       body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: parts.length === 1 ? parts[0].text : parts }] }),
-      signal: AbortSignal.timeout(300000),
+      signal: AbortSignal.timeout(300000), redirect: 'error', // never follow a gateway's redirect to another address
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j?.error?.message || j?.error || `${provider.label} ${r.status}`);
