@@ -584,6 +584,8 @@
       const q = list.find(a => a.quishing === 'strong') || list.find(a => a.quishing) || (risky && { ...risky, quishing: 'suspicious' });
       // Raises a verdict with the image's own evidence. It starts from the verdict as it was before, so running it again
       // (domain age, the AI agents' final verdict) never stacks advice.
+      // Reassuring verdicts, including the AI agents' 'Likely legitimate', which local image evidence may overrule.
+      const CALM = ['Likely legitimate', 'No strong red flags', 'Insufficient evidence'];
       const raise = v => {
         if (!v) return;
         if (!BASE.has(v)) BASE.set(v, { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline, advice: v.advice });
@@ -592,7 +594,7 @@
           v.risk = ocr.h.score;
           // Same verdict, stronger evidence: the screenshot's scheme decides the advice.
           if (v.verdict === ocr.h.verdict && ocr.h.category) v.category = ocr.h.category;
-          if (v.verdict !== ocr.h.verdict && (['No strong red flags', 'Insufficient evidence', 'Edited image'].includes(v.verdict) || ['Scam', 'Likely scam'].includes(ocr.h.verdict))) {
+          if (v.verdict !== ocr.h.verdict && (CALM.concat('Edited image').includes(v.verdict) || ['Scam', 'Likely scam'].includes(ocr.h.verdict))) {
             v.verdict = ocr.h.verdict; v.category = ocr.h.category;
             const scam = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
             v.headline = scam ? 'The text in the screenshot follows a known scam pattern. Treat it as a scam until it is proven otherwise.' : 'The text in the screenshot uses known manipulation patterns.';
@@ -600,9 +602,9 @@
           }
         }
         if (q) {
-          const low = ['No strong red flags', 'Insufficient evidence', 'Suspicious', 'Edited image'];
+          const low = CALM.concat('Suspicious', 'Edited image');
           if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
-          else { v.risk = Math.max(+v.risk || 0, 35); if (['No strong red flags', 'Insufficient evidence'].includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
+          else { v.risk = Math.max(+v.risk || 0, 35); if (CALM.includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
           if (q.actions[0]) v.advice = q.actions.map(a => a.text).join(' ') + (v.advice ? ' ' + v.advice : '');
         }
       };
