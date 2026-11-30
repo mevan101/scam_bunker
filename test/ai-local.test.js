@@ -130,7 +130,8 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     ctx.caches = { open: async name => ({ match: async url => { asked.push(name + ' ' + url); return {}; } }) };
     fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
     for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
-    assert.strictEqual(asked[0], 'transformers-cache https://huggingface.co/onnx-community/phishing-scam-detector-base-ONNX/resolve/main/onnx/model_quantized.onnx');
+    assert.deepStrictEqual(asked.map(a => a.split('/resolve/main/')[1]), ['config.json', 'tokenizer.json', 'tokenizer_config.json', 'onnx/model_quantized.onnx']);
+    assert.ok(asked.every(a => a.startsWith('transformers-cache https://huggingface.co/onnx-community/phishing-scam-detector-base-ONNX/')));
     assert.strictEqual(workers.length, 1);
     assert.strictEqual(workers[0].url, 'https://example.test/scam_bunker/ai-local-worker.js');
     assert.strictEqual(workers[0].opts.type, 'module');
