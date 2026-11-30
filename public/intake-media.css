@@ -15,7 +15,9 @@
 .im-status.im-simple { margin: var(--s3) 0 0; }
 .im-age { display: grid; gap: var(--s1); }
 .im-age-btn { justify-self: start; min-height: 24px; }
-.im-age-btn:focus-visible, .im-text summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.im-age-btn:focus-visible, .im-text summary:focus-visible, .im-text textarea:focus-visible, .im-recheck:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 .im-note:empty { display: none; }
 .im-text summary { cursor: pointer; font-size: var(--fs-sm); color: var(--ink-2); }
 .im-text pre { margin: var(--s2) 0; padding: var(--s2); max-height: 14em; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: var(--fs-sm) var(--mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }
+.im-text label { display: block; margin-top: var(--s2); }
+.im-text textarea { display: block; box-sizing: border-box; width: 100%; margin: var(--s1) 0 var(--s2); padding: var(--s2); max-height: 16em; resize: vertical; font: var(--fs-sm) var(--mono); color: var(--ink); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); }

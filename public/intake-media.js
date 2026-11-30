@@ -98,6 +98,11 @@
   }
   const formatOf = u8 => u8[0] === 0x89 && u8[1] === 0x50 ? 'PNG' : u8[0] === 0xFF && u8[1] === 0xD8 ? 'JPEG' : u8[8] === 0x57 && u8[9] === 0x45 && u8[10] === 0x42 && u8[11] === 0x50 ? 'WEBP' : u8[0] === 0x47 && u8[1] === 0x49 ? 'GIF' : 'other';
 
+  // Measured by test/bench/ocr-bangla.js (BD-FakeDetect v2): plain on-screen Bangla is read as well as English, but on
+  // real photo cards about 11% of the Bangla words read are not real words.
+  const BANGLA = /[\u0980-\u09FF]/;
+  const BANGLA_CAVEAT = 'Bangla text is read less reliably than English, so compare it with the image before you rely on it.';
+
   // ---------- OCR text clean-up (pure) ----------
   function cleanOcr(t) {
     return String(t || '').split(/\r?\n/).map(l => l.replace(/[ \t\u00a0]+/g, ' ').trim())
@@ -441,7 +446,7 @@
     box.className = 'im-status'; box.id = 'im-status'; box.hidden = true;
     box.innerHTML = `<div class="im-row"><span class="im-msg" id="im-msg" role="status" aria-live="polite"></span><button type="button" class="link im-cancel" id="im-cancel" hidden>Cancel</button></div>
       <progress id="im-progress" max="100" value="0" aria-labelledby="im-msg" hidden></progress>
-      <p class="im-note" id="im-note" hidden>Your image, and the text and QR link read from it, never leave this device. The text reader and its English and Bangla language data (about 8 MB) are downloaded once from cdn.jsdelivr.net, then kept in this browser.</p>
+      <p class="im-note" id="im-note" hidden>Your image, and the text and QR link read from it, never leave this device. The first time, this downloads about 8 MB once from cdn.jsdelivr.net (the text reader and its English and Bangla language data), then keeps it in this browser. Bangla is read less reliably than English: on photo cards, stylised fonts and busy backgrounds, about 1 in 9 Bangla words it read in our tests were not real words.</p>
       <div class="im-found" id="im-found"></div>`;
     placeBox();
     return box;
@@ -486,18 +491,18 @@
         const bmp = await bitmapOf(file);
         const small = canvasOf(bmp, 360), px = pixelFeatures(small.getContext('2d').getImageData(0, 0, small.width, small.height));
         r.screenshot = screenshotScore({ width: bmp.width || bmp.naturalWidth, height: bmp.height || bmp.naturalHeight, format: formatOf(u8), name: file.name, pixels: px, ...exifCamera(u8) });
-        try { const q = await decodeQr(bmp); r.qr = q.values; r.qrBoxes = q.boxes; } catch (e) { r.notes.push('Could not check for a QR code: ' + e.message); }
+        try { const q = await decodeQr(bmp); r.qr = q.values; r.qrBoxes = q.boxes; } catch (e) { r.qrFailed = true; r.notes.push(NO_QR); console.debug('intake-media: QR decoding failed', e); }
         r.qr.forEach(q => { const a = analyzeQr(q, { context: (opts.text || '') }); r.notes.push(a.reasons[a.reasons.length - 1].text); });
         // An image that is almost all QR code (a saved code, a cropped photo of one) has no message text to read.
         const imgArea = (bmp.width || bmp.naturalWidth) * (bmp.height || bmp.naturalHeight);
         const qrOnly = (r.qrBoxes || []).some(b => b.w * b.h > 0.3 * imgArea);
-        if (r.screenshot.isScreenshot && !qrOnly && opts.ocr !== false) {
+        if (opts.ocr === true || (r.screenshot.isScreenshot && !qrOnly && opts.ocr !== false)) {
           try {
             r.ocr = await runOcr(bmp, ui, ctrl.signal, r.qrBoxes);
-            r.notes.unshift(r.ocr.text ? `Read ${wordCount(r.ocr.text)} words from the screenshot on this device (English + Bangla).` : 'This looks like a screenshot, but no readable text was found in it.');
+            r.notes.unshift(r.ocr.text ? `Read ${wordCount(r.ocr.text)} words from the screenshot on this device (English + Bangla).${BANGLA.test(r.ocr.text) ? ' ' + BANGLA_CAVEAT : ''}` : NO_TEXT);
           } catch (e) {
             if (e.name === 'AbortError' || ctrl.signal.aborted) { r.cancelled = true; r.notes.unshift('Reading the text was cancelled. You can paste the text from the screenshot instead.'); }
-            else r.notes.unshift('Could not read the text in the screenshot (' + e.message + '). You can paste the text instead.');
+            else { r.ocrFailed = true; r.notes.unshift(NO_TEXT); console.debug('intake-media: OCR failed', e); }
           }
         }
         if (bmp.close) bmp.close();
@@ -511,21 +516,24 @@
     results.set(file, p); active = { file, ctrl, p };
     return p;
   }
+  const NO_TEXT = 'We couldn’t read the text in this picture. Paste the text instead.';
+  const NO_QR = 'This browser can’t read QR codes yet. Type or paste the link under the code.';
   const wordCount = t => (t.match(/[\p{L}\p{N}]+/gu) || []).length;
   function summaryLine(r) {
     const bits = [];
     if (r.qr.length) bits.push(r.qr.length > 1 ? `Found ${r.qr.length} QR codes.` : 'Found a QR code.');
     if (r.ocr && r.ocr.text) bits.push(`Read ${wordCount(r.ocr.text)} words from the screenshot.`);
     else if (r.cancelled) bits.push('Reading the text was cancelled.');
-    else if (r.screenshot && r.screenshot.isScreenshot && !r.ocr) bits.push('Could not read the text in the screenshot. You can paste it instead.');
+    else if (r.ocrFailed || (r.ocr && !r.ocr.text)) bits.push(NO_TEXT);
+    if (r.qrFailed) bits.push(NO_QR);
     if (!bits.length) return '';
     return bits.join(' ') + ' Checked on this device only.';
   }
   function foundHtml(r) {
-    const items = r.qr.map(q => { const a = classifyPayload(q); const shown = a.kind === 'url' ? (safeHost(a.url) || q) : q; return `<li><span class="im-tag">QR code</span> ${a.kind === 'url' ? 'opens' : 'contains'} <code>${esc(short(shown, 90))}</code></li>`; });
+    const items = r.qr.map(q => { const a = classifyPayload(q); const shown = a.kind === 'url' ? (safeHost(a.url) || q) : q; return a.kind === 'url' ? `<li><span class="im-tag">QR code</span> We read this link from the QR code: <code>${esc(short(q, 120))}</code></li>` : `<li><span class="im-tag">QR code</span> contains <code>${esc(short(q, 90))}</code></li>`; });
     const doms = [...new Set(qrDomains(r).filter(Boolean))];
     const age = doms.map(d => `<div class="im-age"><button type="button" class="ghost im-age-btn" data-im-age="${esc(d)}">Check how old ${esc(d)} is</button><p class="im-note">${esc(ageNote(d))} Nothing is sent unless you press the button.</p><p class="im-note" data-im-age-out="${esc(d)}" role="status" aria-live="polite"></p></div>`);
-    const text = r.ocr && r.ocr.text ? `<details class="im-text"><summary>Text read from the screenshot</summary><pre>${esc(r.ocr.text)}</pre><p class="im-note">This text stays on this device. To have it searched or sent to AI agents, paste it into the text box yourself.</p></details>` : '';
+    const text = r.ocr && r.ocr.text ? `<details class="im-text" open><summary>Text read from the screenshot</summary><label class="im-note" for="im-ocr-edit">We read this text from your screenshot. Fix anything we got wrong, then check again.</label><textarea id="im-ocr-edit" rows="6" spellcheck="false">${esc(r.ocr.text)}</textarea><button type="button" class="ghost im-recheck" data-im-recheck>Check again</button><p class="im-note">This text stays on this device. To have it searched or sent to AI agents, paste it into the text box yourself.</p></details>` : '';
     return (items.length ? `<ul class="im-list">${items.join('')}</ul>` : '') + age.join('') + text;
   }
   const qrDomains = r => r.qr.map(q => { const p = classifyPayload(q); const h = p.kind === 'url' ? safeHost(p.url).replace(/^www\./, '') : ''; return h && !/^\d+(\.\d+){3}$/.test(h) ? registrable(h) : null; });
@@ -590,7 +598,7 @@
     const analyse = age => r.qr.map((q, i) => analyzeQr(q, { context, analyzeUrl: H && H.analyzeUrl, domainAge: age[i] }));
     const commit = list => {
       const obs = [];
-      if (r.ocr && r.ocr.text) obs.push({ fact: `Text read from the screenshot (${wordCount(r.ocr.text)} words, English + Bangla, read on this device)`, inference: 'The screenshot text was checked on this device with the same rules as a pasted message, and was not sent anywhere. OCR can misread words.', weight: 'weak', source: 'ocr', intakeMedia: true });
+      if (r.ocr && r.ocr.text) obs.push({ fact: `Text read from the screenshot (${wordCount(r.ocr.text)} words, English + Bangla, read on this device)`, inference: `The screenshot text was checked on this device with the same rules as a pasted message, and was not sent anywhere. OCR can misread words.${BANGLA.test(r.ocr.text) ? ' ' + BANGLA_CAVEAT : ''}`, weight: 'weak', source: 'ocr', intakeMedia: true });
       if (ocr) obs.push(...ocr.obs);
       list.forEach(a => a.reasons.forEach(x => obs.push({ fact: x.text, inference: x.weight === 'strong' ? 'QR codes hide where they lead, which is why scammers stick them on parking meters, posters, letters and emails.' : 'Decoded on this device from the QR code in the image.', weight: WEIGHTS[x.weight] || 'weak', source: 'qr', intakeMedia: true })));
       c._intakeMediaObs = obs;
@@ -632,7 +640,7 @@
       const sb = SB();
       const reasons = list.flatMap(a => a.reasons.map(x => ({ text: x.text, weight: WEIGHTS[x.weight] || 'weak', quote: a.host || '', source: 'qr', intakeMedia: true })));
       if (ocr) reasons.push(...ocr.reasons);
-      if (r.ocr && r.ocr.text) reasons.push({ text: `We read the text in the screenshot on your device and checked it there (${wordCount(r.ocr.text)} words). It was not sent anywhere. Reading can miss or change words.`, weight: 'info', quote: '', source: 'ocr', intakeMedia: true });
+      if (r.ocr && r.ocr.text) reasons.push({ text: `We read the text in the screenshot on your device and checked it there (${wordCount(r.ocr.text)} words). It was not sent anywhere. Reading can miss or change words.${BANGLA.test(r.ocr.text) ? ' ' + BANGLA_CAVEAT : ''}`, weight: 'info', quote: '', source: 'ocr', intakeMedia: true });
       const actions = list.flatMap(a => a.actions.map(x => ({ ...x, intakeMedia: true }))).concat(ocr ? ocr.actions : []);
       // This runs again when the domain age arrives: replace what we added before instead of adding it twice.
       if (Array.isArray(c.simpleReasons)) c.simpleReasons = c.simpleReasons.filter(x => !x.intakeMedia);
@@ -648,6 +656,17 @@
     r.case = c; r.ages = [];
     r.recommit = () => commit(analyse(r.ages));
   }
+  // The person corrected the text read from the screenshot: check the image again with their text. It stays on the device.
+  document.addEventListener('click', e => {
+    const btn = e.target.closest && e.target.closest('[data-im-recheck]'), ta = $('#im-ocr-edit'); if (!btn || !last || !last.ocr || !ta) return;
+    last.ocr = { ...last.ocr, text: cleanOcr(ta.value), lines: null, edited: true };
+    last.notes = last.notes.map(n => /^Read \d+ words/.test(n) ? `Checked the text you corrected (${wordCount(last.ocr.text)} words) on this device.` : n);
+    // The corrected check replaces the last one, so the same image does not match itself in the case history.
+    const sb = SB(), cur = sb.current;
+    if (cur && cur.id && sb.store) sb.store.set('scambunker.cases', sb.store.get('scambunker.cases', []).filter(x => x.id !== cur.id));
+    const simple = document.documentElement.dataset.mode === 'simple' && $('#s-go');
+    (simple || $('#go'))?.click();
+  });
   // Domain age is an explicit lookup: the person presses the button, after reading what it sends and where.
   document.addEventListener('click', async e => {
     const btn = e.target.closest && e.target.closest('[data-im-age]'); if (!btn || !last) return;
