@@ -240,6 +240,7 @@
     } else if (p.kind === 'otp') {
       out.quishing = 'suspicious';
       reasons.push({ text: 'This QR code adds a login code to an authenticator app. Only scan one that appears on a website you opened yourself; otherwise someone may be taking over an account.', weight: 'moderate', source: 'qr' });
+      actions.push({ text: 'Do not scan it unless you are setting up two-step login on a website you opened yourself. If someone sent it to you, ignore it and check your accounts for new logins.' });
     } else if (p.kind === 'app') {
       reasons.push({ text: `This QR code opens an app (${p.scheme}) instead of a website.`, weight: 'weak', source: 'qr' });
     } else {
@@ -622,7 +623,7 @@
           if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
           else { v.risk = Math.max(+v.risk || 0, 35); if (CALM.includes(v.verdict)) { v.verdict = 'Suspicious'; v.category = 'Risky QR code'; v.headline = 'Check where the QR code leads before you scan it or pay.'; } }
           // A reassuring verdict the QR code overturned has reassuring advice ("go ahead and pay"): replace it, don't add to it.
-          if (calm && v.verdict !== BASE.get(v).verdict) { v.advice = ''; if (v.deduction) v.deduction = v.headline; }
+          if (calm && v.verdict !== BASE.get(v).verdict) { v.advice = q.actions[0] ? '' : v.headline; if (v.deduction) v.deduction = v.headline; }
           if (q.actions[0]) v.advice = q.actions.map(a => a.text).join(' ') + (v.advice ? ' ' + v.advice : '');
         }
       };

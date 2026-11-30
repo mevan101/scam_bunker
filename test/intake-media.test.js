@@ -113,6 +113,9 @@ ok('other payload kinds', () => {
   assert.strictEqual(M.classifyPayload('SMSTO:+15550100:STOP').body, 'STOP');
   assert.strictEqual(M.classifyPayload('SMSTO:+15550100:Save 20% today').body, 'Save 20% today');
   assert.strictEqual(M.classifyPayload('otpauth://totp/Invented?secret=ABC').kind, 'otp');
+  const otp = M.analyzeQr('otpauth://totp/Invented?secret=ABC');
+  assert.strictEqual(otp.quishing, 'suspicious');
+  assert.ok(otp.actions.length && /two-step login/.test(otp.actions[0].text), 'an authenticator QR code says what to do');
   assert.strictEqual(M.classifyPayload('Hello there').kind, 'text');
   assert(/Wi-Fi network called "Free Airport WiFi", which has no password/.test(az('WIFI:T:nopass;S:Free Airport WiFi;;').reasons[0].text));
 });
