@@ -85,6 +85,17 @@ test('a forwarded Bangla message keeps an English user\'s language; hidden text 
   assert.strictEqual(pickLang({ languageCode: 'en', text: BN_SCAM }), 'bn', 'typing Bangla yourself gets Bangla');
 });
 
+test('a bare link is checked as a link; a forwarded "/start…" message is checked, not run', async () => {
+  const bare = engine.check({ text: 'paypa1-login.top', languageCode: 'en' }).reply;
+  const web = engine.check({ text: '', links: ['https://paypa1-login.top'], languageCode: 'en' }).reply;
+  assert.strictEqual(bare.split('\n')[0], web.split('\n')[0], 'same verdict as the website link intake');
+  assert.ok(!/^Looks OK/.test(bare), 'the .top link is flagged');
+  const { b, api } = bot([[msg(15, '/start ' + EN_SCAM, { forward_origin: { type: 'hidden_user', sender_user_name: 'X', date: 0 } })]]);
+  await b.pollOnce();
+  assert.match(api.sent()[0].text, /^Danger: /);
+  assert.strictEqual(countryFor('hu-HU', ''), 'EU');
+});
+
 test('/start (and /privacy) returns the privacy notice in the user\'s language', async () => {
   const { b, api } = bot([[msg(10, '/start'), msg(11, '/privacy', { from: { id: 3, is_bot: false, first_name: 'T', language_code: 'bn' } })]]);
   await b.pollOnce();

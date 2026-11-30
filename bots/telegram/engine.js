@@ -10,6 +10,7 @@ const FILES = ['public/scam.js', 'public/shared/plain-words.js', 'public/shared/
 const MAX_CHARS = 4096; // Telegram's own message limit
 const MAX_REPLY = 4000;
 const SCAMMY = ['Scam', 'Likely scam', 'Suspicious'];
+const URL_ONLY = /^(https?:\/\/\S+|(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i; // same as the web intake's link adapter (public/simple.js)
 
 function load(root = ROOT) {
   const ctx = { window: {}, URL, console: { log() { }, warn() { }, error() { } } };
@@ -57,8 +58,11 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
     const truncated = input.length > MAX_CHARS;
     const body = truncated ? input.slice(0, MAX_CHARS) : input;
     const hidden = [...new Set(links.filter(u => /^https?:\/\//i.test(u) && !body.includes(u)))].slice(0, 10);
-    const h = E.H.analyze({ text: [body, ...hidden.slice(1)].join('\n'), url: hidden[0] || '' });
-    const c = { text: body, url: hidden[0] || '', heuristics: h, platform: h.platform || '' };
+    // A message that is only a link is checked as a link, like the website does.
+    const bare = !hidden.length && URL_ONLY.test(body.trim()) ? body.trim().replace(/^(?!https?:)/i, 'https://') : '';
+    const msg = bare ? '' : body, url = hidden[0] || bare;
+    const h = E.H.analyze({ text: [msg, ...hidden.slice(1)].join('\n'), url });
+    const c = { text: msg, url, heuristics: h, platform: h.platform || '' };
     const v = { verdict: h.verdict, category: h.category, risk: h.score };
     const { vc, reasons, actions } = E.P.withLang(lang, () => ({ vc: E.P.verdictCopy(v, c), reasons: E.P.plainReasons(c), actions: E.P.plainActions(c, v) }));
 
