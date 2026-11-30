@@ -93,3 +93,8 @@ assert.strictEqual(X.redactText('Order #00000001234 was delivered'), 'Order #000
 assert.strictEqual(X.redactText('Delivery #07700900123'), 'Delivery #[phone number removed]', 'national-format phone after a label still removed');
 assert.strictEqual(X.redactText('Ref #০১৭১২৩৪৫৬৭৮'), 'Ref #[phone number removed]', 'Bangla-digit national phone after a label removed');
 console.log('✓ hyphen-glued phone removed; zero-padded labelled reference kept');
+
+// A hyphen-joined ID in a link stays (the link must still open); a '+' number glued after a hyphen is removed.
+assert.strictEqual(X.redactText('https://news.example/story-12345678'), 'https://news.example/story-12345678');
+assert.strictEqual(X.redactText('ticket-12345678 and REF-+8801712345678'), 'ticket-12345678 and REF-[phone number removed]');
+console.log('✓ links keep hyphenated post IDs; a +number after a hyphen is removed');
