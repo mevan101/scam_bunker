@@ -106,9 +106,10 @@
   }
 
   // Screens wrap sentences across lines; the rule engine reads a line break as the end of a sentence.
-  // OCR also puts blank lines between widely spaced lines, so lines are joined unless one already ends a sentence.
+  // OCR also puts blank lines between widely spaced lines. A line is joined to the one before only when that one has not
+  // ended a sentence and this one does not start with a capital (a new heading, button or section on the screen).
   function unwrapOcr(t) {
-    return String(t || '').split(/\n+/).map(l => l.trim()).filter(Boolean).reduce((a, l) => !a ? l : /[.!?।:]$/.test(a) ? `${a}\n${l}` : `${a} ${l}`, '');
+    return String(t || '').split(/\n+/).map(l => l.trim()).filter(Boolean).reduce((a, l) => !a ? l : /[.!?।:]$/.test(a) || /^\p{Lu}/u.test(l) ? `${a}\n${l}` : `${a} ${l}`, '');
   }
 
   // ---------- QR payload analysis (pure) ----------

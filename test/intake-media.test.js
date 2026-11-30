@@ -154,6 +154,8 @@ ok('screenshot lines wrapped mid-sentence are joined before the rule engine read
   assert.strictEqual(M.unwrapOcr('To withdraw, you must first pay\na withdrawal fee of 300 USDT\nto unlock your funds.'), 'To withdraw, you must first pay a withdrawal fee of 300 USDT to unlock your funds.');
   assert.strictEqual(M.unwrapOcr('To withdraw, you must first pay\n\na withdrawal fee\n\nto unlock it.'), 'To withdraw, you must first pay a withdrawal fee to unlock it.');
   assert.strictEqual(M.unwrapOcr('Parking Notice:\nYour fee is unpaid.\n\nPay now'), 'Parking Notice:\nYour fee is unpaid.\nPay now');
+  // Separate sections of a banking screen must not merge into a pay-to-withdraw demand.
+  assert.strictEqual(M.unwrapOcr('Pay a bill\n\nTo withdraw cash, visit any branch.'), 'Pay a bill\nTo withdraw cash, visit any branch.');
 });
 
 ok('lookups say what they send, and where', () => {
