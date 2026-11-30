@@ -73,7 +73,7 @@
     if (!schemed && /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(core)) return '';
     let u; try { u = new URL(schemed ? core : 'http://' + core); } catch {
       const hostAt = schemed ? 3 : 1, f = core.replace(/[?#].*$/, '').replace(/^((?:https?:\/\/)?)[^/\s]*@/i, '$1');
-      return f.split('/').map((seg, i) => i < hostAt ? seg : /@/.test(seg) ? bump('email') : digitCount(seg) >= 7 ? bump('id') : seg).join('/') + trail;
+      return f.split('/').map((seg, i) => i < hostAt ? seg : /@/.test(seg) ? (bump('email'), P.email) : digitCount(seg) >= 7 ? (bump('id'), P.id) : seg).join('/') + trail;
     }
     if (!/^https?:$/.test(u.protocol)) return '';
     const social = SOCIAL_HOST.test(u.hostname);
