@@ -83,6 +83,7 @@
     const model = (cfg && cfg.model) || preset.model;
     let json = !!opts.json;
     for (let attempt = 0; attempt < 3; attempt++) {
+      if (deps.guard) deps.guard(); // re-checked before every send, including retries
       const { url, init } = buildRequest(preset, cfg, messages, { ...opts, json });
       let r;
       try { r = await doFetch(url, { ...init, signal: AbortSignal.timeout(opts.timeoutMs || 90000) }); }
@@ -108,11 +109,11 @@
       model: () => getCfg().model || preset.model,
       available: async () => { const c = getCfg(); return usable(preset) && !!c.enabled && (preset.noKey || !!c.key) && (!preset.account || !!c.account); },
       async classify(text, o = {}) {
-        const raw = await limit(() => guard() || chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300 }, deps));
+        const raw = await limit(() => guard() || chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300 }, { ...deps, guard }));
         const v = P().parseClassify(raw); if (!v) throw new Error(`${preset.label} did not answer in the expected format.`);
         return { ...v, model: getCfg().model || preset.model };
       },
-      generate: (prompt, o = {}) => limit(() => guard() || chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2 }, deps)),
+      generate: (prompt, o = {}) => limit(() => guard() || chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2 }, { ...deps, guard })),
     };
   }
 

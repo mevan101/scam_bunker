@@ -469,7 +469,7 @@ How I want you to work:
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 
   // Public API for feature modules (public/*.js) — see CONTRIBUTING.md
-  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, saveCase, server: () => server, isStatic: () => !!server.static };
+  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, server: () => server, isStatic: () => !!server.static };
 
   init();
 })();

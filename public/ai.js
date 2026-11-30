@@ -192,12 +192,15 @@
       try {
         const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
-        if (parsed && typeof parsed.verdict === 'string') { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
+        if (parsed && typeof parsed.verdict === 'string' && parsed.verdict.trim()) { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
         else c.agents.lead = { status: 'done', report: raw };
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-      try { SB.saveCase?.(c); } catch { }
+      if (fresh) try { // update this case's saved entry in place so reopening it shows the new verdict
+        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
+        if (i >= 0) { list[i] = { ...list[i], final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline, agents: c.agents }; SB.store.set('scambunker.cases', list); }
+      } catch { }
       return fresh;
     } finally { teamBusy = false; }
   }
