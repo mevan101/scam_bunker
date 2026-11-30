@@ -146,7 +146,14 @@
   const RANK = { proof: 0, strong: 1, moderate: 2, info: 3, weak: 4, ok: 5 };
   const short = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
+  // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1).
+  const ALARMING = ['proof', 'strong', 'moderate'];
+  const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
   function verdictCopy(v, c) {
+    if (VERDICTS[v.verdict]?.tone === 'ok' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
+      const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk);
+      return { tone: WARNING_SIGN.tone, toneWord: TONE_WORD[WARNING_SIGN.tone], title: WARNING_SIGN.title, sub: WARNING_SIGN.sub, risk, riskWord: riskWord(risk) };
+    }
     const base = VERDICTS[v.verdict] || { tone: 'info', title: v.verdict || 'Checked' };
     const scheme = SCHEME[v.category] || SCHEME[c?.heuristics?.category];
     const sub = {
@@ -245,7 +252,8 @@
     (h.entities?.wallets || []).slice(0, 1).forEach(w => add('See the wallet’s payments on a block explorer', w.explorer, 'Shows how much money this address has received.'));
     (h.entities?.handles || []).slice(0, 1).forEach(x => add(`Search for ${x}`, `https://www.google.com/search?q=${encodeURIComponent(`"${x}" scam`)}`, 'See whether others have reported this account.'));
     const claim = String(c.text || '').replace(/https?:\S+/g, '').replace(/[#@]\w+/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/).sort((a, b) => b.length - a.length)[0];
-    if (claim && (v.verdict === 'Misleading / manipulated' || !['Scam', 'Likely scam'].includes(v.verdict))) add('Look for existing fact-checks of this claim', `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(short(claim, 90).replace(/…$/, ''))};hl=en`, 'Google Fact Check Explorer collects work by fact-checkers worldwide.');
+    const minWords = root.DeduceHeuristics?.SHORT_INPUT_WORDS || 6, words = root.DeduceHeuristics?.wordCount || (s => String(s).split(/\s+/).filter(Boolean).length);
+    if (claim && words(claim) >= minWords && (v.verdict === 'Misleading / manipulated' || !['Scam', 'Likely scam'].includes(v.verdict))) add('Look for existing fact-checks of this claim', `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(short(claim, 90).replace(/…$/, ''))};hl=en`, 'Google Fact Check Explorer collects work by fact-checkers worldwide.');
     return out;
   }
 
@@ -285,7 +293,7 @@
     return score > 0.5 ? best : null;
   }
 
-  root.ScamBunkerSimple = { VERDICTS, SCHEME, WHY, PLAIN, plainFor, riskWord, plainLinkFlag, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, pickIntake, BUILTIN_INTAKES };
+  root.ScamBunkerSimple = { VERDICTS, WARNING_SIGN, SCHEME, WHY, PLAIN, plainFor, riskWord, plainLinkFlag, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, pickIntake, BUILTIN_INTAKES };
   if (typeof document === 'undefined' || !root.ScamBunker) return; // tests / no app
 
   // =====================================================================================
@@ -393,6 +401,7 @@
     awaiting = 0; stopChecking(); render(c, { reveal: mode === 'simple' });
   });
   document.addEventListener('sb:case-complete', e => { if (e.detail === SB.current) render(e.detail); });
+  document.addEventListener('sb:handoff', e => { if (e.detail?.case === SB.current) render(SB.current); });
 
   function showError(msg) {
     result.hidden = false;
@@ -459,9 +468,9 @@
         <div class="s-foot-actions">
           <button type="button" class="ghost s-btn" data-open-full>Open full investigation</button>
           <button type="button" class="ghost s-btn" data-copy-simple>Copy a summary to share</button>
-          <button type="button" class="ghost s-btn" data-handoff>Ask Claude about this ↗</button>
+          <button type="button" class="ghost s-btn" data-handoff>Get an AI second opinion (opens claude.ai)</button>
         </div>
-        <p class="s-quiet">${SB.isStatic() ? 'Checked in your browser. Nothing was uploaded.' : 'Checked on your device. Nothing was uploaded.'} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
+        <p class="s-quiet">${root.ScamBunkerHandoff?.wasSent(c) ? `${SB.isStatic() ? 'Checked in your browser.' : 'Checked on your device.'} You sent this case to claude.ai.` : SB.isStatic() ? 'Checked in your browser. Nothing was uploaded.' : 'Checked on your device. Nothing was uploaded.'} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>`;
     if (reveal) {
       const h = $('#s-verdict-h');
