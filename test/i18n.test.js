@@ -64,6 +64,27 @@ t('every t() key used by simple.js and tour.js exists in en.json', () => {
     for (const m of src.matchAll(/\btx\('([a-z][\w.-]+)'/g)) assert.ok(m[1] in en, `${f}: ${m[1]}`);
   }
 });
+t('every plain-language key other modules send to the Simple result exists in en.json', () => {
+  let n = 0;
+  for (const f of fs.readdirSync(PUB).filter(f => f.endsWith('.js'))) {
+    const src = read(f);
+    for (const m of src.matchAll(/\bkey: '((?:reason|act|osint)\.[\w.-]+)'|\bT\('([a-z][\w.-]+)'|'(reason\.young\.(?:one|other)|osint\.age\.sends(?:Via)?)'/g)) { const k = m[1] || m[2] || m[3]; if (/^(input|examples|actions|mode)$/.test(k)) continue; n++; assert.ok(k in en, `${f}: ${k}`); }
+    for (const m of src.matchAll(/'osint\.age\.line\.'/g)) { n++; ['error', 'none', 'nodate', 'date', 'days', 'part.nodate', 'part.date', 'part.days'].forEach(x => assert.ok(`osint.age.line.${x}` in en, x)); }
+  }
+  assert.ok(n >= 20, `only ${n} keys found`);
+});
+t('every tour step has en.json keys that match its built-in English', () => {
+  const src = read('tour.js'); let n = 0;
+  for (const m of src.matchAll(/key: (\[[^\]]+\]|'[\w-]+')[\s\S]*?(?=\n    \{ key:|\n  \];)/g)) {
+    const k = `tour.${[].concat(JSON.parse(m[1].replace(/'/g, '"'))).join('-')}`; n++;
+    for (const f of ['title', 'body', 'draftBody', 'altTitle', 'altBody']) {
+      const lit = m[0].match(new RegExp(`\\b${f}: '((?:[^'\\\\]|\\\\.)*)'`));
+      if (lit) assert.strictEqual(en[`${k}.${f}`], lit[1], `${k}.${f}`);
+    }
+    assert.ok(`${k}.title` in en, `${k}.title`);
+  }
+  assert.ok(n >= 5, `found ${n} tour steps`);
+});
 t('detect(): saved choice wins, then browser language, then English; storage errors are ignored', () => {
   const store = v => ({ getItem: () => v });
   assert.strictEqual(I18n.detect(store('bn'), ['en-US']), 'bn');

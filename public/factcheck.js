@@ -44,9 +44,9 @@
     if (contributed.get(c) === key) return; contributed.set(c, key);
     const short = t => (t.length > 90 ? window.ScamBunkerClaims.cut(t, 87).trimEnd() + '…' : t);
     try {
-      if (typeof SB.addActions === 'function') SB.addActions(c, fc.claims.slice(0, 2).filter(cl => cl.explorerUrl).map(cl => ({ text: `See what fact-checkers have said about “${short(cl.text)}”`, href: cl.explorerUrl })));
+      if (typeof SB.addActions === 'function') SB.addActions(c, fc.claims.slice(0, 2).filter(cl => cl.explorerUrl).map(cl => ({ key: 'act.factcheck', vars: { claim: short(cl.text) }, text: `See what fact-checkers have said about “${short(cl.text)}”`, href: cl.explorerUrl })));
       if (typeof SB.addReasons === 'function' && fc.available) {
-        const rs = fc.claims.map(cl => { const m = (cl.matches || [])[0], r = m && m.reviews[0]; return r ? { text: `Fact-checkers have already looked at a claim like “${short(cl.text)}”: ${r.publisher} rated it “${r.rating}”. Open it to make sure it is the same claim.`, weight: 'weak', source: 'factcheck' } : null; }).filter(Boolean);
+        const rs = fc.claims.map(cl => { const m = (cl.matches || [])[0], r = m && m.reviews[0]; return r ? { key: 'reason.factcheck', vars: { claim: short(cl.text), publisher: r.publisher, rating: r.rating }, text: `Fact-checkers have already looked at a claim like “${short(cl.text)}”: ${r.publisher} rated it “${r.rating}”. Open it to make sure it is the same claim.`, weight: 'weak', source: 'factcheck' } : null; }).filter(Boolean);
         if (rs.length) SB.addReasons(c, rs);
       }
     } catch { }

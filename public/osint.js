@@ -470,8 +470,8 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
     // One plain warning per registration: subdomains that fell back to the same parent share it.
     const byReg = new Map(); young.forEach(([d, r]) => { const k = r.queried || d; if (!byReg.has(k)) byReg.set(k, [d, r]); });
     const plain = {
-      reasons: [...byReg].map(([k, [d, r]]) => ({ text: `The website ${k} was registered on ${fmtDate(r.registeredAt)}, only ${plural(r.ageDays, 'day')} before this check. Scam websites are usually brand new. Real banks, shops and employers have had theirs for years.`, weight: r.ageDays < 30 ? 'strong' : 'moderate', quote: d, source: 'Public domain registration records (RDAP)' })),
-      actions: [...byReg.keys()].map(k => ({ text: `Check for yourself when ${k} was created`, href: `https://lookup.icann.org/en/lookup?name=${encodeURIComponent(k)}` }))
+      reasons: [...byReg].map(([k, [d, r]]) => ({ key: r.ageDays === 1 ? 'reason.young.one' : 'reason.young.other', vars: { site: k, date: fmtDate(r.registeredAt), n: r.ageDays }, text: `The website ${k} was registered on ${fmtDate(r.registeredAt)}, only ${plural(r.ageDays, 'day')} before this check. Scam websites are usually brand new. Real banks, shops and employers have had theirs for years.`, weight: r.ageDays < 30 ? 'strong' : 'moderate', quote: d, source: 'Public domain registration records (RDAP)' })),
+      actions: [...byReg.keys()].map(k => ({ key: 'act.whenCreated', vars: { site: k }, text: `Check for yourself when ${k} was created`, href: `https://lookup.icann.org/en/lookup?name=${encodeURIComponent(k)}` }))
     };
     c._osintPlain = plain;
     addReasons(c, plain.reasons);
@@ -501,21 +501,33 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
   document.addEventListener('sb:ready', syncMode);
   // Domain-age card: in the Simple result and in the Investigator deduction panel. Both are re-rendered by their owners,
   // so the card is re-attached after each render.
+  // Simple mode is localised (public/i18n.js); the Investigator card stays English.
+  const tx = (simple, k, f, v) => (simple && window.ScamBunkerI18n && window.ScamBunkerI18n.lang() !== 'en' ? window.ScamBunkerI18n.tx(k, f, v) : f);
   function ageCardHtml(c, simple) {
+    const T = (k, f, v) => tx(simple, k, f, v);
     const doms = c && canLookup() ? caseDomains(c) : [];
     if (!doms.length) return '';
     const ages = c.domainAges || {}, done = doms.filter(d => ages[d]);
     let body;
-    if (c._osintAge === 'run') body = `<p class="muted" role="status">Checking the public registration records…</p>`;
-    else if (done.length) body = `<ul class="list">${done.map(d => `<li>${ageLine(d, ages[d])}</li>`).join('')}</ul>${simple && !done.some(d => ages[d].young) ? '<p class="muted">An older website is not proof it is safe: scammers also use hacked or look-alike sites.</p>' : ''}`;
-    else body = `${c._osintAge === 'error' ? `<p class="muted" role="status">The check did not work: ${esc(c._osintAgeError || 'unknown error')}. You can try again.</p>` : ''}
-      <button type="button" class="ghost ${simple ? 's-btn' : 'sm'}" data-os-age aria-describedby="os-age-note-${simple ? 's' : 'i'}">${simple ? 'Check how old the website is' : 'Check domain age (RDAP)'}</button>
-      <p class="muted os-sends" id="os-age-note-${simple ? 's' : 'i'}">${esc(direct.sendsNote([{ what: 'domain', values: rdapNames(doms), to: 'rdap.org' }], { via: via() }))}</p>`;
+    if (c._osintAge === 'run') body = `<p class="muted" role="status">${esc(T('osint.age.checking', 'Checking the public registration records…'))}</p>`;
+    else if (done.length) body = `<ul class="list">${done.map(d => `<li>${ageLine(d, ages[d], simple)}</li>`).join('')}</ul>${simple && !done.some(d => ages[d].young) ? `<p class="muted">${esc(T('osint.age.older', 'An older website is not proof it is safe: scammers also use hacked or look-alike sites.'))}</p>` : ''}`;
+    else body = `${c._osintAge === 'error' ? `<p class="muted" role="status">${esc(T('osint.age.error', `The check did not work: ${c._osintAgeError || 'unknown error'}. You can try again.`, { error: c._osintAgeError || 'unknown error' }))}</p>` : ''}
+      <button type="button" class="ghost ${simple ? 's-btn' : 'sm'}" data-os-age aria-describedby="os-age-note-${simple ? 's' : 'i'}">${simple ? esc(T('osint.age.button', 'Check how old the website is')) : 'Check domain age (RDAP)'}</button>
+      <p class="muted os-sends" id="os-age-note-${simple ? 's' : 'i'}">${esc(T(via() ? 'osint.age.sendsVia' : 'osint.age.sends', direct.sendsNote([{ what: 'domain', values: rdapNames(doms), to: 'rdap.org' }], { via: via() }), { domains: rdapNames(doms).join(', '), to: 'rdap.org' }))}</p>`;
     return simple
-      ? `<section class="s-card s-sec os-age-check" aria-labelledby="os-age-h"><h3 id="os-age-h">How old is the website?</h3><p class="s-sec-lede">Scam websites are often only days or weeks old. The public registration record shows when a website was created.</p>${body}</section>`
+      ? `<section class="s-card s-sec os-age-check" aria-labelledby="os-age-h"><h3 id="os-age-h">${esc(T('osint.age.title', 'How old is the website?'))}</h3><p class="s-sec-lede">${esc(T('osint.age.lede', 'Scam websites are often only days or weeks old. The public registration record shows when a website was created.'))}</p>${body}</section>`
       : `<section class="callout os-age-check" aria-labelledby="os-age-hi"><div><b id="os-age-hi">Domain age</b>${body}</div></section>`;
   }
-  function ageLine(d, a) {
+  function ageLineKey(d, a) {
+    const t = window.ScamBunkerI18n.t, v = { site: d, parent: a.queried || '', error: a.error || '', date: a.registeredAt ? fmtDate(a.registeredAt) : '', n: a.ageDays };
+    if (a.error) return t('osint.age.line.error', v);
+    if (a.registered === false) return t('osint.age.line.none', v);
+    const p = a.queried ? 'osint.age.line.part.' : 'osint.age.line.';
+    if (!a.registeredAt) return t(p + 'nodate', v);
+    return t(p + (a.ageDays == null ? 'date' : 'days'), v);
+  }
+  function ageLine(d, a, simple) {
+    if (simple && window.ScamBunkerI18n && window.ScamBunkerI18n.lang() !== 'en') return esc(ageLineKey(d, a));
     if (a.error) return `${esc(d)}: the record could not be read (${esc(a.error)})`;
     if (a.registered === false) return `${esc(d)}: no public registration record was found`;
     const who = a.queried ? `${esc(d)} is part of ${esc(a.queried)}, which` : esc(d);

@@ -295,10 +295,10 @@
   function plain(rows) {
     const reasons = [], actions = [];
     const has = (kind, re) => rows.some(r => r.kind === kind && r.flags.some(f => f.weight !== 'weak' && re.test(f.text)));
-    if (has('claimed', /claims/)) reasons.push({ text: 'This picture or video already existed before the event the post talks about. It may be old media reused to tell a new story.', weight: rows.some(r => r.kind === 'claimed' && r.flags.some(f => f.weight === 'strong')) ? 'strong' : 'moderate', source: 'timeline' });
-    if (has('capture', /already existed/)) reasons.push({ text: 'The date saved inside the file is later than the date a copy was first seen online, so that date was probably changed.', weight: 'strong', source: 'timeline' });
-    if (rows.some(r => r.kind === 'modified' && own(r) && r.flags.some(f => f.weight !== 'weak'))) reasons.push({ text: 'The dates saved inside the file do not make sense (it was edited before it was taken), so they may have been changed.', weight: 'moderate', source: 'timeline' });
-    if (reasons.length) actions.push({ text: 'Before you share it, search for older copies of the picture (Google Lens or TinEye, sorted by oldest) to see where and when it first appeared.', href: 'https://tineye.com/' });
+    if (has('claimed', /claims/)) reasons.push({ key: 'reason.tl.reused', text: 'This picture or video already existed before the event the post talks about. It may be old media reused to tell a new story.', weight: rows.some(r => r.kind === 'claimed' && r.flags.some(f => f.weight === 'strong')) ? 'strong' : 'moderate', source: 'timeline' });
+    if (has('capture', /already existed/)) reasons.push({ key: 'reason.tl.capture', text: 'The date saved inside the file is later than the date a copy was first seen online, so that date was probably changed.', weight: 'strong', source: 'timeline' });
+    if (rows.some(r => r.kind === 'modified' && own(r) && r.flags.some(f => f.weight !== 'weak'))) reasons.push({ key: 'reason.tl.modified', text: 'The dates saved inside the file do not make sense (it was edited before it was taken), so they may have been changed.', weight: 'moderate', source: 'timeline' });
+    if (reasons.length) actions.push({ key: 'act.tl.older', text: 'Before you share it, search for older copies of the picture (Google Lens or TinEye, sorted by oldest) to see where and when it first appeared.', href: 'https://tineye.com/' });
     return { reasons, actions };
   }
 
