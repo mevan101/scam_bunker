@@ -24,6 +24,7 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
   const cache = {
     match: async (r, o = {}) => { let k = key(r); if (o.ignoreSearch) k = k.split('?')[0]; const v = store.get(k); return v && v.clone(); },
     put: async (r, res) => { store.set(key(r), res); },
+    keys: async () => [...store.keys()].map((k) => new Request(k)), delete: async (r) => store.delete(key(r)),
     addAll: async (rs) => { for (const r of rs) store.set(key(r), new Response('cached ' + key(r), { headers: { 'content-type': 'text/plain' } })); },
   };
   const Req = function (u, init) { return new Request(new URL(typeof u === 'string' ? u : u.url, base), init); };
@@ -32,7 +33,8 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
     skipWaiting: () => { self.skipped = true; }, addEventListener: (t, fn) => { handlers[t] = fn; },
   };
   const ctx = {
-    self, Request: Req, Response, URL, Promise, console,
+    self, Request: Req, Response, URL, Promise, console, Date, Math, JSON, String,
+    importScripts: (...files) => { for (const f of files) vm.runInContext(fs.readFileSync(path.join(PUB, f), 'utf8'), ctx); },
     caches: { open: async () => cache, keys: async () => [...ctx.cacheNames], delete: async (k) => { ctx.cacheNames.delete(k); return true; } },
     fetch: async (r) => { net.push(r.url); if (!online) throw new TypeError('offline'); const res = new Response('network ' + r.url); Object.defineProperty(res, 'type', { value: 'basic' }); return res; },
     cacheNames: new Set(),
@@ -64,7 +66,7 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
     for (const f of ['./', './index.html', './app.js', './app.css', './shared/prompt.js', './manifest.webmanifest', './pwa.js', './icons/icon-192.png'])
       assert.ok(assets.includes(f), `${f} in app shell`);
     for (const f of fs.readdirSync(PUB).filter(f => /\.(js|css|html)$/.test(f) && f !== 'sw.js')) assert.ok(assets.includes('./' + f), `every public/${f} precached`);
-    assert.ok(!assets.some(a => /404\.html|sw\.js|docs\/|\.nojekyll/.test(a)), 'no 404, sw.js, screenshots or .nojekyll');
+    assert.ok(!assets.some(a => /404\.html|^\.\/sw\.js$|docs\/|\.nojekyll/.test(a)), 'no 404, sw.js, screenshots or .nojekyll');
   });
 
   await test('build refuses output dirs that would wipe the repo or its sources', () => {

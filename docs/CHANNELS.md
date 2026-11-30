@@ -79,6 +79,7 @@ Agent Reach GitHub search also found several small hobby "scam checker" Telegram
 
 ### 5.1 Web Share Target (Android "Share to Scam Bunker")
 
+- **Status: built.** `share_target` in `public/manifest.webmanifest`, `public/share-sw.js` (loaded by `sw.js`), `public/share-target.js` and the `public/share-target/` fallback page; tests in `test/share-target.test.js`. Static (hosted) app only: the local server registers no service worker.
 - **Support** (MDN browser-compat-data via OpenPWA, verified 2026-10-20): Chrome Android 76+, Samsung Internet 12+, Chrome and Edge desktop 89+. **Not supported:** Safari (iOS and macOS), Firefox (Android and desktop), Android WebView. The app must be **installed** before it appears in the share sheet (Chrome docs).
 - **Where it helps:** sharing a link from a browser or Facebook, text from SMS apps, and screenshots or photos from the gallery (the most common case: "most scams arrive as screenshots", PRODUCT.md). Whether WhatsApp's own message menu offers *Share* for plain text varies by version; copy-paste remains the fallback [verify on devices].
 - **iOS fallback:** a "Paste from clipboard" button and the `#text=` deep link. An iOS Shortcut that opens the deep link is possible [verify].
