@@ -251,9 +251,9 @@
     (h.entities?.phones || []).slice(0, 1).forEach(p => add(`Search the number ${p}`, `https://www.google.com/search?q=${encodeURIComponent(`"${p}" scam`)}`, 'Other people often report scam numbers online.'));
     (h.entities?.wallets || []).slice(0, 1).forEach(w => add('See the wallet’s payments on a block explorer', w.explorer, 'Shows how much money this address has received.'));
     (h.entities?.handles || []).slice(0, 1).forEach(x => add(`Search for ${x}`, `https://www.google.com/search?q=${encodeURIComponent(`"${x}" scam`)}`, 'See whether others have reported this account.'));
-    const claim = String(c.text || '').replace(/https?:\S+/g, '').replace(/[#@]\w+/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/).sort((a, b) => b.length - a.length)[0];
     const minWords = root.DeduceHeuristics?.SHORT_INPUT_WORDS || 6, words = root.DeduceHeuristics?.wordCount || (s => String(s).split(/\s+/).filter(Boolean).length);
-    if (claim && words(claim) >= minWords && (v.verdict === 'Misleading / manipulated' || !['Scam', 'Likely scam'].includes(v.verdict))) add('Look for existing fact-checks of this claim', `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(short(claim, 90).replace(/…$/, ''))};hl=en`, 'Google Fact Check Explorer collects work by fact-checkers worldwide.');
+    const claim = String(c.text || '').replace(/https?:\S+/g, '').replace(/[#@]\w+/g, '').replace(/\s+/g, ' ').trim().split(/(?<=[.!?])\s/).filter(x => words(x) >= minWords).sort((a, b) => b.length - a.length)[0];
+    if (claim && (v.verdict === 'Misleading / manipulated' || !['Scam', 'Likely scam'].includes(v.verdict))) add('Look for existing fact-checks of this claim', `https://toolbox.google.com/factcheck/explorer/search/${encodeURIComponent(short(claim, 90).replace(/…$/, ''))};hl=en`, 'Google Fact Check Explorer collects work by fact-checkers worldwide.');
     return out;
   }
 

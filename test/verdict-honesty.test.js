@@ -94,4 +94,6 @@ assert.notStrictEqual(mum2.v.verdict, 'Insufficient evidence', 'short family-imp
 const shortClaim = check('ok. ok. ok. ok. ok. ok. ok.');
 assert(!shortClaim.checks.some(x => FACTCHECK.test(x.label)), 'short sentences: no fact-check');
 assert(benign.checks.some(x => FACTCHECK.test(x.label)), 'longer claims still get a fact-check');
+const mixed = check('Unquestionably extraordinary electromagnetic interconnectedness phenomena. The town will shut all its parks next week.');
+assert(mixed.checks.some(x => FACTCHECK.test(x.label) && /town%20will%20shut/.test(x.href)), 'a six-word sentence still gets the fact-check when a longer-by-characters short one is beside it');
 console.log('✓ item 2: threshold constant, identifiers and rule matches still judged');
