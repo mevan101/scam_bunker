@@ -652,8 +652,9 @@
       persist(c);
       if (sb.current === c && sb.renderAll) sb.renderAll();
     };
-    commit(analyse([]));
-    r.case = c; r.ages = [];
+    r.ages = r.ages || [];
+    commit(analyse(r.ages));
+    r.case = c;
     r.recommit = () => commit(analyse(r.ages));
   }
   // The person corrected the text read from the screenshot: check the image again with their text. It stays on the device.
