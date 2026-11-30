@@ -212,7 +212,7 @@ const PUBLIC = {
         for (const r of rows) {
           if (r.ambiguous) { excluded['ambiguous (card: exclude from headline metrics)']++; continue; }
           if (r.label === 'spam') { excluded['spam (ad from a real business; neither scam nor benign here)']++; continue; }
-          items.push(item('bulwark-tr', `${f}:${r.id}`, { idKey: `${f}:${r.id}`, text: r.text, label: r.label === 'fraud' ? 1 : 0, category: r.category, lang: f.startsWith('real') || /[çğıöşüİ]/i.test(r.text) ? 'tr' : 'en', public: true }));
+          items.push(item('bulwark-tr', `${f}:${r.id}`, { idKey: `${f}:${r.id}`, text: r.text, label: r.label === 'fraud' ? 1 : 0, category: r.category, lang: 'tr', public: true }));
         }
       }
       return { items, excluded };
