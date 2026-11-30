@@ -466,9 +466,9 @@
     return {
       step(text, frac) { msg.textContent = text; bar.hidden = false; note.hidden = false; cancel.hidden = false; bar.value = Math.round(100 * Math.max(0, Math.min(1, frac))); },
       info(text) { msg.textContent = text; },
-      done(text, found) {
+      done(text, found, reading) {
         b.dataset.state = 'done'; msg.textContent = text; bar.hidden = true; cancel.hidden = true;
-        b.querySelector('#im-found').innerHTML = found || '';
+        b.querySelector('#im-found').innerHTML = found || ''; b.reading = reading;
         if (!found && !text) b.hidden = true;
       },
       hide() { b.hidden = true; },
@@ -507,7 +507,7 @@
         }
         if (bmp.close) bmp.close();
       } catch (e) { r.notes.push('Could not read this image: ' + e.message); }
-      ui.done(summaryLine(r), foundHtml(r));
+      ui.done(summaryLine(r), foundHtml(r), r);
       if (active && active.file === file) active = null;
       if (r.cancelled) results.delete(file);
       last = r;
@@ -658,12 +658,13 @@
   }
   // The person corrected the text read from the screenshot: check the image again with their text. It stays on the device.
   document.addEventListener('click', e => {
-    const btn = e.target.closest && e.target.closest('[data-im-recheck]'), ta = $('#im-ocr-edit'); if (!btn || !last || !last.ocr || !ta) return;
-    last.ocr = { ...last.ocr, text: cleanOcr(ta.value), lines: null, edited: true };
-    last.notes = last.notes.map(n => /^Read \d+ words/.test(n) ? `Checked the text you corrected (${wordCount(last.ocr.text)} words) on this device.` : n);
-    // The corrected check replaces the last one, so the same image does not match itself in the case history.
-    const sb = SB(), cur = sb.current;
-    if (cur && cur.id && sb.store) sb.store.set('scambunker.cases', sb.store.get('scambunker.cases', []).filter(x => x.id !== cur.id));
+    const btn = e.target.closest && e.target.closest('[data-im-recheck]'), ta = $('#im-ocr-edit'), r = box && box.reading; if (!btn || !r || !r.ocr || !ta) return;
+    r.ocr = { ...r.ocr, text: cleanOcr(ta.value), lines: null, edited: true };
+    r.notes = r.notes.map(n => /^Read \d+ words/.test(n) ? `Checked the text you corrected (${wordCount(r.ocr.text)} words) on this device.` : n);
+    last = r;
+    // The corrected check replaces this image's last check, so the image does not match itself in the case history.
+    const sb = SB(), own = r.case && r.case.id;
+    if (own && sb.store) sb.store.set('scambunker.cases', sb.store.get('scambunker.cases', []).filter(x => x.id !== own));
     const simple = document.documentElement.dataset.mode === 'simple' && $('#s-go');
     (simple || $('#go'))?.click();
   });
