@@ -728,6 +728,19 @@
     return true;
   }
 
+  // Simple mode: a new or removed attachment makes the reading on screen stale, so it can no longer be corrected.
+  function watchSimpleFile() {
+    const sFile = $('#s-file'), sName = $('#s-file-name'); if (!sFile || !sName) return;
+    const stale = () => { if (box && box.reading) { box.hidden = true; box.reading = null; } };
+    let shown = sFile.hidden ? '' : sName.textContent;
+    $('#s-fileinput')?.addEventListener('change', stale);
+    sFile.closest('form')?.addEventListener('drop', stale);
+    new MutationObserver(() => {
+      const now = sFile.hidden ? '' : sName.textContent; if (now === shown) return;
+      shown = now; stale();
+    }).observe(sFile, { attributes: true, attributeFilter: ['hidden'], childList: true, subtree: true, characterData: true });
+  }
+
   // ---------- Investigator intake form (and shells without registerIntake): read the dropped image, fill the form ----------
   function watchForm() {
     if (mode.form) return;
@@ -760,7 +773,7 @@
   }
 
   // The shell may add registerIntake while it starts up, so try now and again on sb:ready.
-  register(); watchForm();
+  register(); watchForm(); watchSimpleFile();
   document.addEventListener('sb:ready', () => setTimeout(register, 0), { once: true });
   API.adapters = ADAPTERS; API.process = process; API.mode = mode;
 })();
