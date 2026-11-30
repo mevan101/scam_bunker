@@ -55,7 +55,7 @@
   function verdictCopy(v, c) {
     const base = VERDICTS[v.verdict] || { tone: 'info', title: v.verdict || t('verdict.checked') };
     const sch = scheme(v.category) || scheme(c?.heuristics?.category);
-    const weak = base.tone === 'ok' && (c?.heuristics?.hits || []).length > 0; // a rule fired, but below the warning line
+    const weak = base.tone === 'ok' && (c?.heuristics?.hits || []).length > 0; // a rule fired (maybe a strong one), but the score stays below the warning line
     const sub = {
       danger: (sch ? t('sub.matches', { scheme: sch }) + ' ' : '') + t('sub.danger'),
       warn: v.verdict === 'Suspicious' ? (sch ? t('sub.signsOf', { scheme: sch }) + ' ' : '') + t('sub.suspicious')
@@ -64,11 +64,11 @@
         : v.verdict === 'AI-generated content' ? t('sub.ai')
         : v.verdict === 'Edited image' ? t('sub.edited')
         : t('sub.warn'),
-      ok: weak ? t('sub.okWeak') : t('sub.ok'),
+      ok: weak ? t('sub.okSome') : t('sub.ok'),
       info: t('sub.info'),
     }[base.tone];
     const rw = riskWord(v.risk);
-    return { tone: base.tone, toneWord: toneWord(base.tone), title: weak ? t('verdict.weak') : base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
+    return { tone: base.tone, toneWord: toneWord(base.tone), title: weak ? t('verdict.some') : base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
   }
 
   // Plain reasons, strongest first, each quoting the exact words or detail it is about.
