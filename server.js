@@ -256,4 +256,5 @@ detectProvider().then(() => server.listen(PORT, HOST, () => {
   console.log(`  Agent team: ${provider.kind === 'none' ? 'off: install Ollama, or set ANTHROPIC_API_KEY / LLM_BASE_URL (claude.ai handoff still works)' : provider.label + (provider.vision ? ' · vision' : '')}`);
   if (DEV) console.log('  Dev mode: live reload on — edit files under public/ and the page refreshes itself');
   console.log(`  Firecrawl: ${FIRECRAWL_KEY ? 'ON' : 'off (optional)'}`);
+  if (process.env.TELEGRAM_BOT_TOKEN) require('./bots/telegram').start(); // optional Telegram checker (outbound long polling only)
 }));

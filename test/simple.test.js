@@ -1,7 +1,7 @@
 // Simple mode: plain-language answers and intake selection (public/simple.js pure helpers). Run: npm test
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
-for (const f of ['public/scam.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
 const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple;
 assert(S, 'simple.js exports window.ScamBunkerSimple');
 

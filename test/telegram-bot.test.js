@@ -1,0 +1,217 @@
+// Telegram checker (bots/telegram/): mocked Bot API, no network. Run: npm test
+const assert = require('assert');
+const { createBot, rateLimiter } = require('../bots/telegram/bot');
+const { createEngine, pickLang, mask } = require('../bots/telegram/engine');
+const { countryFor } = require('../bots/telegram/reporting');
+
+const TOKEN = '123456:TEST-token-not-real-aaaaaaaaaaaaaaaa';
+const engine = createEngine({ appUrl: 'https://example.test/scam_bunker/' });
+const ME = { id: 999, is_bot: true, username: 'TestCheckerBot' };
+
+// Invented messages only.
+const BN_SCAM = 'আপনার বিকাশ একাউন্ট বন্ধ হয়ে যাবে। এখনই আপনার পিন নম্বর দিন। ওটিপি কোড 482913 পাঠান।';
+const EN_SCAM = 'ALERT: Your account has been suspended. Verify your identity and confirm your card details immediately: http://examplebank.com.secure-verify-account.top/signin';
+
+// A fake Bot API: answers getUpdates from a queue and records every other call.
+function mockApi(batches = []) {
+  const calls = [];
+  const fetch = async (url, init) => {
+    const method = url.split('/').pop(), body = JSON.parse(init.body || '{}');
+    calls.push({ url, method, body });
+    if (method === 'getMe') return { json: async () => ({ ok: true, result: ME }) };
+    if (method === 'getUpdates') {
+      if (!batches.length) await new Promise(r => setTimeout(r, 5)); // an idle long poll: yield like a real one
+      const next = batches.shift();
+      if (next instanceof Error) throw next;
+      if (next && next.ok === false) return { json: async () => next };
+      return { json: async () => ({ ok: true, result: next || [] }) };
+    }
+    return { json: async () => ({ ok: true, result: { message_id: 1 } }) };
+  };
+  return { fetch, calls, sent: () => calls.filter(c => c.method === 'sendMessage').map(c => c.body) };
+}
+const silent = { lines: [], log(...a) { this.lines.push(a.join(' ')); }, error(...a) { this.lines.push(a.join(' ')); } };
+const msg = (id, text, extra = {}) => ({ update_id: id, message: { message_id: id, date: 0, chat: { id: 4242, type: 'private' }, from: { id: 4242, is_bot: false, first_name: 'Zorvexa', language_code: 'en' }, text, ...extra } });
+function bot(batches, opts = {}) {
+  const api = mockApi(batches);
+  const b = createBot({ token: TOKEN, fetch: api.fetch, engine, log: silent, sleep: async () => { }, ...opts });
+  b.me = ME;
+  return { b, api };
+}
+
+const tests = [];
+const test = (name, fn) => tests.push([name, fn]);
+
+test('Bangla getUpdates input gets a Bangla verdict, at most three reasons and an app link', async () => {
+  const { b, api } = bot([[msg(1, BN_SCAM, { from: { id: 1, is_bot: false, first_name: 'T', language_code: 'bn' } })]]);
+  await b.pollOnce();
+  const [r] = api.sent();
+  assert.ok(r, 'a reply was sent');
+  assert.strictEqual(r.chat_id, 4242);
+  assert.match(r.text, /^বিপদ: এটা (প্রায় নিশ্চিতভাবেই )?প্রতারণা/);
+  assert.match(r.text, /কেন এমন মনে হচ্ছে/);
+  assert.match(r.text, /এখন কী করবেন/);
+  const reasons = r.text.split('\n').filter(l => /^\d+\. /.test(l));
+  assert.ok(reasons.length >= 1 && reasons.length <= 3, `1-3 reasons, got ${reasons.length}`);
+  assert.ok(r.text.includes('https://example.test/scam_bunker/'), 'app link');
+  assert.match(r.text, /বাংলাদেশ-এ কোথায় জানাবেন[\s\S]*999[\s\S]*16247/, 'Bangladesh reporting routes');
+  assert.ok(!r.text.includes('482913'), 'the code in the message is not echoed');
+  assert.deepStrictEqual(r.link_preview_options, { is_disabled: true });
+  assert.strictEqual(r.reply_parameters.message_id, 1);
+  assert.strictEqual(b.offset, 2, 'offset moves past the update');
+});
+
+test('English scam: plain answer, reasons, what to do, country routes from the language tag', async () => {
+  const { b, api } = bot([[msg(5, EN_SCAM, { from: { id: 2, is_bot: false, first_name: 'T', language_code: 'en-GB' } })]]);
+  await b.pollOnce();
+  const t = api.sent()[0].text;
+  assert.match(t, /^Danger: This (is very likely|looks like) a scam/);
+  assert.match(t, /Why we think so\n1\. /);
+  assert.match(t, /What to do now\n• Don’t send money/);
+  assert.match(t, /Report it in the United Kingdom\n• Report Fraud/);
+  assert.ok(!/ask Claude/.test(t), 'no web-only advice');
+  assert.ok(t.length < 4096);
+});
+
+test('a forwarded Bangla message keeps an English user\'s language; hidden text links are analysed', async () => {
+  const fwd = msg(6, 'অভিনন্দন! আপনি পুরস্কার জিতেছেন। এখানে ক্লিক করুন', { forward_origin: { type: 'hidden_user', sender_user_name: 'X', date: 0 }, entities: [{ type: 'text_link', offset: 0, length: 5, url: 'http://192.0.2.7/claim-prize-login' }] });
+  const { b, api } = bot([[fwd]]);
+  await b.pollOnce();
+  const t = api.sent()[0].text;
+  assert.match(t, /^(Danger|Warning|Looks OK|Not sure): /, 'answered in English');
+  assert.match(t, /192\.0\.2\.7|IP address/, 'the hidden link was checked');
+  assert.strictEqual(pickLang({ languageCode: '', text: BN_SCAM }), 'bn');
+  assert.strictEqual(pickLang({ languageCode: 'en', text: BN_SCAM, forwarded: true }), 'en');
+  assert.strictEqual(pickLang({ languageCode: 'en', text: BN_SCAM }), 'bn', 'typing Bangla yourself gets Bangla');
+});
+
+test('/start (and /privacy) returns the privacy notice in the user\'s language', async () => {
+  const { b, api } = bot([[msg(10, '/start'), msg(11, '/privacy', { from: { id: 3, is_bot: false, first_name: 'T', language_code: 'bn' } })]]);
+  await b.pollOnce();
+  const [en, bn] = api.sent();
+  assert.match(en.text, /Telegram and the computer running this bot can see what you send/);
+  assert.match(en.text, /Nothing is saved and nothing is sent to anyone else/);
+  assert.match(en.text, /never send your PIN, OTP, passwords/);
+  assert.ok(en.text.includes('https://example.test/scam_bunker/'));
+  assert.match(bn.text, /গোপনীয়তা: .*কিছুই সংরক্ষণ করা হয় না/);
+});
+
+test('/report shows routes for a chosen country; /help lists the commands', async () => {
+  const { b, api } = bot([[msg(12, '/report IN'), msg(13, '/report'), msg(14, '/help')]]);
+  await b.pollOnce();
+  const [inR, none, help] = api.sent().map(s => s.text);
+  assert.match(inR, /Report it in India[\s\S]*cybercrime\.gov\.in[\s\S]*1930/);
+  assert.match(none, /econsumer\.gov[\s\S]*\/report with its code: US, UK, IN, BD, EU/);
+  assert.match(help, /\/report[\s\S]*\/privacy/);
+  assert.strictEqual(countryFor('pt-br', ''), null);
+  assert.strictEqual(countryFor('de-DE', ''), 'EU');
+  assert.strictEqual(countryFor('en', 'bd'), 'BD', 'operator default');
+  assert.strictEqual(countryFor('bn', ''), 'BD');
+});
+
+test('the 21st message in a minute is ignored (one "please wait" first)', async () => {
+  let t = 1e6;
+  const batch = Array.from({ length: 23 }, (_, i) => msg(100 + i, 'Hello, is the meeting still at 3pm?'));
+  const { b, api } = bot([batch], { now: () => t });
+  await b.pollOnce();
+  const sent = api.sent();
+  assert.strictEqual(sent.length, 21, '20 answers + 1 notice');
+  assert.match(sent[20].text, /wait a minute/);
+  assert.strictEqual(b.stats.limited, 3);
+  t += 61e3;
+  const l = rateLimiter({ max: 2, now: () => t });
+  assert.deepStrictEqual(['a', 'a', 'a', 'a', 'b'].map(k => l.allow(k)), ['ok', 'ok', 'notify', 'drop', 'ok']);
+  t += 61e3; l.allow('c');
+  assert.strictEqual(l.size(), 1, 'old chats are forgotten');
+});
+
+test('photos and empty messages get the app link, and no file is downloaded', async () => {
+  const { b, api } = bot([[msg(30, undefined, { photo: [{ file_id: 'F', width: 1, height: 1 }] }), msg(31, '   ')]]);
+  await b.pollOnce();
+  const [photo, empty] = api.sent().map(s => s.text);
+  assert.match(photo, /did not open this file[\s\S]*https:\/\/example\.test\/scam_bunker\//);
+  assert.match(empty, /Send me the text or link/);
+  assert.ok(!api.calls.some(c => /getFile/.test(c.method)), 'never calls getFile');
+});
+
+test('groups: only commands, mentions and replies; /check in reply checks the replied-to message', async () => {
+  const group = (id, text, extra) => msg(id, text, { chat: { id: -100, type: 'supergroup' }, ...extra });
+  const replied = { message_id: 40, chat: { id: -100, type: 'supergroup' }, from: { id: 7, is_bot: false, first_name: 'S' }, text: EN_SCAM };
+  const { b, api } = bot([[group(41, EN_SCAM), group(42, '/check', { reply_to_message: replied }), group(43, '/check@OtherBot', { reply_to_message: replied }), group(44, '@TestCheckerBot', { reply_to_message: replied })]]);
+  await b.pollOnce();
+  const sent = api.sent();
+  assert.strictEqual(sent.length, 2, 'plain group chatter and other bots\' commands are ignored');
+  assert.ok(sent.every(s => /^Danger: /.test(s.text)));
+});
+
+test('logs never contain message text, names, chat ids or the token', async () => {
+  silent.lines.length = 0;
+  const orig = console.log, origErr = console.error, seen = [];
+  console.log = (...a) => seen.push(a.join(' ')); console.error = (...a) => seen.push(a.join(' '));
+  try {
+    const api = mockApi([[msg(50, EN_SCAM), msg(51, BN_SCAM)], new TypeError('fetch failed'), []]);
+    const b = createBot({ token: TOKEN, fetch: api.fetch, engine, sleep: async () => { } }); // default logger = console
+    const run = b.start();
+    await new Promise(r => setTimeout(r, 50)); b.stop(); await run;
+    assert.ok(api.sent().length === 2);
+  } finally { console.log = orig; console.error = origErr; }
+  const all = seen.join('\n');
+  assert.match(all, /Telegram checker: on as @TestCheckerBot/);
+  for (const bad of ['suspended', 'বিকাশ', '4242', 'Zorvexa', TOKEN, '123456']) assert.ok(!all.includes(bad), `log leaks ${bad}`);
+});
+
+test('network errors back off and polling continues; a rejected token stops cleanly', async () => {
+  const waits = [];
+  const api = mockApi([new TypeError('fetch failed'), new TypeError('fetch failed'), { ok: false, error_code: 429, description: 'Too Many Requests', parameters: { retry_after: 7 } }, [msg(60, 'hi there')]]);
+  let b;
+  b = createBot({ token: TOKEN, fetch: api.fetch, engine, log: silent, sleep: async ms => { waits.push(ms); if (waits.length > 4) b.stop(); } });
+  const done = b.start();
+  for (let i = 0; i < 50 && !api.sent().length; i++) await new Promise(r => setTimeout(r, 5));
+  b.stop(); await done;
+  assert.deepStrictEqual(waits.slice(0, 3), [1000, 2000, 7000], 'exponential backoff, then Telegram\'s retry_after');
+  assert.strictEqual(api.sent().length, 1, 'the next batch is still answered');
+  const bad = { fetch: async u => ({ json: async () => (/getMe$/.test(u) ? { ok: false, error_code: 401, description: 'Unauthorized' } : { ok: true, result: [] }) }) };
+  silent.lines.length = 0;
+  await createBot({ token: TOKEN, fetch: bad.fetch, engine, log: silent, sleep: async () => { } }).start();
+  assert.match(silent.lines.join('\n'), /TELEGRAM_BOT_TOKEN was rejected/);
+  assert.throws(() => createBot({ token: '', engine }), /TELEGRAM_BOT_TOKEN/);
+});
+
+test('one failing message does not stop the batch', async () => {
+  const { b, api } = bot([[msg(70, 'first'), msg(71, 'second')]]);
+  let n = 0; const real = api.fetch;
+  b.call; // calls go through the mocked fetch
+  const flaky = createBot({ token: TOKEN, engine, log: silent, sleep: async () => { }, fetch: async (u, i) => (/sendMessage$/.test(u) && n++ === 0 ? Promise.reject(new TypeError('fetch failed')) : real(u, i)) });
+  flaky.me = ME;
+  await flaky.pollOnce();
+  assert.strictEqual(api.sent().length, 1);
+  assert.strictEqual(flaky.stats.errors, 1);
+});
+
+test('quotes mask codes and card numbers; replies stay under Telegram\'s limit', () => {
+  assert.strictEqual(mask('code 482913 now'), 'code •••••• now');
+  assert.strictEqual(mask('call 01712345678'), 'call 01712345678', 'phone numbers stay visible');
+  assert.strictEqual(mask('card 4111111111111111'), 'card ••••••');
+  const long = engine.check({ text: (EN_SCAM + ' ').repeat(60), languageCode: 'en' });
+  assert.ok(long.reply.length <= 4000 && /checked the first 4096 characters/.test(long.reply));
+});
+
+test('the web app and the bot share one wording implementation', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm');
+  const ctx = { window: {}, URL }; vm.createContext(ctx);
+  for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+  assert.strictEqual(ctx.window.ScamBunkerSimple.verdictCopy, ctx.window.ScamBunkerPlain.verdictCopy);
+  const html = fs.readFileSync(path.join(__dirname, '..', 'public/index.html'), 'utf8');
+  assert.ok(html.indexOf('shared/plain-words.js') < html.indexOf('"simple.js"'), 'index.html loads the shared wording before simple.js');
+  const bn = require('../public/shared/plain-words-bn.js'), P = ctx.window.ScamBunkerPlain;
+  for (const k of Object.keys(P.PLAIN)) assert.ok(bn[`plain.${k}`], `Bangla for plain.${k}`);
+  for (const k of Object.keys(P.VERDICTS)) assert.ok(bn[`verdict.${P.slug(k)}`], `Bangla for verdict ${k}`);
+});
+
+(async () => {
+  let failed = 0;
+  for (const [name, fn] of tests) {
+    try { await fn(); console.log(`✓ ${name}`); } catch (e) { failed++; console.error(`✗ ${name}\n  ${e.stack}`); }
+  }
+  if (failed) { console.error(`${failed} Telegram bot test(s) failed`); process.exit(1); }
+})();
