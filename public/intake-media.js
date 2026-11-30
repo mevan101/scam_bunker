@@ -695,6 +695,8 @@
     if (r.via === 'adapter' ? r.consumed : !(c.imagePreview && c.imagePreview === r.previewSrc)) return;
     // A screenshot or QR image is readable private content: keep its pixels out of the AI agents' case (imageData).
     if (c.forensics && c.forensics.visionData && ((r.screenshot && r.screenshot.isScreenshot) || r.qr.length)) delete c.forensics.visionData;
+    // Check again replaces this case, even when the corrected text was cleared and there is nothing to add.
+    r.case = c;
     if (!(r.qr.length || (r.ocr && r.ocr.text))) return;
     r.consumed = true;
     try { applyToCase(c, r); } catch (err) { console.debug('intake-media: could not add reasons', err); }
