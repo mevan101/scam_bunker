@@ -41,7 +41,7 @@ function create({ fetchImpl = (...a) => root.fetch(...a), rdapMax = 8, rdapWindo
   const waybackLimit = core.rateLimiter(10, 10000);
 
   const domain = body => core.domainLookup(body, { getJson, slot: rdapSlot, cached });
-  const wallet = body => core.walletLookup(body, { getJson, cached, noKeyNote: 'Ethereum lookups need an Etherscan API key, so they run in the local app only. Open the explorer link instead.' });
+  const wallet = body => core.walletLookup(body, { getJson, cached, noKeyNote: 'Ethereum balances need an Etherscan API key. Open the explorer link to see this wallet.' });
 
   async function wayback(url) {
     try {
@@ -70,7 +70,7 @@ function create({ fetchImpl = (...a) => root.fetch(...a), rdapMax = 8, rdapWindo
     catch (e) { throw localOnly(e && e.name === 'TimeoutError' ? `${host(url)} timed out` : `${host(url)} does not allow other websites to load this file (no CORS headers)`); }
     if (!r.ok) throw localOnly(`${host(url)} answered HTTP ${r.status}`);
     const type = (r.headers.get('content-type') || '').split(';')[0].trim();
-    if (!/^image\//.test(type)) throw localOnly(/html|xml/.test(type) ? 'This is a web page. Reading its preview image and publish date needs the local app' : `Not an image (${type || 'unknown type'})`);
+    if (!/^image\//.test(type)) throw localOnly(/html|xml/.test(type) ? 'This is a web page, not an image. Open it, right-click the picture and copy its image address' : `Not an image (${type || 'unknown type'})`);
     const blob = await r.blob();
     if (blob.size > IMAGE_MAX) throw localOnly('The image is larger than 15 MB');
     return { url, finalUrl: r.url || url, redirects: [], contentType: type, size: blob.size, lastModified: pcore.httpDate(r.headers.get('last-modified')), archiveOrigLastModified: null, blob, direct: true };

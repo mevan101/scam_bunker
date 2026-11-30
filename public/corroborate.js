@@ -3,8 +3,8 @@
 // Certificate transparency (crt.sh), historical weather (Open-Meteo) and the ScamSniffer phishing list are fetched by
 // server/corroborate.js, only when the investigator presses the button for that lookup. In static mode (GitHub Pages, no
 // /api) the browser calls Open-Meteo and the ScamSniffer list on GitHub directly (both CORS-enabled, no key). crt.sh is
-// not: its frequent timeout / 502 responses carry no CORS header, so a browser cannot read them and the web version
-// shows a "local app" state with a manual crt.sh link instead. Parsing and validation are shared with the server through
+// not: its frequent timeout / 502 responses carry no CORS header, so a browser cannot read them. The web version
+// hides the button and lists crt.sh in the bottom-of-page line instead. Parsing and validation are shared with the server through
 // public/shared/corroborate-core.js, so both paths return the same result.
 // Pure functions are exported on window.ScamBunkerCorroborate and unit-tested in test/corroborate.test.js.
 (function () {
@@ -138,7 +138,7 @@
     const f = st.form || (st.form = { ...d, domain: d.domains[0] || '', claim: '', bearing: '', ratio: '', country: SB.store.get('sb-corroborate-country', RR.currentCountry(localStore()) === RR.NONE ? 'BD' : RR.currentCountry(localStore())), platformSel: d.platform });
     const countries = Object.entries(ROUTES.countries).map(([k, v]) => [k, v.name]);
     p.innerHTML = `
-      <p class="callout">Each check is a <b>lead, not a verdict</b>. Nothing leaves your machine until you press a lookup button; sun position is computed locally. Examples here are invented.${isStatic() ? ' <b>Web version:</b> there is no Scam Bunker server here, so weather, certificate and phishing-list lookups go straight from your browser to Open-Meteo and GitHub (ScamSniffer list); the crt.sh certificate summary needs the local app.' : ''}</p>
+      <p class="callout">Each check is a <b>lead, not a verdict</b>. Nothing leaves your machine until you press a lookup button; sun position is computed locally. Examples here are invented.${isStatic() ? ' <b>Web version:</b> there is no Scam Bunker server here, so weather, certificate and phishing-list lookups go straight from your browser to Open-Meteo and GitHub (ScamSniffer list).' : ''}</p>
       <h3 id="cor-sun-h">Sun &amp; shadows <span class="tag">local · NOAA algorithm</span></h3>
       <div class="grid2">
         <label class="field"><span>Date (local)</span><input id="cor-date" type="date" value="${esc(f.date)}"></label>
@@ -163,7 +163,7 @@
       <h3 id="cor-dom-h">Domain checks</h3>
       <label class="field"><span>Domain</span><input id="cor-domain" list="cor-domains" value="${esc(f.domain)}" placeholder="example-shop.invalid" autocomplete="off" spellcheck="false"></label>
       <datalist id="cor-domains">${d.domains.map(h => `<option value="${esc(h)}">`).join('')}</datalist>
-      <div class="row"><button class="primary sm" id="cor-crt-run" type="button">Certificate first seen (crt.sh)</button>
+      <div class="row">${isStatic() ? '' : '<button class="primary sm" id="cor-crt-run" type="button">Certificate first seen (crt.sh)</button>'}
         <button class="ghost sm" id="cor-ss-run" type="button">Check ScamSniffer phishing list</button></div>
       <p class="muted">Registration age (RDAP) lives in the Subjects module.</p>
       <div id="cor-dom-out" aria-live="polite">${st.domHtml || ''}</div>
@@ -289,11 +289,7 @@
   async function runCrt(c) {
     const f = readForm(c), st = c.corroborate;
     if (!f.domain) { st.domHtml = errBox('Enter a domain.'); return render(c); }
-    if (isStatic()) {
-      let d; try { d = K.normalizeDomain(f.domain); } catch (e) { st.domHtml = errBox(e.message); return render(c); }
-      st.domHtml = `<div class="callout" role="status"><p><b>Certificate history needs the local app.</b> crt.sh does not allow browser requests from other sites when it is slow or failing (which is often), so the web version cannot query it reliably. Run Scam Bunker locally (<code>npm start</code>) for the automatic summary, or open crt.sh yourself and note the earliest <i>Not Before</i> date.</p><p>${ext(`https://crt.sh/?q=${encodeURIComponent(d)}`, `Search crt.sh for ${d}`)}</p></div>`;
-      return render(c);
-    }
+    if (isStatic()) return; // crt.sh is not offered in the web version (the button is not rendered)
     st.domHtml = '<p class="muted">Querying crt.sh (can take up to 20 s)…</p>'; render(c);
     try {
       const r = await lookup('crtsh', { domain: f.domain });
