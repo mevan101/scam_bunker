@@ -619,6 +619,7 @@
   async function vision(c, i) {
     const fr = c.video.frames[i]; c.video.vision = c.video.vision || {};
     if (SB.isStatic && SB.isStatic()) { c.video.vision[i] = 'The vision agent needs the local app with an AI provider. Download this frame and attach it in “Investigate with Claude” instead.'; render(c); return; }
+    const before = c.video.vision[i];
     c.video.vision[i] = 'The vision agent is examining this frame…'; render(c);
     try {
       let body = { persona: c.persona, platform: c.platform, url: c.url, text: `${c.text || ''}\n\n[Keyframe at ${fmtT(fr.t)} of a ${c.video.container} video. Examine the frame visually.]`.trim(), video: summarize(c.video) };
@@ -626,7 +627,7 @@
       const s = SB.server ? SB.server() : {}, X = window.ScamBunkerHandoff;
       if (!s.local) {
         const o = X && X.consent ? await X.consent({ case: c, to: s.provider || 'the AI provider', extra: ['This video frame (the picture itself)'], build: async ({ redact }) => JSON.stringify(redact ? X.redactDeep(body) : body, null, 2) }) : null;
-        if (!o) { c.video.vision[i] = 'Nothing was sent.'; render(c); return; }
+        if (!o) { if (before === undefined) delete c.video.vision[i]; else c.video.vision[i] = before; render(c); SB.toast?.('Nothing was sent.'); return; }
         if (o.redact) body = X.redactDeep(body);
       }
       const r = await SB.post('/api/agent', { agent: 'forensics', case: { ...body, imageData: fr.vision } });
