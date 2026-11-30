@@ -49,7 +49,8 @@
     const actions = actionsOf(active);
     // An AI-generated parent makes the whole picture AI-made; an AI-generated component placed into it is an AI edit.
     const inherited = (active.ingredients || []).filter(i => i.active_manifest && store.manifests[i.active_manifest])
-      .flatMap(i => actionsOf(store.manifests[i.active_manifest]).filter(a => a.ai).map(a => i.relationship === 'parentOf' ? a : { ...a, ai: 'edited' }));
+      .flatMap(i => { const m = store.manifests[i.active_manifest], ms = m.signature_info || {};
+        return actionsOf(m).filter(a => a.ai).map(a => ({ ...a, ai: i.relationship === 'parentOf' ? a.ai : 'edited', signer: ms.common_name || ms.issuer || '', generator: generatorOf(m) })); });
     const own = kind => actions.find(a => a.ai === kind), parent = kind => !deltas.length && inherited.find(a => a.ai === kind);
     const ai = own('generated') || parent('generated') || own('edited') || parent('edited') || null;
     return {
@@ -57,7 +58,7 @@
       signer: sig.common_name || sig.issuer || '', issuer: sig.issuer || '', signedAt: sig.time || '', alg: sig.alg || '', serial: sig.cert_serial_number || '',
       generator: generatorOf(active), title: active.title || '', format: active.format || '',
       actions, inheritedAi: ai && !actions.includes(ai) ? ai : null,
-      ai: ai ? ai.ai : '', aiAgent: ai ? (ai.agent || generatorOf(active)) : '', aiSourceType: ai ? ai.sourceType : '',
+      ai: ai ? ai.ai : '', aiAgent: ai ? (ai.agent || (ai.generator ?? generatorOf(active))) : '', aiSigner: ai && ai.signer !== undefined ? ai.signer : (sig.common_name || sig.issuer || ''), aiSourceType: ai ? ai.sourceType : '',
       failures, tamper: failures.some(c => TAMPER.test(c)), ingredientFailures: [...new Set(deltas)],
       successes: codes(am.success), informational: codes(am.informational),
       ingredients: (active.ingredients || []).length, manifests: Object.keys(store.manifests).length,
@@ -85,7 +86,7 @@
     return { line, simple: { weight: s.ai === 'generated' ? 'proof' : s.ai ? 'strong' : 'info', quote: s.ai ? '' : (s.generator || ''), text: plain },
       limitation: `Content Credentials validated on this device (signature and file hashes match), ${trust}.`,
       obs: s.ai ? null : { fact: 'Content Credentials (validated)', inference: `Signed by ${by}${s.generator ? ` using ${s.generator}` : ''}; the file has not changed since signing. It ${what}. This shows who signed it, not that the content is true.`, weight: 'moderate', source: 'content credentials', provenance: true },
-      signal: s.ai ? { label: `Validated Content Credentials: signed ${s.ai === 'generated' ? 'AI-generation' : 'AI-edit'} assertion (${s.aiSourceType}) by ${s.signer || 'unnamed signer'}${s.aiAgent ? `, ${s.aiAgent}` : ''}`, strength: s.ai === 'generated' ? 'proof' : 'strong', c2pa: true } : null };
+      signal: s.ai ? { label: `Validated Content Credentials: signed ${s.ai === 'generated' ? 'AI-generation' : 'AI-edit'} assertion (${s.aiSourceType}) by ${s.aiSigner || 'unnamed signer'}${s.aiAgent ? `, ${s.aiAgent}` : ''}`, strength: s.ai === 'generated' ? 'proof' : 'strong', c2pa: true } : null };
   }
 
   // Fold a validation result into the forensics report before the local verdict is computed.

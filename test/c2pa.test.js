@@ -76,6 +76,10 @@ test('c2pa: an AI-generated component placed into a photo is an AI edit, an AI p
   const s = C.summarise(edited);
   assert.strictEqual(s.ai, 'generated', 'an AI edit of an AI-generated parent is still AI generation');
   assert(s.inheritedAi);
+  const sig = (ai.signature_info || {}).common_name || (ai.signature_info || {}).issuer;
+  assert.strictEqual(s.aiSigner, sig, 'the generation is credited to whoever signed it, not the editor');
+  assert(!C.describe(s).signal.label.includes('Invented Signer'));
+  assert(!s.aiAgent.includes('Invented Editor'));
 });
 
 test('c2pa: an AI label inside failed credentials is downgraded from proof', () => {
