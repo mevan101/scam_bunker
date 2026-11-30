@@ -36,6 +36,7 @@ for (const k of ['Order #20241126103 has been dispatched.', 'Sent 2026-03-14 10:
 assert.strictEqual(X.redactText('On 2026-03-14 07700 900123 called'), `On 2026-03-14 ${X.PH.phone} called`, 'date kept, number after it removed');
 for (const leak of ['Phone #07700900126', 'call 44-20-7946-0018 now', 'Tel: 12-03-2026-7']) assert(!/\d{4}/.test(X.redactText(leak).replace(/2026/, '')), `removed: ${leak} → ${X.redactText(leak)}`);
 for (const leak of ['https://signal.me/#p/+447700900127', 'https://t.me/+447700900128', 'Order #20241126103\n07700 900129', 'Order #20241126103 07700 900129']) assert(!/90012[789]/.test(X.redactText(leak)), `removed: ${leak} → ${X.redactText(leak)}`);
+for (const leak of ['my new number #07700900131', 'Text me #07700900131', 'WhatsApp #07700900131']) assert(!/900131/.test(X.redactText(leak)), `unlabelled # number removed: ${leak}`);
 for (const sp of ['\u00a0', '\u202f', '\u2009']) assert(!/900130/.test(X.redactText(`Call 07700${sp}900130`)), 'phone with a non-breaking or thin space removed');
 assert(X.redactText('Order #20241126103 07700 900129').startsWith('Order #20241126103 '), 'order ID kept beside a removed number');
 for (const k of ['Tracking number #20241126103', 'https://t.me/+AbC123defGhi', 'https://t.me/examplechannel']) assert.strictEqual(X.redactText(k), k, `kept: ${k}`);
