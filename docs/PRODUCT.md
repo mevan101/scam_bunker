@@ -90,7 +90,7 @@ Scam Bunker uses three layers and combines them into one verdict. Accuracy is **
 
 1. **Rules** (`public/scam.js`): instant, explainable, always on.
 2. **On-device AI** (`public/ai-local.js`): small open models running in the browser with transformers.js / WebGPU, downloaded once from a CDN, then cached. Nothing about the case leaves the device. Default: a small scam/phishing text classifier (English + Bangla). Optional, opt-in: a small instruct LLM that writes the plain-language explanation.
-3. **Cloud models** (`public/ai-cloud.js`, plus the existing server provider layer): free-tier providers (Gemini, Groq, OpenRouter free models, Cerebras, Mistral, Cloudflare Workers AI, GitHub Models) or local Ollama, with the user's own key. Keys live only in this browser (localStorage, try/catch). **Off by default; each provider needs an explicit opt-in that shows what will be sent and the provider's data policy.**
+3. **Cloud models** (`public/ai-cloud.js`, plus the existing server provider layer): free-tier providers (Gemini, Groq, OpenRouter free models, Cerebras, Mistral, Cloudflare Workers AI) or local Ollama (GitHub Models was retired in July 2026; free Hugging Face accounts no longer include inference credits — see docs/LANDSCAPE.md), with the user's own key. Keys live only in this browser (localStorage, try/catch). **Off by default; each provider needs an explicit opt-in that shows what will be sent and the provider's data policy.** Be specific: for example, Gemini's free tier may use prompts for training and human review outside the EEA, UK and Switzerland (including Bangladesh), while Groq keeps no data by default.
 
 ### Provider contract (`public/ai.js` owns the registry)
 
@@ -105,6 +105,7 @@ ScamBunker.ai.register({
 ScamBunker.ai.list(); ScamBunker.ai.best('classify'); // the registry picks available providers
 ```
 
-- The ensemble (`public/ai.js`) combines the rule score with classifier probabilities using weights produced by the benchmark (`public/shared/ensemble-weights.json`). The rule engine stays the explanation of record: AI signals appear as clearly labelled extra reasons ("An on-device AI model rates this 92% likely to be a scam"), never as the only reason for a "scam" verdict.
+- The ensemble (`public/ai.js`) combines the rule score with classifier probabilities using weights produced by the benchmark (`public/shared/ensemble-weights.json`). The rule engine stays the explanation of record: AI signals appear as clearly labelled extra reasons, worded as a **strength band calibrated on the benchmark** ("An on-device AI model also found strong signs of a scam"), never as a raw percentage (uncalibrated model scores are not probabilities) and never as the only reason for a "scam" verdict. Show a percentage only once calibration on the benchmark supports it, and say what it means.
+- **AI-generated-image detectors are not a verdict signal.** Public benchmarks show they fail on real-world images; at most show them in Investigator mode as a weak, clearly caveated hint.
 - Simple mode shows a quiet "AI check: on this device" line; Investigator mode shows each layer's score and model name.
 - Static mode (GitHub Pages) supports on-device AI and browser-direct cloud providers; server mode can additionally use the server's provider layer.
