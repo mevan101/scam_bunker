@@ -547,5 +547,6 @@
   "osint.age.line.days": "{site} নিবন্ধিত হয়েছে {date} তারিখে (এই যাচাইয়ের {n} দিন আগে)",
   "osint.age.line.part.nodate": "{site} হলো {parent}-এর অংশ; তার সর্বজনীন নিবন্ধন রেকর্ড আছে, কিন্তু কবে বানানো তা লেখা নেই",
   "osint.age.line.part.date": "{site} হলো {parent}-এর অংশ, যা নিবন্ধিত হয়েছে {date} তারিখে",
-  "osint.age.line.part.days": "{site} হলো {parent}-এর অংশ, যা নিবন্ধিত হয়েছে {date} তারিখে (এই যাচাইয়ের {n} দিন আগে)"
+  "osint.age.line.part.days": "{site} হলো {parent}-এর অংশ, যা নিবন্ধিত হয়েছে {date} তারিখে (এই যাচাইয়ের {n} দিন আগে)",
+  "tab.contact": "প্রেরক যাচাই"
 }

@@ -547,5 +547,6 @@
   "osint.age.line.days": "{site} was registered on {date} ({n} days before this check)",
   "osint.age.line.part.nodate": "{site} is part of {parent}, which has a public registration record, but it does not give a creation date",
   "osint.age.line.part.date": "{site} is part of {parent}, which was registered on {date}",
-  "osint.age.line.part.days": "{site} is part of {parent}, which was registered on {date} ({n} days before this check)"
+  "osint.age.line.part.days": "{site} is part of {parent}, which was registered on {date} ({n} days before this check)",
+  "tab.contact": "Sender check"
 }
