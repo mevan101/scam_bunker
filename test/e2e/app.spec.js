@@ -10,7 +10,8 @@ test.beforeEach(async ({ page }) => { await openApp(page); });
 test('runs in the expected mode', async ({ page }, info) => {
   const isStatic = info.project.name === 'static';
   expect(await page.evaluate(() => window.ScamBunker.isStatic())).toBe(isStatic);
-  await expect(page.locator('#static-notice')).toBeVisible({ visible: isStatic });
+  // Static mode lists what needs the local app in one line at the bottom of Investigator mode, nowhere else.
+  await expect(page.locator('#more-tools')).toBeVisible({ visible: isStatic });
 });
 
 test.describe('samples', () => {
@@ -66,7 +67,7 @@ test.describe('report sections', () => {
       await open(page);
       const tabs = visibleTabs(page);
       const n = await tabs.count();
-      expect(n).toBeGreaterThanOrEqual(10);
+      expect(n).toBeGreaterThanOrEqual(6); // tabs with nothing for this case stay hidden
       for (let i = 0; i < n; i++) {
         const tab = tabs.nth(i);
         const id = await tab.getAttribute('aria-controls');

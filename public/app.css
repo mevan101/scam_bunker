@@ -126,7 +126,7 @@ code, kbd, samp { font-family: var(--mono); }
 .mode-switch button[aria-pressed="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--line-2), 0 1px 2px rgba(16, 24, 40, .08); }
 .inv-bar { display: flex; align-items: center; gap: var(--s5); height: 45px; padding: 0 var(--s5); border-top: 1px solid var(--line); background: var(--subtle); }
 /* Modes: Simple hides every expert surface (kept in the DOM so modules keep working). */
-html[data-mode="simple"] .inv-bar, html[data-mode="simple"] .layout, html[data-mode="simple"] .static-notice { display: none !important; }
+html[data-mode="simple"] .inv-bar, html[data-mode="simple"] .layout, html[data-mode="simple"] .more-tools { display: none !important; }
 html[data-mode="investigator"] .simple { display: none !important; }
 .brand { display: flex; align-items: center; gap: 10px; flex: none; }
 .brand > div { display: flex; align-items: baseline; gap: 10px; }
@@ -504,12 +504,10 @@ fieldset > legend { padding: 0 6px; margin-left: -6px; font-size: var(--fs-base)
 @media (max-width: 640px) { .panel .row { align-items: stretch; } .panel .row > button { align-self: flex-start; } .panel .row > button + button { margin-top: var(--s2); } }
 
 /* Static hosting notice (GitHub Pages): shown only when no local server is detected */
-.static-notice { display: none; border-bottom: 1px solid var(--line); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-xs); }
-.static-notice p { margin: 0 auto; padding: 8px 24px; max-width: 1440px; line-height: 1.5; }
-.static-notice a { color: var(--accent); }
-.static-notice strong { color: var(--ink); }
-:root[data-static] .static-notice { display: block; }
-@media (max-width: 640px) { .static-notice p { padding: 8px 16px; } }
+.more-tools { display: none; margin: 0; padding: 10px 24px; border-top: 1px solid var(--line); background: var(--subtle); color: var(--ink-2); font-size: var(--fs-xs); line-height: 1.5; }
+.more-tools a { color: var(--accent); }
+:root[data-static] .more-tools { display: block; }
+@media (max-width: 640px) { .more-tools { padding: 10px 16px; } }
 
 /* =====================================================================================
    Simple mode (public/simple.js). Calm, friendly, mobile first. Uses the same tokens;
