@@ -145,5 +145,15 @@ t('Bangla context: verdict, reasons and actions come from bn.json', () => {
   assert.strictEqual(S.intakeLabel({ id: 'image', label: 'Photo or screenshot' }), bn['intake.image']);
 });
 
+t('the reverse-image searches Simple mode shows have translated instructions', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'public', 'forensics.js'), 'utf8');
+  const names = [...src.slice(src.indexOf('function reverseLinks')).matchAll(/name: '([^']+)'/g)].slice(0, 3).map(m => m[1]);
+  assert.strictEqual(names.length, 3);
+  for (const n of names) {
+    const k = `check.how.${n.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+    assert.ok(en[k] && bn[k], `missing ${k}`);
+  }
+});
+
 console.log(`\n${results.length}/${results.length + fail} i18n tests passed`);
 if (fail) process.exitCode = 1;
