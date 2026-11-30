@@ -98,3 +98,7 @@ console.log('✓ hyphen-glued phone removed; zero-padded labelled reference kept
 assert.strictEqual(X.redactText('https://news.example/story-12345678'), 'https://news.example/story-12345678');
 assert.strictEqual(X.redactText('ticket-12345678 and REF-+8801712345678'), 'ticket-12345678 and REF-[phone number removed]');
 console.log('✓ links keep hyphenated post IDs; a +number after a hyphen is removed');
+
+assert.strictEqual(X.redactText('Ref #00298123456'), 'Ref #[phone number removed]', '00 international prefix after a label removed');
+assert.strictEqual(X.redactText('Order #00000001234 was delivered'), 'Order #00000001234 was delivered');
+console.log('✓ 00-prefixed international number after a label removed');

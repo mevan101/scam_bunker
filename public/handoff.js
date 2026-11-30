@@ -73,8 +73,8 @@
       // More than 15 digits (E.164 max) cannot be one phone number: keep the whole reference (e.g. 123-4567890-1234567) only when every later group has 7–9 digits (phones are split into shorter groups).
       const whole = isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]+)*/);
       const id = whole && digits(whole[0]) > 15 && whole[0].split(/[-.]/).slice(1).every(g => g.length >= 7 && g.length < 10) ? whole : isId && m.match(/^[\d০-৯]+/);
-      // A national-format phone ("Delivery #07700900123", "#01712345678") is removed even after a reference label.
-      const d = m.match(DATE) || (id && !(/^[0০][1-9১-৯]/.test(id[0]) && digits(id[0]) >= 10 && digits(id[0]) <= 11) && id); if (!d) return PH.phone;
+      // A national-format phone ("Delivery #07700900123", "#01712345678") or an international 00-prefixed one ("Ref #00298123456") is removed even after a reference label.
+      const d = m.match(DATE) || (id && !(/^[0০][1-9১-৯]/.test(id[0]) && digits(id[0]) >= 10 && digits(id[0]) <= 11) && !/^[0০]{2}[1-9১-৯]/.test(id[0]) && id); if (!d) return PH.phone;
       const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
     };
     let out = String(s).replace(EMAIL, PH.email).replace(PHONE, phone).replace(LINK_PHONE, PH.phone);
