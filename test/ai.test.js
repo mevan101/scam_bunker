@@ -146,7 +146,6 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.strictEqual(C.buildRequest(omni, { key: 'k', base: 'https://omni.example.org/v1/' }, msgs).url, 'https://omni.example.org/v1/chat/completions', 'remote https instance');
   assert.throws(() => C.buildRequest(omni, { key: 'k', base: 'http://omni.example.org/v1' }, msgs), /https:\/\//, 'plain http only for this computer');
   assert.throws(() => C.buildRequest(omni, {}, msgs), /Add your OmniRoute/);
-  assert.strictEqual(C.buildRequest(C.PRESETS.find(p => p.id === 'ollama'), { base: 'http://192.168.1.20:11434/v1' }, msgs).url, 'http://192.168.1.20:11434/v1/chat/completions', 'keyless Ollama on the LAN may use http');
   const mreq = C.modelsRequest(omni, { key: 'k' });
   assert.strictEqual(mreq.url, 'http://localhost:20128/v1/models'); assert.strictEqual(mreq.init.method, 'GET'); assert.strictEqual(mreq.init.body, undefined); assert.strictEqual(mreq.init.credentials, 'omit');
   const ocalls = [];

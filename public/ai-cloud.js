@@ -54,7 +54,7 @@
     if (!/^https?:\/\//i.test(base)) throw new Error(`${preset.label}: the address must start with http:// or https://`);
     if (preset.editBase) {
       let u; try { u = new URL(base); } catch { throw new Error(`${preset.label}: that address doesn’t look right. Check it in AI settings.`); }
-      if (u.protocol === 'http:' && !preset.noKey && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname)) throw new Error(`${preset.label}: use an https:// address. Plain http:// only works for this computer (localhost).`);
+      if (u.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname)) throw new Error(`${preset.label}: use an https:// address. Plain http:// only works for this computer (localhost).`);
     }
     const headers = { 'Content-Type': 'application/json' };
     if (!preset.noKey) { if (!cfg.key) throw new Error(`Add your ${preset.label} key in AI settings first.`); headers.Authorization = `Bearer ${cfg.key}`; }
