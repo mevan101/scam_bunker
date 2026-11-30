@@ -47,7 +47,7 @@ function createBot({
     ctrl = new AbortController();
     const timer = setTimeout(() => ctrl.abort(), timeoutMs); timer.unref?.();
     try {
-      const r = await fetch(`${apiBase}/bot${token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+      const r = await fetch(`${apiBase}/bot${token}/${method}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal, redirect: 'error' });
       const j = await r.json().catch(() => ({ ok: false, error_code: r.status, description: 'bad response' }));
       if (!j.ok) throw new TelegramError(method, j);
       return j.result;
