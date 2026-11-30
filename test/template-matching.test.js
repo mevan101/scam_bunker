@@ -109,6 +109,10 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const bankAmt = S.stripPii('Please pay at the bank\n120000 taka before Friday.');
   assert(bankAmt.includes('120000 taka') && !bankAmt.includes('[ACCOUNT]'), bankAmt);
 
+  // Bare "Account" label followed by newline + 6-digit account number must still be redacted
+  const bareAcctWrap = S.stripPii('Transfer to Account\n123456 immediately.');
+  assert(!bareAcctWrap.includes('123456') && bareAcctWrap.includes('[ACCOUNT]'), bareAcctWrap);
+
   // Wrapped ISO deadline must not be mistaken for a phone number
   const wrapDate = S.stripPii('Deadline is 2026-\n03-15 for all claims.');
   assert(wrapDate.includes('2026-\n03-15') && !wrapDate.includes('[PHONE]'), wrapDate);
