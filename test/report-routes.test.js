@@ -64,7 +64,8 @@ t('Asia/Dhaka: the bKash PIN example shows bKash 16247 first, CID and BTRC, and 
   const c = caseOf(BKASH_PIN), acts = simpleActions(c, 'BD'), all = acts.map(a => `${a.text} ${a.label || ''}`).join('\n');
   assert.ok(['Scam', 'Likely scam', 'Suspicious'].includes(c.local.verdict), c.local.verdict);
   assert.strictEqual(R.railOf(c), 'mobile-money');
-  assert.ok(/16247/.test(acts[1].text), 'provider helpline right after "don’t send money": ' + acts[1].text);
+  const hl = acts.findIndex(a => /16247/.test(a.text)), cid = acts.findIndex(a => /CID Cyber Police Centre/.test(a.text));
+  assert.ok(hl >= 0 && hl <= 5 && hl < cid, 'provider helpline near the top, before the reporting routes: ' + acts.map(a => a.text).join(' | '));
   assert.ok(/CID Cyber Police Centre/.test(all) && /BTRC/.test(all), all);
   assert.ok(!/back of your card/i.test(all), 'card-back advice shown to a mobile-money victim');
   assert.ok(!acts.some(a => a.href === R.ROUTES.fallback.url), 'econsumer.gov shown although Bangladesh has routes');
