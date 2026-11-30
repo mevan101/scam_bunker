@@ -12,6 +12,7 @@ document.documentElement.dataset.mode = 'simple';
 (function (h) { var l = ''; try { l = localStorage.getItem('scambunker.lang') || ''; } catch (e) { } if (l !== 'en' && l !== 'bn') l = /^bn\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'bn' : 'en'; h.lang = l; if (l !== 'en') { h.dataset.i18nLoading = ''; setTimeout(function () { delete h.dataset.i18nLoading; }, 2500); } })(document.documentElement); try { if (localStorage.getItem('scambunker.mode') === 'investigator') document.documentElement.dataset.mode = 'investigator'; } catch (e) { }</script>
 <meta name="description" data-i18n-attr="content:meta.description" content="Check a suspicious message, link, number, screenshot, photo or video for free. A plain answer, the evidence, and what to do next. Private: checked on your device.">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="ai-local.css">
 <link rel="stylesheet" href="osint.css">
 <link rel="stylesheet" href="events.css">
 <link rel="stylesheet" href="pwa.css">
@@ -316,6 +317,7 @@ document.documentElement.dataset.mode = 'simple';
 <script src="grading.js"></script>
 <script src="custody.js"></script>
 <script src="similar.js"></script>
+<script src="ai-local.js"></script>
 <script src="shared/claims.js"></script>
 <script src="factcheck.js"></script>
 <script src="shared/corroborate-core.js"></script>
