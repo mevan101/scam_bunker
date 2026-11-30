@@ -8,7 +8,7 @@ const LISTS = {
   'eth-phishing-detect': JSON.stringify({ version: 2, whitelist: [], fuzzylist: [], blacklist: ['drainer-airdrop.test'] }),
   'scam-database': JSON.stringify(['drainer-airdrop.test']),
 };
-const SERVER = { phishingdb: 'fake-bank-login.example\npicnic-photos.test\nsites.google.com', openphish: 'parcel-fee.example\nu parcel-fee.example/pay/now', metamask: 'drainer-airdrop.test' };
+const SERVER = { phishingdb: 'fake-bank-login.example\npicnic-photos.test\nsites.google.com', openphish: 'p parcel-fee.example\nu parcel-fee.example/pay/now', metamask: 'drainer-airdrop.test' };
 
 async function serveLists(page, isStatic, { fetchedAt = Date.now() } = {}) {
   const sent = [];
@@ -80,6 +80,25 @@ test('the raised verdict is saved, and turning the list off restores the origina
   await expect(page.locator('#v-title')).not.toHaveText('Suspicious');
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].verdict)).not.toBe('Suspicious');
   expect(await page.evaluate(() => window.ScamBunker.current.grading.items.some(i => i.o.feeds))).toBe(false);
+});
+
+test('a listed page flags only that page, not the rest of its website', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await runText(page, 'Hi! The photos from Saturday are here: https://parcel-fee.example/pay/now');
+  await expect(page.locator('#v-title')).toHaveText('Suspicious');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('.ob', { hasText: 'parcel-fee.example' })).toContainText('page listed');
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0]);
+  await expect.poll(async () => (await saved()).feeds?.hits?.[0]?.level).toBe('page');
+  expect((await saved()).indicators.map(i => i.key)).not.toContain('domain:parcel-fee.example');
+  await page.goto(page.url());
+  await runText(page, 'Hi! The photos from Saturday are here: https://parcel-fee.example/album');
+  await page.click('#tab-links');
+  await expect(lists(page)).toContainText('another page on this website is on a list, but not this one');
+  await expect(lists(page).locator('.ob')).toHaveCount(0);
+  await expect(page.locator('#v-title')).not.toHaveText('Suspicious');
+  await expect(page.locator('#v-title')).not.toHaveText(/scam/i);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {

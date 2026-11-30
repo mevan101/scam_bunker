@@ -11,6 +11,7 @@
 (function (root) {
 'use strict';
 const DAY = 864e5;
+const FORMAT = 2; // version of the compact list text; bump to discard old caches
 // cors: true = the list's server sends Access-Control-Allow-Origin, checked from a browser on an https origin
 // (2026-11-30), so the static site (GitHub Pages) can download it directly. A list without it is local-app only.
 const LISTS = [
@@ -71,7 +72,7 @@ const isShared = h => SHARED_HOSTS.has(h) || SHARED_PATTERNS.some(r => r.test(h)
 // allow-list entries. That text is what the server sends and what the browser caches (gzip).
 function parseList(id, raw) {
   const l = byId(id); if (!l) throw new Error('Unknown list');
-  const hosts = new Set(), urls = new Set(), allow = new Set();
+  const hosts = new Set(), urls = new Set(), allow = new Set(), pages = new Set();
   if (l.format === 'metamask') {
     let j; try { j = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch { throw new Error('Unexpected list format'); }
     if (!j || !Array.isArray(j.blacklist)) throw new Error('Unexpected list format');
@@ -81,21 +82,23 @@ function parseList(id, raw) {
     if (typeof raw !== 'string') throw new Error('Unexpected list format');
     for (let line of raw.split(/\r?\n/)) {
       line = line.trim(); if (!line || line[0] === '#' || line[0] === '!') continue;
-      if (l.format === 'urls') { const k = urlKey(line); if (k) { const h = k.split('/')[0]; if (k === h) hosts.add(h); else { urls.add(k); hosts.add(h); } } }
+      // A URL entry lists that page only: its host is kept separately ("p host") so other pages on it are not flagged.
+      if (l.format === 'urls') { const k = urlKey(line); if (k) { const h = k.split('/')[0]; if (k === h) hosts.add(h); else { urls.add(k); pages.add(h); } } }
       else { const h = normHost(line); if (h) hosts.add(h); }
     }
   }
-  if (!hosts.size) throw new Error('The list was empty');
-  return { hosts: [...hosts], urls: [...urls], allow: [...allow] };
+  if (!hosts.size && !urls.size) throw new Error('The list was empty');
+  return { hosts: [...hosts], urls: [...urls], allow: [...allow], pages: [...pages] };
 }
-const serialize = p => [...p.hosts, ...p.urls.map(u => 'u ' + u), ...p.allow.map(a => 'a ' + a)].join('\n');
+const serialize = p => [...p.hosts, ...p.urls.map(u => 'u ' + u), ...p.allow.map(a => 'a ' + a), ...(p.pages || []).map(h => 'p ' + h)].join('\n');
 function buildIndex(text) {
-  const hosts = new Set(), urls = new Set(), allow = new Set();
+  const hosts = new Set(), urls = new Set(), allow = new Set(), pages = new Set();
   for (const line of String(text || '').split('\n')) {
     if (!line) continue;
-    if (line.startsWith('u ')) urls.add(line.slice(2)); else if (line.startsWith('a ')) allow.add(line.slice(2)); else hosts.add(line);
+    if (line.startsWith('u ')) urls.add(line.slice(2)); else if (line.startsWith('a ')) allow.add(line.slice(2));
+    else if (line.startsWith('p ')) pages.add(line.slice(2)); else hosts.add(line);
   }
-  return { hosts, urls, allow, count: hosts.size };
+  return { hosts, urls, allow, pages, count: hosts.size + urls.size };
 }
 
 // ---------- matching ----------
@@ -106,14 +109,14 @@ function matchHost(index, url) {
   const host = normHost(url); if (!host) return null;
   const ps = parents(host);
   if (ps.some(p => index.allow.has(p))) return { host, listed: false, allowed: true };
+  // Page-level: only this exact page (query, fragment and trailing slash ignored). Domain-level: the host or a parent.
   const key = urlKey(url);
-  if (key && key !== host && index.urls.size) {
-    for (let k = key; k.includes('/'); k = k.slice(0, k.lastIndexOf('/'))) if (index.urls.has(k)) return { host, listed: true, matched: k, via: 'url' };
-  }
+  if (key && key !== host && index.urls.has(key)) return { host, listed: true, matched: key, via: 'url', level: 'page' };
   const m = ps.find(p => index.hosts.has(p));
-  if (!m) return { host, listed: false };
-  if (isShared(host) || isShared(m)) return { host, listed: false, shared: true, matched: m };
-  return { host, listed: true, matched: m, via: 'host' };
+  if (m) return isShared(host) || isShared(m) ? { host, listed: false, shared: true, matched: m } : { host, listed: true, matched: m, via: 'host', level: 'domain' };
+  const pg = ps.find(p => index.pages && index.pages.has(p));
+  if (pg && !isShared(host) && !isShared(pg)) return { host, listed: false, otherPage: true, matched: pg };
+  return { host, listed: false };
 }
 
 // Links in a case: the case URL plus every link the rules engine found or extracted (http(s) only), at most 50 distinct URLs.
@@ -136,21 +139,34 @@ const plainDate = ms => { const d = new Date(ms); return isNaN(d) ? 'an unknown 
 const isoDate = ms => new Date(ms).toISOString().slice(0, 10);
 const fresh = (t, now = Date.now()) => !!t && now - t < DAY;
 const listWords = a => a.length < 2 ? a.join('') : `${a.slice(0, -1).join(', ')} and ${a[a.length - 1]}`;
-// hits: [{ host, list: { name, fetchedAt, stale } }] for one host.
-function plainReason(host, hits) {
+// hits: [{ host, matched, list: { name, fetchedAt, stale } }] for one host at one level ('domain' or 'page').
+function plainReason(host, hits, level = 'domain') {
   const names = [...new Set(hits.map(x => x.list.name))];
   const oldest = Math.min(...hits.map(x => x.list.fetchedAt)), stale = hits.some(x => x.list.stale);
-  return { weight: 'strong', quote: host, source: 'phishing-lists',
-    text: `This website is on a public list of known phishing sites (${listWords(names)}, list from ${plainDate(oldest)}${stale ? ', an older copy because we couldn’t get a newer one' : ''}). Don’t open it or type anything into it.` };
+  const src = `${listWords(names)}, list from ${plainDate(oldest)}${stale ? ', an older copy because we couldn’t get a newer one' : ''}`;
+  return level === 'page'
+    ? { weight: 'strong', quote: hits[0].matched || host, source: 'phishing-lists', level,
+      text: `This page is on a public list of known phishing pages (${src}). Don’t open it or type anything into it. Only this page is listed, not the rest of ${host}.` }
+    : { weight: 'strong', quote: host, source: 'phishing-lists', level,
+      text: `This website is on a public list of known phishing sites (${src}). Don’t open it or type anything into it.` };
 }
-function observation(host, hits) {
+// Domain-level and page-level listings are separate claims and are graded separately: C2 (fairly reliable source,
+// probably true) for what the list names, and nothing about the rest of a website when only one page is listed.
+function observation(host, hits, level = 'domain') {
+  const when = x => `${x.list.name}, list of ${isoDate(x.list.fetchedAt)}${x.list.stale ? ' (stale copy)' : ''}`;
+  if (level === 'page') {
+    const pages = [...new Set(hits.map(x => x.matched))];
+    return { fact: `This exact page (${pages.join(', ')}) is on ${hits.length > 1 ? 'these community phishing lists' : 'a community phishing list'}: ${hits.map(when).join('; ')}`,
+      inference: `Community-sourced page-level listing (Admiralty C2: fairly reliable source, probably true). A strong lead that this page is phishing. It says nothing about other pages on ${host}.`,
+      weight: 'strong', grade: 'C2', source: 'community phishing lists', feeds: true, level };
+  }
   const parts = hits.map(x => `${x.list.name}${x.matched && x.matched !== host ? ` (as ${x.matched})` : ''}, list of ${isoDate(x.list.fetchedAt)}${x.list.stale ? ' (stale copy)' : ''}`);
   return { fact: `${host} is on ${hits.length > 1 ? 'these community phishing lists' : 'a community phishing list'}: ${parts.join('; ')}`,
-    inference: 'Community-sourced listing (Admiralty C2: fairly reliable source, probably true). A strong lead that this site has been used for phishing; lists contain mistakes and old entries, and a domain can change hands.',
-    weight: 'strong', grade: 'C2', source: 'community phishing lists', feeds: true };
+    inference: 'Community-sourced domain-level listing (Admiralty C2: fairly reliable source, probably true). A strong lead that this site has been used for phishing; lists contain mistakes and old entries, and a domain can change hands.',
+    weight: 'strong', grade: 'C2', source: 'community phishing lists', feeds: true, level };
 }
 
-const api = { DAY, LISTS, byId, normHost, urlKey, isShared, SHARED_HOSTS, PLATFORMS, parseList, serialize, buildIndex, parents, matchHost, caseLinks, plainDate, isoDate, fresh, plainReason, observation };
+const api = { DAY, FORMAT, LISTS, byId, normHost, urlKey, isShared, SHARED_HOSTS, PLATFORMS, parseList, serialize, buildIndex, parents, matchHost, caseLinks, plainDate, isoDate, fresh, plainReason, observation };
 if (typeof module === 'object' && module.exports) module.exports = api;
 else root.ScamBunkerFeedsCore = api;
 })(typeof window !== 'undefined' ? window : globalThis);

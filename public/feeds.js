@@ -64,7 +64,7 @@ function load(l) {
     let cached = m || null;
     if (!cached) {
       const rec = await readCache(l.id);
-      if (rec && rec.v === 1) { try { cached = { index: K.buildIndex(await unpack(rec)), fetchedAt: rec.fetchedAt }; } catch { } }
+      if (rec && rec.v === K.FORMAT) { try { cached = { index: K.buildIndex(await unpack(rec)), fetchedAt: rec.fetchedAt }; } catch { } }
     }
     const keep = (e, note) => { const x = { ...e, stale: !K.fresh(e.fetchedAt) || !!e.upstreamStale, note }; mem.set(l.id, x); return x; };
     if (cached && K.fresh(cached.fetchedAt)) return keep(cached);
@@ -72,7 +72,7 @@ function load(l) {
     if (cached && Date.now() - (failedAt.get(l.id) || 0) < RETRY_MS) return keep(cached, cached.note || 'A newer copy could not be downloaded.');
     try {
       const d = await download(l), index = K.buildIndex(d.text);
-      writeCache(l.id, { v: 1, fetchedAt: d.fetchedAt, count: index.count, ...(await pack(d.text)) });
+      writeCache(l.id, { v: K.FORMAT, fetchedAt: d.fetchedAt, count: index.count, ...(await pack(d.text)) });
       return keep({ index, fetchedAt: d.fetchedAt, upstreamStale: d.upstreamStale }, d.upstreamStale ? 'The local app could not get a newer copy.' : undefined);
     } catch (e) {
       failedAt.set(l.id, Date.now());
@@ -92,14 +92,14 @@ async function scamsniffer(links) {
   const r = await C.scamsniffer({ domains: hosts });
   const fetchedAt = Date.parse(r.fetchedAt) || Date.now();
   return { fetchedAt, count: r.listSize, stale: !K.fresh(fetchedAt),
-    results: (r.results || []).map(x => ({ host: x.domain, listed: !!x.listed && !K.isShared(x.domain) && !K.isShared(x.matched || ''), shared: !!x.listed && (K.isShared(x.domain) || K.isShared(x.matched || '')), matched: x.matched })) };
+    results: (r.results || []).map(x => ({ host: x.domain, listed: !!x.listed && !K.isShared(x.domain) && !K.isShared(x.matched || ''), shared: !!x.listed && (K.isShared(x.domain) || K.isShared(x.matched || '')), matched: x.matched, level: 'domain' })) };
 }
 
 // ---------- check a case ----------
 async function check(c) {
   const links = K.caseLinks(c);
   if (!links.length) { c.feeds = null; return; }
-  const off = offSet(), res = { links: links.length, lists: [], hits: [], shared: [], at: Date.now() };
+  const off = offSet(), res = { links: links.length, lists: [], hits: [], shared: [], otherPages: [], at: Date.now() };
   c.feeds = { status: 'run' }; render(c);
   await Promise.all(ALL.map(async l => {
     const row = { id: l.id, name: l.name };
@@ -109,8 +109,9 @@ async function check(c) {
     try {
       const hit = (m, e) => {
         const list = { id: l.id, name: l.name, fetchedAt: e.fetchedAt, stale: !!e.stale };
-        if (m.listed) res.hits.push({ host: m.host, matched: m.matched, via: m.via || 'host', list });
+        if (m.listed) res.hits.push({ host: m.host, matched: m.matched, via: m.via || 'host', level: m.level || 'domain', list });
         else if (m.shared) res.shared.push({ host: m.host, list: l.name });
+        else if (m.otherPage) res.otherPages.push({ host: m.host, list: l.name });
       };
       if (l === SCAMSNIFFER) {
         const e = await scamsniffer(links);
@@ -129,7 +130,8 @@ async function check(c) {
   c.feeds = res;
 }
 
-const byHost = hits => { const m = new Map(); for (const h of hits) { if (!m.has(h.host)) m.set(h.host, []); m.get(h.host).push(h); } return m; };
+// One group per host and level: a listed website and a listed page are separate findings.
+const groups = hits => { const m = new Map(); for (const h of hits) { const k = (h.level || 'domain') + ' ' + h.host; if (!m.has(k)) m.set(k, { host: h.host, level: h.level || 'domain', hits: [] }); m.get(k).hits.push(h); } return [...m.values()]; };
 
 // Evidence (C2, list name and date) and, when a link is listed, at least a "warning signs" verdict.
 function observations(c) {
@@ -137,7 +139,7 @@ function observations(c) {
   v.observations = (v.observations || []).filter(o => !o.feeds);
   if (v.feedsRaised && typeof v.feedsRaised === 'object') { Object.assign(v, v.feedsRaised); delete v.feedsRaised; }
   const f = c.feeds; if (!f || !(f.hits || []).length) return;
-  for (const [host, hits] of byHost(f.hits)) v.observations.unshift(K.observation(host, hits));
+  for (const g of groups(f.hits)) v.observations.unshift(K.observation(g.host, g.hits, g.level));
   if (['No strong red flags', 'Likely legitimate', 'Insufficient evidence'].includes(v.verdict)) {
     v.feedsRaised = { verdict: v.verdict, category: v.category, risk: v.risk, headline: v.headline };
     v.verdict = 'Suspicious'; v.category = 'Phishing link'; v.risk = Math.max(v.risk || 0, 50);
@@ -147,13 +149,17 @@ function observations(c) {
 function contribute(c) {
   c.simpleReasons = (c.simpleReasons || []).filter(r => r.source !== 'phishing-lists');
   const f = c.feeds; if (!f || !(f.hits || []).length || typeof SB.addReasons !== 'function') return;
-  try { SB.addReasons(c, [...byHost(f.hits)].map(([host, hits]) => K.plainReason(host, hits))); } catch { }
+  try { SB.addReasons(c, groups(f.hits).map(g => K.plainReason(g.host, g.hits, g.level))); } catch { }
 }
 function persist(c) {
   const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
   if (!row || !c.feeds || c.feeds.status) return;
   const v = c.final || c.local || {};
   Object.assign(row, { feeds: c.feeds, final: c.final || null, local: c.local, verdict: v.verdict, risk: v.risk, headline: v.headline });
+  // A page-level hit must not make its whole domain a repeat-offender indicator for later cases.
+  const hits = c.feeds.hits || [], dom = new Set(hits.filter(h => h.level !== 'page').map(h => h.host));
+  const drop = new Set(v.feedsRaised ? hits.filter(h => h.level === 'page' && !dom.has(h.host)).map(h => 'domain:' + h.host.replace(/^www\./, '')) : []);
+  row.indicators = (c.indicators || row.indicators || []).filter(i => !drop.has(i.key));
   SB.store.set('scambunker.cases', list);
 }
 // sb:feeds lets the grading module re-grade the case after feed evidence was added or removed.
@@ -181,8 +187,8 @@ const dateOf = t => t ? `<time datetime="${esc(new Date(t).toISOString())}">${es
 function rowHtml(r) {
   const l = ALL.find(x => x.id === r.id) || {};
   const state = {
-    ok: `<span class="w ok">checked</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "domain" : "domains"}`,
-    stale: `<span class="w moderate">older copy</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "domain" : "domains"}${r.note ? ` · ${esc(r.note)}` : ''}`,
+    ok: `<span class="w ok">checked</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "entry" : "entries"}`,
+    stale: `<span class="w moderate">older copy</span> list of ${dateOf(r.fetchedAt)} · ${Number(r.count || 0).toLocaleString()} ${r.count === 1 ? "entry" : "entries"}${r.note ? ` · ${esc(r.note)}` : ''}`,
     off: '<span class="w weak">off</span> not checked (turned off below)',
     'server-only': '<span class="w weak">local app only</span> its server does not let browsers download it directly, so it is checked only with the local app (<code>npm start</code>)',
     error: `<span class="w weak">not checked</span> ${esc(r.note || 'Could not download the list.')}`,
@@ -195,9 +201,10 @@ function html(c) {
   if (!f) body = '<p class="empty">No links in this case to check.</p>';
   else if (f.status === 'run') body = '<p class="muted" role="status">Downloading the phishing lists (only the first time each day) and checking the links on this device…</p>';
   else {
-    const groups = [...byHost(f.hits)];
-    body = (groups.length ? `<div class="obs">${groups.map(([host, hits]) => `<div class="ob"><div><span class="k">Website</span><p><code>${esc(host)}</code></p></div><div><span class="k">Listed on</span><p>${hits.map(h => `${esc(h.list.name)}${h.matched && h.matched !== host ? ` (as <code>${esc(h.matched)}</code>${h.via === 'url' ? ', this exact page' : ''})` : ''}, list of ${dateOf(h.list.fetchedAt)}${h.list.stale ? ' <span class="w moderate">older copy</span>' : ''}`).join('<br>')}</p></div><span><span class="tag" title="Admiralty grade: C = fairly reliable source, 2 = probably true"><span class="sr-only">Grade </span>C2</span> <span class="w strong">listed</span></span></div>`).join('')}</div>`
+    const gs = groups(f.hits);
+    body = (gs.length ? `<div class="obs">${gs.map(({ host, level, hits }) => `<div class="ob"><div><span class="k">${level === 'page' ? 'Page' : 'Website'}</span><p><code>${esc(host)}</code></p></div><div><span class="k">Listed on</span><p>${hits.map(h => `${esc(h.list.name)}${h.matched && h.matched !== host ? ` (as <code>${esc(h.matched)}</code>${h.via === 'url' ? ', this exact page only' : ''})` : ''}, list of ${dateOf(h.list.fetchedAt)}${h.list.stale ? ' <span class="w moderate">older copy</span>' : ''}`).join('<br>')}</p></div><span><span class="tag" title="Admiralty grade: C = fairly reliable source, 2 = probably true"><span class="sr-only">Grade </span>C2</span> <span class="w strong">${level === 'page' ? 'page listed' : 'website listed'}</span></span></div>`).join('')}</div>`
       : `<p>${f.links === 1 ? 'The link in this case is not' : `None of the ${f.links} links in this case are`} on the lists checked. That only means these lists have not seen ${f.links === 1 ? 'it' : 'them'}; new phishing sites appear every day.</p>`)
+      + ((f.otherPages || []).length ? `<p class="muted">${[...new Set(f.otherPages.map(s => s.host))].map(h => `<code>${esc(h)}</code>`).join(', ')}: another page on this website is on a list, but not this one, so this link is not flagged.</p>` : '')
       + (f.shared.length ? `<p class="muted">${[...new Set(f.shared.map(s => s.host))].map(h => `<code>${esc(h)}</code>`).join(', ')}: a list names this host, but anyone can publish pages on it, so the name alone says nothing about this link.</p>` : '')
       + `<ul class="fd-lists">${f.lists.map(rowHtml).join('')}</ul>`;
   }

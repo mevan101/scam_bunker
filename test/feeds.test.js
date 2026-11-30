@@ -27,7 +27,7 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
   await t('Phishing.Database list: hosts and parents match, comments and junk are skipped', () => {
     const i = idx('phishingdb', DB_TXT);
     assert.strictEqual(i.count, 4);
-    assert.deepStrictEqual(K.matchHost(i, 'https://fake-bank-login.example/secure'), { host: 'fake-bank-login.example', listed: true, matched: 'fake-bank-login.example', via: 'host' });
+    assert.deepStrictEqual(K.matchHost(i, 'https://fake-bank-login.example/secure'), { host: 'fake-bank-login.example', listed: true, matched: 'fake-bank-login.example', via: 'host', level: 'domain' });
     const sub = K.matchHost(i, 'http://secure.wallet-claim.test/x');
     assert.ok(sub.listed && sub.matched === 'wallet-claim.test');
     assert.strictEqual(K.matchHost(i, 'https://wallet-claim.test.other.example/').listed, false, 'suffix of another name is not a match');
@@ -43,15 +43,21 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     assert.ok(!o.listed && o.shared);
   });
 
-  await t('OpenPhish URLs: exact page matches even on shared hosts; host-only entries match the host', () => {
+  await t('OpenPhish URLs: a listed page flags only that page (page level); host-only entries are domain level', () => {
+    const p = K.parseList('openphish', OP_TXT);
+    assert.ok(!p.hosts.includes('parcel-fee.example') && p.pages.includes('parcel-fee.example'), 'a URL entry does not list its whole domain');
     const i = idx('openphish', OP_TXT);
-    assert.strictEqual(K.matchHost(i, 'https://parcel-fee.example/pay/now?id=7').via, 'url');
-    assert.strictEqual(K.matchHost(i, 'https://parcel-fee.example/pay/now/step2').via, 'url');
-    assert.strictEqual(K.matchHost(i, 'https://parcel-fee.example/other').via, 'host');
+    const page = K.matchHost(i, 'https://parcel-fee.example/pay/now/?id=7#x');
+    assert.ok(page.listed && page.via === 'url' && page.level === 'page' && page.matched === 'parcel-fee.example/pay/now');
+    for (const u of ['https://parcel-fee.example/other', 'https://parcel-fee.example/pay/now/step2', 'https://parcel-fee.example/', 'https://shop.parcel-fee.example/pay/now']) {
+      const m = K.matchHost(i, u);
+      assert.ok(!m.listed && m.otherPage, u + ' is not flagged, only noted');
+    }
+    assert.strictEqual(K.matchHost(i, 'https://bare-host.test/a').level, 'domain');
     const form = K.matchHost(i, 'https://docs.google.com/forms/d/e/abc123/viewform');
     assert.ok(form.listed && form.via === 'url');
     const otherForm = K.matchHost(i, 'https://docs.google.com/forms/d/e/zzz/viewform');
-    assert.ok(!otherForm.listed && otherForm.shared, 'another form on the same host is not flagged');
+    assert.ok(!otherForm.listed && !otherForm.otherPage, 'another form on the same host is not flagged');
     assert.ok(K.matchHost(i, 'https://bare-host.test/a').listed);
   });
 
@@ -88,6 +94,19 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const r = K.plainReason('fake-bank-login.example', hits);
     assert.match(r.text, /^This website is on a public list of known phishing sites \(Phishing\.Database and OpenPhish, list from 30 November 2026, an older copy/);
     assert.doesNotMatch(r.text, /C2|Admiralty|domain/);
+    assert.strictEqual(o.level, 'domain'); assert.match(o.inference, /domain-level/);
+  });
+
+  await t('page-level and domain-level listings are graded and worded separately', () => {
+    const at = Date.UTC(2026, 10, 30, 9);
+    const hits = [{ host: 'parcel-fee.example', matched: 'parcel-fee.example/pay/now', via: 'url', level: 'page', list: { name: 'OpenPhish', fetchedAt: at, stale: false } }];
+    const o = K.observation('parcel-fee.example', hits, 'page');
+    assert.strictEqual(o.grade, 'C2'); assert.strictEqual(o.level, 'page');
+    assert.match(o.fact, /^This exact page \(parcel-fee\.example\/pay\/now\) is on a community phishing list: OpenPhish, list of 2026-11-30/);
+    assert.match(o.inference, /page-level.*nothing about other pages on parcel-fee\.example/);
+    const r = K.plainReason('parcel-fee.example', hits, 'page');
+    assert.strictEqual(r.quote, 'parcel-fee.example/pay/now');
+    assert.match(r.text, /^This page is on a public list of known phishing pages \(OpenPhish, list from 30 November 2026\).*Only this page is listed, not the rest of parcel-fee\.example\.$/);
   });
 
   await t('freshness: refresh at most once a day', () => {
@@ -131,12 +150,12 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const res = fakeRes();
     await S.routes['/api/feeds/list']({ id: 'phishingdb' }, res);
     assert.strictEqual(calls.length, 1);
-    assert.ok(fs.existsSync(path.join(dir, 'phishingdb.txt.gz')));
+    assert.ok(fs.existsSync(path.join(dir, `phishingdb.v${K.FORMAT}.txt.gz`)));
     assert.strictEqual(res.head['X-Feed-Stale'], '0');
   });
 
   await t('server: a day-old copy is refreshed; if that fails the old copy is served marked stale', async () => {
-    const meta = path.join(dir, 'phishingdb.json');
+    const meta = path.join(dir, `phishingdb.v${K.FORMAT}.json`);
     const m = JSON.parse(fs.readFileSync(meta, 'utf8')); m.fetchedAt -= 2 * 864e5; fs.writeFileSync(meta, JSON.stringify(m));
     S._set({ request: fake, cacheDir: dir }); fail = true;
     const res = fakeRes();

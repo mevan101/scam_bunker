@@ -19,16 +19,16 @@ function _set({ request: r, cacheDir: d } = {}) { request = r || guardedRequest;
 
 function readDisk(id) {
   try {
-    const meta = JSON.parse(fs.readFileSync(path.join(cacheDir, id + '.json'), 'utf8'));
-    const gz = fs.readFileSync(path.join(cacheDir, id + '.txt.gz'));
+    const meta = JSON.parse(fs.readFileSync(path.join(cacheDir, `${id}.v${core.FORMAT}.json`), 'utf8'));
+    const gz = fs.readFileSync(path.join(cacheDir, `${id}.v${core.FORMAT}.txt.gz`));
     return meta && meta.fetchedAt ? { fetchedAt: meta.fetchedAt, count: meta.count, gz } : null;
   } catch { return null; }
 }
 function writeDisk(id, e) {
   try {
     fs.mkdirSync(cacheDir, { recursive: true });
-    fs.writeFileSync(path.join(cacheDir, id + '.txt.gz'), e.gz);
-    fs.writeFileSync(path.join(cacheDir, id + '.json'), JSON.stringify({ fetchedAt: e.fetchedAt, count: e.count }));
+    fs.writeFileSync(path.join(cacheDir, `${id}.v${core.FORMAT}.txt.gz`), e.gz);
+    fs.writeFileSync(path.join(cacheDir, `${id}.v${core.FORMAT}.json`), JSON.stringify({ fetchedAt: e.fetchedAt, count: e.count }));
   } catch { }
 }
 
@@ -36,7 +36,7 @@ async function fetchList(l) {
   const r = await request(l.url, { headers: { 'user-agent': UA, accept: 'text/plain, application/json' }, decompress: true, timeoutMs: 90000, maxBytes: 80 * 1024 * 1024 });
   if (r.status < 200 || r.status >= 300) throw httpError(502, `${l.name} returned HTTP ${r.status}`, 'upstream');
   const text = core.serialize(core.parseList(l.id, r.buffer.toString('utf8')));
-  return { fetchedAt: Date.now(), count: text ? text.split('\n').filter(x => x && !/^[ua] /.test(x)).length : 0, gz: zlib.gzipSync(text) };
+  return { fetchedAt: Date.now(), count: text ? text.split('\n').filter(x => x && !/^[ap] /.test(x)).length : 0, gz: zlib.gzipSync(text) };
 }
 
 async function getList(id) {
