@@ -115,6 +115,17 @@
     return lines.reduce((acc, l, i) => !i ? l : acc + (breaks(lines[i - 1], l) ? '\n' : ' ') + l, '');
   }
 
+  // With the line positions from the OCR engine: a line that runs to the right edge of its column wrapped onto the
+  // next one, and a short line (a heading, a button) did not. `lines` is [{ text, x1 }] in reading order.
+  function unwrapLines(lines) {
+    const ls = (lines || []).map(l => ({ text: String(l.text || '').trim(), x1: +l.x1 || 0 })).filter(l => l.text);
+    return ls.reduce((acc, l, i) => {
+      if (!i) return l.text;
+      const p = ls[i - 1], edge = Math.max(...ls.slice(Math.max(0, i - 4), i + 3).map(x => x.x1));
+      return acc + (!/[.!?।:]$/.test(p.text) && p.x1 >= 0.8 * edge ? ' ' : '\n') + l.text;
+    }, '');
+  }
+
   // ---------- QR payload analysis (pure) ----------
   const PURPOSES = [
     ['parking', /\b(parking|park ?(and|&) ?pay|pay ?(and|&) ?display|parking meter|meter|penalty charge|parking fine)\b|পার্কিং/i, 'pay for parking'],
@@ -275,7 +286,7 @@
     return bits.length ? `Sends ${list(bits)}.` : '';
   }
 
-  const API = { CDN, pixelFeatures, screenshotScore, exifCamera, formatOf, cleanOcr, unwrapOcr, classifyPayload, parseEmv, analyzeQr, registrable, rdapAge, extractionOf, sendsNote };
+  const API = { CDN, pixelFeatures, screenshotScore, exifCamera, formatOf, cleanOcr, unwrapOcr, unwrapLines, classifyPayload, parseEmv, analyzeQr, registrable, rdapAge, extractionOf, sendsNote };
   root.ScamBunkerIntakeMedia = API;
   if (typeof document === 'undefined' || !document.createElement) return;
 
@@ -391,8 +402,9 @@
       if (signal.aborted) throw abortErr();
       ui.step('Reading the text in your screenshot…', 0.6);
       const c = ocrCanvas(bmp, boxes);
-      const { data } = await withAbort(worker.recognize(c), signal, 180000, 'Reading the text took too long');
-      return { text: cleanOcr(data.text), confidence: Math.round(data.confidence || 0) };
+      const { data } = await withAbort(worker.recognize(c, {}, { text: true, blocks: true }), signal, 180000, 'Reading the text took too long');
+      const lines = (data.blocks || []).flatMap(b => (b.paragraphs || []).flatMap(p => (p.lines || []).map(l => ({ text: cleanOcr(l.text), x1: l.bbox ? l.bbox.x1 : 0 })))).filter(l => l.text);
+      return { text: cleanOcr(data.text), confidence: Math.round(data.confidence || 0), lines };
     } finally { signal.removeEventListener('abort', kill); kill(); }
   }
   // Upscale small screenshots, cap huge ones, and invert dark-mode screenshots (light text on dark) for the OCR engine.
@@ -547,7 +559,7 @@
     const H = window.DeduceHeuristics, S = window.ScamBunkerSimple || {};
     if (!(r.ocr && r.ocr.text) || !H || !H.analyze) return null;
     // The screenshot is also scored alone: a rule's `unless` guard can fire on the caption and hide the screenshot's match.
-    const read = unwrapOcr(r.ocr.text), alone = H.analyze({ text: read }), both = c && c.text ? H.analyze({ text: `${c.text}\n\n${read}` }) : alone;
+    const read = r.ocr.lines && r.ocr.lines.length ? unwrapLines(r.ocr.lines) : unwrapOcr(r.ocr.text), alone = H.analyze({ text: read }), both = c && c.text ? H.analyze({ text: `${c.text}\n\n${read}` }) : alone;
     const h = both.score > alone.score ? both : alone, level = w => w >= 20 ? 'strong' : w >= 14 ? 'moderate' : 'weak';
     const had = new Set(((c && c.heuristics && c.heuristics.hits) || []).map(x => x.id || x.label)), key = x => x.id || x.label;
     const all = alone.hits.concat(both.hits.filter(x => !alone.hits.some(y => key(y) === key(x))));

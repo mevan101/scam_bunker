@@ -161,6 +161,16 @@ ok('screenshot lines wrapped mid-sentence are joined before the rule engine read
   assert.strictEqual(M.unwrapOcr('NEVER SHARE\nYOUR OTP WITH ANYONE'), 'NEVER SHARE YOUR OTP WITH ANYONE');
 });
 
+ok('with OCR line positions, only lines that run to the edge of the column are joined', () => {
+  // A banking screen: a short button, then a separate heading. They must not become one pay-to-withdraw demand.
+  assert.strictEqual(M.unwrapLines([{ text: 'Pay electricity and gas bills', x1: 420 }, { text: 'To withdraw cash, visit any branch.', x1: 700 }, { text: 'Branches are open from 10 am.', x1: 640 }]),
+    'Pay electricity and gas bills\nTo withdraw cash, visit any branch.\nBranches are open from 10 am.');
+  // A wrapped sentence runs to the right edge, even when the next line starts with a capital.
+  assert.strictEqual(M.unwrapLines([{ text: 'To withdraw your balance, first pay a fee of 300', x1: 700 }, { text: 'USDT to unlock your funds.', x1: 380 }]),
+    'To withdraw your balance, first pay a fee of 300 USDT to unlock your funds.');
+  assert.strictEqual(M.unwrapLines([{ text: 'Your fee is unpaid.', x1: 700 }, { text: 'Pay now', x1: 200 }]), 'Your fee is unpaid.\nPay now');
+});
+
 ok('lookups say what they send, and where', () => {
   assert.strictEqual(M.sendsNote([{ what: 'domain', values: ['paypa1-parking.top'], to: 'rdap.org' }]), 'Sends the domain paypa1-parking.top to rdap.org.');
   assert.strictEqual(M.sendsNote([]), '');
