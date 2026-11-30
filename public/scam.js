@@ -121,7 +121,7 @@
   const BN_BREAK = String.raw`(?:[ \t]*[।.!?]?[ \t]*\n\s*|[ \t]*[।.!?]\s*)(?:এই |এ )?(?:নম্বরে |নাম্বারে )?`;
   const BN_NEG = String.raw`(না(?![\u0980-\u09FF])|নয়(?![\u0980-\u09FF])(?![ \t]*(হাজার|শ|শো|শত|লাখ|লক্ষ|কোটি|টাকা)(?![\u0980-\u09FF]))|\bnah?\b|\bnoy\b(?![ \t]*(hajar|sho|lakh|lac|koti|taka|tk)\b))`;
   const BN_NOT = String.raw`(?![ \t]*` + BN_NEG + ')';
-  const MFS_WALLET = String.raw`(বিকাশ|রকেট|নগদ(?=[ \t]*(নম্বর|নাম্বার|একাউন্ট|অ্যাকাউন্ট|অ্যাপ|পার্সোনাল|এজেন্ট|ওয়ালেট))|নগদে(?=[ \t]*(পাঠান|পাঠাবেন|পাঠিয়ে|সেন্ড))|\bb-?kash\b|\bbikash\b|\bnagad\b|\brocket\b)`;
+  const MFS_WALLET = String.raw`(বিকাশ|রকেট|নগদ(?=[ \t]*(নম্বর|নাম্বার|একাউন্ট|অ্যাকাউন্ট|অ্যাপ|পার্সোনাল|এজেন্ট|ওয়ালেট))|নগদে(?=[ \t]*([\d০-৯][\d০-৯,.]*[ \t]*(টাকা|৳)?[ \t]*)?(পাঠান|পাঠাবেন|পাঠিয়ে|সেন্ড))|\bb-?kash\b|\bbikash\b|\bnagad\b|\brocket\b)`;
   const BN_GAP_NONEG = String.raw`(?:(?!(?<![\u0980-\u09FF])না(?![\u0980-\u09FF])|\bnah?\b)` + BN_GAP + ')';
   const BN_MFS_PAY = String.raw`(` + MFS_WALLET + BN_GAP_NONEG + String.raw`{0,40}?` + BN_SEND + BN_NOT + '|' + BN_MFS_SEND + '|' + BN_SEND + BN_NOT + BN_GAP + String.raw`{0,30}?` + MFS_WALLET + String.raw`(?!` + BN_GAP + String.raw`{0,25}?` + BN_NEG + '))';
   const BN_PAY = String.raw`(পাঠান|পাঠাও|পাঠাবেন|জমা|বিকাশ|নগদ|রকেট|পরিশোধ|দিতে হবে|\bpathan\b|\bpathao\b|\bjoma\b|\bb-?kash\b|\bnagad\b|\brocket\b|\bdite hobe\b|\bporishodh\b)`;
