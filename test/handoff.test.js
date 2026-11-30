@@ -102,3 +102,8 @@ console.log('✓ links keep hyphenated post IDs; a +number after a hyphen is rem
 assert.strictEqual(X.redactText('Ref #00298123456'), 'Ref #[phone number removed]', '00 international prefix after a label removed');
 assert.strictEqual(X.redactText('Order #00000001234 was delivered'), 'Order #00000001234 was delivered');
 console.log('✓ 00-prefixed international number after a label removed');
+
+// A bullet hyphen, or a hyphen after a non-Latin word, doesn't hide a phone.
+assert.strictEqual(X.redactText('Numbers:\n-07700900123\n-+447700900123'), 'Numbers:\n-[phone number removed]\n-[phone number removed]');
+assert.strictEqual(X.redactText('নম্বর-+8801712345678 নম্বর-01712345678'), 'নম্বর-[phone number removed] নম্বর-[phone number removed]');
+console.log('✓ phones after bullet hyphens and Bangla-word hyphens removed');
