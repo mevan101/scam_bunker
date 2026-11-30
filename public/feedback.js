@@ -65,10 +65,16 @@
   // URL: keep the scheme and host (that is the evidence), drop user info, query and fragment, and mask personal path parts.
   function stripUrl(raw, bump = () => { }) {
     const m = String(raw || '').trim(); if (!m) return '';
-    const trail = (m.match(/[).,!?;:'"]+$/) || [''])[0], core = m.slice(0, m.length - trail.length);
+    let trail = (m.match(/[).,!?;:'"\]]+$/) || [''])[0];
+    // A closing bracket belongs to the link only if the link opened one (e.g. an earlier placeholder).
+    if (trail.includes(']') && (m.match(/\[/g) || []).length >= (m.match(/\]/g) || []).length) trail = trail.slice(trail.lastIndexOf(']') + 1);
+    const core = m.slice(0, m.length - trail.length);
     const schemed = /^https?:\/\//i.test(core);
     if (!schemed && /^[a-z][a-z0-9+.-]*:(?!\d)/i.test(core)) return '';
-    let u; try { u = new URL(schemed ? core : 'http://' + core); } catch { return core.replace(/[?#].*$/, '') + trail; }
+    let u; try { u = new URL(schemed ? core : 'http://' + core); } catch {
+      const hostAt = schemed ? 3 : 1, f = core.replace(/[?#].*$/, '').replace(/^((?:https?:\/\/)?)[^/\s]*@/i, '$1');
+      return f.split('/').map((seg, i) => i < hostAt ? seg : /@/.test(seg) ? bump('email') : digitCount(seg) >= 7 ? bump('id') : seg).join('/') + trail;
+    }
     if (!/^https?:$/.test(u.protocol)) return '';
     const social = SOCIAL_HOST.test(u.hostname);
     const segs = u.pathname.split('/').map((seg, i) => {
