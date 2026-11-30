@@ -353,7 +353,7 @@
   document.addEventListener('sb:case', e => sync(e.detail));
   document.addEventListener('sb:case-complete', e => sync(e.detail));
   document.addEventListener('sb:provenance', e => sync(e.detail));
-  document.addEventListener('sb:feeds', e => sync(e.detail, false));
+  document.addEventListener('sb:feeds', e => { const c = e.detail; if (!c) return; if (c === SB.current) sync(c, false); else apply(c, stateFor(c.id)); });
   document.addEventListener('click', e => {
     if (e.target.closest('#history-list .hist')) { setTimeout(() => sync(SB.current), 0); return; }
     const r = e.target.closest('[data-gr-reset]');
