@@ -77,9 +77,9 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
 
   // ---------- Request building ----------
   const groq = C.PRESETS.find(p => p.id === 'groq'), oll = C.PRESETS.find(p => p.id === 'ollama'), cf = C.PRESETS.find(p => p.id === 'cloudflare');
-  assert.deepStrictEqual(J(C.PRESETS.map(p => p.id)), ['groq', 'cerebras', 'openrouter', 'gemini', 'ollama', 'mistral', 'cloudflare'], 'LANDSCAPE.md order; no GitHub Models');
-  for (const p of C.PRESETS) assert(p.policy && p.limits && /^https:\/\//.test(p.policyUrl) && p.policy.split(/[.!?](\s|$)/).filter(s => s && s.trim()).length <= 2, `${p.id}: one plain policy sentence + source`);
-  assert.deepStrictEqual(J(C.PRESETS.filter(C.usable).map(p => p.id)), ['groq', 'openrouter', 'gemini', 'ollama'], 'Cerebras, Mistral and Cloudflare are local-app only (no browser CORS / coordinator decision)');
+  assert.deepStrictEqual(J(C.PRESETS.map(p => p.id)), ['omniroute', 'groq', 'cerebras', 'openrouter', 'gemini', 'ollama', 'mistral', 'cloudflare'], 'OmniRoute first, then LANDSCAPE.md order; no GitHub Models');
+  for (const p of C.PRESETS) assert(p.policy && p.limits && /^https:\/\//.test(p.policyUrl) && p.policy.replace(/e\.g\./g, 'eg').split(/[.!?](\s|$)/).filter(s => s && s.trim()).length <= 2, `${p.id}: one plain policy sentence + source`);
+  assert.deepStrictEqual(J(C.PRESETS.filter(C.usable).map(p => p.id)), ['omniroute', 'groq', 'openrouter', 'gemini', 'ollama'], 'Cerebras, Mistral and Cloudflare are local-app only (no browser CORS / coordinator decision)');
   assert(/human reviewers/.test(C.PRESETS.find(p => p.id === 'gemini').policy) && /Bangladesh/.test(C.PRESETS.find(p => p.id === 'gemini').policy), 'Gemini warning');
   const orq = JSON.parse(C.buildRequest(C.PRESETS.find(p => p.id === 'openrouter'), { key: 'k' }, msgs).init.body);
   assert.strictEqual(orq.provider.data_collection, 'deny', 'OpenRouter: only providers that do not store or train');
@@ -134,6 +134,36 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.deepStrictEqual(J(calls[0].body.messages.map(m => m.role)), ['system', 'user']); assert.strictEqual(calls[0].body.max_tokens, 99);
   assert.strictEqual(await C.makeProvider(C.PRESETS.find(p => p.id === 'mistral'), () => ({ enabled: true, key: 'k' })).available(), false, 'local-app-only presets never run in the browser');
   console.log('✓ providers: classify (strict JSON) and explain; off by default');
+
+  // ---------- OmniRoute (mocked gateway) ----------
+  const omni = C.PRESETS[0];
+  assert.strictEqual(omni.id, 'omniroute'); assert.strictEqual(omni.label, 'OmniRoute (your own gateway)'); assert.strictEqual(omni.model, 'auto');
+  assert(/whichever provider OmniRoute picks/.test(omni.policy) && /official API keys/.test(omni.policy), 'privacy note');
+  assert(/CORS_ALLOWED_ORIGINS=https:\/\/mevan101\.github\.io/.test(omni.note) && /local network/.test(omni.note), 'exact CORS setting in the help text');
+  const oreq = C.buildRequest(omni, { key: 'omni-k' }, msgs, { json: true });
+  assert.strictEqual(oreq.url, 'http://localhost:20128/v1/chat/completions'); assert.strictEqual(oreq.init.headers.Authorization, 'Bearer omni-k');
+  assert.strictEqual(JSON.parse(oreq.init.body).model, 'auto', 'model defaults to auto');
+  assert.strictEqual(C.buildRequest(omni, { key: 'k', base: 'https://omni.example.org/v1/' }, msgs).url, 'https://omni.example.org/v1/chat/completions', 'remote https instance');
+  assert.throws(() => C.buildRequest(omni, { key: 'k', base: 'http://omni.example.org/v1' }, msgs), /https:\/\//, 'plain http only for this computer');
+  assert.throws(() => C.buildRequest(omni, {}, msgs), /Add your OmniRoute/);
+  const mreq = C.modelsRequest(omni, { key: 'k' });
+  assert.strictEqual(mreq.url, 'http://localhost:20128/v1/models'); assert.strictEqual(mreq.init.method, 'GET'); assert.strictEqual(mreq.init.body, undefined); assert.strictEqual(mreq.init.credentials, 'omit');
+  const ocalls = [];
+  const omock = async (url, init) => { ocalls.push({ url, init }); return url.endsWith('/models')
+    ? { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ data: [{ id: 'free-combo' }, { id: 'groq/openai/gpt-oss-20b' }, { id: 'auto' }, { nope: 1 }] }) }
+    : { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: '{"scam":0.6,"labels":{},"reason":"Fee."}' } }] }) }; };
+  assert.deepStrictEqual(J(await C.listModels(omni, { key: 'k' }, { fetch: omock })), ['auto', 'free-combo', 'groq/openai/gpt-oss-20b'], 'model/combo picker from GET /v1/models');
+  await assert.rejects(C.listModels(omni, { key: 'bad' }, { fetch: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({ error: { message: 'Invalid API key' } }) }) }), /key/i);
+  const oprov = C.makeProvider(omni, () => ({ enabled: true, key: 'k', model: 'free-combo' }), { fetch: omock, sleep: noSleep });
+  assert.strictEqual(await oprov.available(), true);
+  assert.strictEqual((await oprov.classify('Pay a fee')).scam, 0.6);
+  assert.strictEqual(JSON.parse(ocalls.at(-1).init.body).model, 'free-combo');
+  assert.strictEqual(await C.makeProvider(omni, () => ({ key: 'k' })).available(), false, 'off until the user opts in');
+  const SA = require('../server/ai');
+  assert.strictEqual(SA.omniroute({}), null, 'server mode: no key, no OmniRoute (never probed)');
+  assert.deepStrictEqual(SA.omniroute({ OMNIROUTE_API_KEY: 'k' }), { kind: 'openai', label: 'OmniRoute (auto)', base: 'http://localhost:20128/v1', key: 'k', leadModel: 'auto', agentModel: 'auto', vision: false });
+  assert.strictEqual(SA.omniroute({ OMNIROUTE_API_KEY: 'k', OMNIROUTE_URL: 'https://omni.example.org/v1/', OMNIROUTE_MODEL: 'free-combo' }).base, 'https://omni.example.org/v1');
+  console.log('✓ omniroute: first preset, auto model, https-only remote, models picker, server detection only with a key');
 
   // ---------- Rate limiter ----------
   let t = 0; const waits = [];

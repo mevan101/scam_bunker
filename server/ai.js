@@ -36,4 +36,12 @@ function create({ llm, provider, perMinute = +process.env.AI_RATE_PER_MIN || 30,
     },
   };
 }
-module.exports = { create, createLimiter };
+// OmniRoute (self-hosted OpenAI-compatible gateway) is used only when OMNIROUTE_API_KEY is set: it is never probed
+// or sent a case without a key.
+function omniroute(env = process.env) {
+  const key = env.OMNIROUTE_API_KEY; if (!key) return null;
+  const base = (env.OMNIROUTE_URL || 'http://localhost:20128/v1').replace(/\/+$/, ''), m = env.OMNIROUTE_MODEL || 'auto';
+  return { kind: 'openai', label: `OmniRoute (${m})`, base, key, leadModel: env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: env.LLM_VISION === '1' };
+}
+
+module.exports = { create, createLimiter, omniroute };

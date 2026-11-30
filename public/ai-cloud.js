@@ -13,6 +13,11 @@
   // are local-app only (.env): a live browser test on 2026-12-01 showed Cerebras and Cloudflare responses without
   // Access-Control-Allow-Origin. GitHub Models was retired on 30 July 2026 and is not offered.
   const PRESETS = [
+    { id: 'omniroute', label: 'OmniRoute (your own gateway)', base: 'http://localhost:20128/v1', model: 'auto', models: ['auto'], rpm: 30, keyUrl: 'http://localhost:20128/dashboard', keyLabel: 'Open your OmniRoute dashboard to create a key', editBase: true, listModels: true, json: true, status: 'ok', kind: 'cloud',
+      limits: 'Free and self-hosted (MIT). With the model “auto” it moves to the next free tier you connected when one runs out.',
+      policy: 'Your case goes to whichever provider OmniRoute picks. Build your combo from providers that don\'t train on prompts (e.g. Groq, Cerebras), and only use official API keys — don\'t route through connections that reuse a chat subscription or another tool\'s login.',
+      note: 'To use it from this website: in OmniRoute open Dashboard → Security → CORS Allowed Origins and add https://mevan101.github.io (or start it with CORS_ALLOWED_ORIGINS=https://mevan101.github.io), then allow Chrome’s prompt to access devices on your local network. A remote OmniRoute must use an https:// address.',
+      policyUrl: 'https://github.com/cheaper-inference/omniroute' },
     { id: 'groq', label: 'Groq', base: 'https://api.groq.com/openai/v1', model: 'openai/gpt-oss-20b', models: ['openai/gpt-oss-20b', 'openai/gpt-oss-120b', 'qwen/qwen3.8-27b'], rpm: 30, keyUrl: 'https://console.groq.com/keys', json: true, status: 'ok',
       limits: 'Free plan: 30 requests a minute and 1,000 a day for these models.',
       policy: 'Groq does not keep what you send by default, apart from logs kept up to 30 days to fix problems or stop abuse.', policyUrl: 'https://console.groq.com/docs/your-data' },
@@ -47,6 +52,10 @@
     cfg = cfg || {};
     const base = String((preset.editBase && cfg.base) || preset.base).replace(/\/+$/, '').replace('{account}', encodeURIComponent(cfg.account || ''));
     if (!/^https?:\/\//i.test(base)) throw new Error(`${preset.label}: the address must start with http:// or https://`);
+    if (preset.editBase) {
+      let u; try { u = new URL(base); } catch { throw new Error(`${preset.label}: that address doesn’t look right. Check it in AI settings.`); }
+      if (u.protocol === 'http:' && !/^(localhost|127\.0\.0\.1|\[::1\])$/i.test(u.hostname)) throw new Error(`${preset.label}: use an https:// address. Plain http:// only works for this computer (localhost).`);
+    }
     const headers = { 'Content-Type': 'application/json' };
     if (!preset.noKey) { if (!cfg.key) throw new Error(`Add your ${preset.label} key in AI settings first.`); headers.Authorization = `Bearer ${cfg.key}`; }
     if (preset.id === 'openrouter') { headers['X-Title'] = 'Scam Bunker'; }
@@ -54,6 +63,26 @@
     if (opts.json && preset.json) body.response_format = { type: 'json_object' };
     if (preset.noTraining) body.provider = { data_collection: 'deny' };
     return { url: `${base}/chat/completions`, init: { method: 'POST', headers, body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer' } };
+  }
+
+  // GET <base>/models with the same key: fills the model picker (OmniRoute lists its models and combos there).
+  function modelsRequest(preset, cfg) {
+    const { url, init } = buildRequest(preset, cfg, [], {});
+    const { body, ...rest } = init, headers = { ...init.headers }; delete headers['Content-Type'];
+    return { url: url.replace(/\/chat\/completions$/, '/models'), init: { ...rest, method: 'GET', headers } };
+  }
+  function parseModels(j) {
+    const ids = (Array.isArray(j && j.data) ? j.data : []).map(m => (m && typeof m.id === 'string' ? m.id.trim() : '')).filter(Boolean);
+    return [...new Set(['auto', ...ids])].slice(0, 300);
+  }
+  async function listModels(preset, cfg, deps = {}) {
+    const doFetch = deps.fetch || root.fetch.bind(root), { url, init } = modelsRequest(preset, cfg);
+    let r;
+    try { r = await doFetch(url, { ...init, signal: AbortSignal.timeout(15000) }); }
+    catch (e) { throw new Error(plainError(preset, /Timeout|Abort/.test(e?.name) ? { timeout: true } : { network: true })); }
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(plainError(preset, { status: r.status, message: j?.error?.message || '' }));
+    return parseModels(j);
   }
 
   // Plain-language errors. Never a stack trace.
@@ -117,7 +146,7 @@
     };
   }
 
-  root.ScamBunkerAICloud = { PRESETS, buildRequest, plainError, createLimiter, chat, makeProvider, usable };
+  root.ScamBunkerAICloud = { PRESETS, buildRequest, modelsRequest, parseModels, listModels, plainError, createLimiter, chat, makeProvider, usable };
   const SB = root.ScamBunker;
   if (typeof document === 'undefined' || !SB || !SB.ai) return;
 
@@ -192,7 +221,8 @@
       <label class="ai-on"><input type="checkbox" data-f="enabled" ${c.enabled ? 'checked' : ''}><span><b>Use ${esc(p.label)}.</b> ${esc(sends)}</span></label>
       <div class="ai-btns">
         <button type="button" class="ghost sm" data-ai-test>Test the connection</button>
-        ${p.noKey ? '' : `<a href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">Get a free key<span class="sr-only"> from ${esc(p.label)} (opens in a new tab)</span></a>`}
+        ${p.listModels ? '<button type="button" class="ghost sm" data-ai-models>Load models and combos</button>' : ''}
+        ${p.noKey ? '' : `<a href="${esc(p.keyUrl)}" target="_blank" rel="noopener noreferrer">${esc(p.keyLabel || 'Get a free key')}<span class="sr-only"> from ${esc(p.label)} (opens in a new tab)</span></a>`}
         ${c.key ? `<button type="button" class="link" data-ai-forget>Forget this key</button>` : ''}
       </div>
       <p class="ai-st" role="status" aria-live="polite"></p>`;
@@ -226,6 +256,15 @@
         const fs = e.target.closest('[data-preset]'); if (!fs) return;
         const p = PRESETS.find(x => x.id === fs.dataset.preset), st = fs.querySelector('.ai-st');
         if (e.target.closest('[data-ai-forget]')) { save(p.id, { key: '', enabled: false }); await render(); dlg.querySelector(`[data-preset="${p.id}"] [data-f="key"]`)?.focus(); SB.toast(`${p.label} key removed from this browser`); return; }
+        const mb = e.target.closest('[data-ai-models]');
+        if (mb) {
+          fs.querySelectorAll('[data-f]').forEach(i => { if (i.dataset.f !== 'enabled') save(p.id, { [i.dataset.f]: i.value.trim() }); });
+          mb.disabled = true; st.textContent = `Asking ${p.label} for its models…`;
+          try { const ids = await listModels(p, cfgOf(p.id)); fs.querySelector('datalist').innerHTML = ids.map(m => `<option value="${esc(m)}"></option>`).join(''); st.textContent = `${ids.length} models and combos loaded. Pick one in the Model box, or keep “auto”.`; }
+          catch (err) { st.textContent = err.message; }
+          finally { mb.disabled = false; }
+          return;
+        }
         const tb = e.target.closest('[data-ai-test]'); if (!tb) return;
         fs.querySelectorAll('[data-f]').forEach(i => { if (i.dataset.f !== 'enabled') save(p.id, { [i.dataset.f]: i.value.trim() }); });
         tb.disabled = true; st.textContent = `Asking ${p.label}…`;

@@ -35,6 +35,8 @@ async function detectProvider() {
     const m = process.env.LLM_MODEL || process.env.DEDUCE_AGENT_MODEL || '';
     Object.assign(provider, { kind: 'openai', label: new URL(LLM_BASE_URL).hostname, base: LLM_BASE_URL, key: LLM_API_KEY,
       leadModel: process.env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: process.env.LLM_VISION === '1' });
+  } else if (require('./server/ai').omniroute()) {
+    Object.assign(provider, require('./server/ai').omniroute());
   } else {
     try {
       const r = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(1500) });
