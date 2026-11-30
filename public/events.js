@@ -49,7 +49,6 @@
       <div class="eyebrow">Scheduling observations</div>
       <h3>Event listing overlap check</h3>
       <p class="muted ev-lede">Paste listing URLs from Luma, Meetup, Eventbrite, community or sponsor pages. Times are normalised to UTC and to each venue's local time, and overlaps are flagged with an honest strength and the innocent explanations. These are scheduling observations, not findings of misconduct; only the sponsoring programs can verify funding or approval.</p>
-      <p class="callout" id="ev-static" role="note" hidden><b>Manual entry in the web version.</b> Fetching listing pages needs the local app (<code>npm start</code>), because a browser cannot read other sites' pages. Add each listing by hand below; overlap flags, time zones, the timeline and the claims ledger all work here, on your device.</p>
       <section id="ev-url-sec">
         <label class="field"><span>Listing URLs (one per line)</span><textarea id="ev-urls" rows="3" placeholder="https://lu.ma/…&#10;https://www.meetup.com/…/events/…"></textarea></label>
         <div class="ev-row"><button class="primary sm" id="ev-fetch" type="button">Fetch listings</button><button class="ghost" id="ev-demo" type="button">Load fictional demo</button><button class="ghost" id="ev-clear" type="button">Clear all</button></div>
@@ -84,8 +83,8 @@
   let staticApplied = false;
   function applyMode() {
     const st = !!SB.isStatic?.();
-    $('#ev-static').hidden = !st;
-    $('#ev-fetch').textContent = st ? 'Fetch listings (local app only)' : 'Fetch listings';
+    // No server here, so listing pages cannot be fetched: hide the URL box and its button, keep manual entry.
+    $('#ev-fetch').hidden = st; $('#ev-urls').closest('label').hidden = st;
     if (st && !staticApplied) { staticApplied = true; const m = $('#ev-manual'); $('#ev-url-sec').before(m); m.open = true; if (!F('tz').value) F('tz').value = browserTz; }
   }
   document.addEventListener('sb:ready', applyMode);
@@ -190,7 +189,7 @@
     organizers: l => l.organizers.join(' ').toLowerCase(), attendees: l => l.attendees ?? -1,
   };
   function renderTable(L, flagged) {
-    if (!L.length) return '<p class="empty">No listings yet. Fetch some URLs, add one manually, or load the fictional demo.</p>';
+    if (!L.length) return '';
     const rows = [...L].sort((a, b) => { const x = SORTS[sort.key](a), y = SORTS[sort.key](b); return (x > y ? 1 : x < y ? -1 : 0) * sort.dir; });
     const th = (key, label) => `<th scope="col" aria-sort="${sort.key === key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-ev-sort="${key}">${label}<span aria-hidden="true">${sort.key === key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</span></button></th>`;
     return `<table class="ev-table"><caption class="sr-only">Listings compared. Column buttons sort the table.</caption><thead><tr>${th('id', '#')}${th('title', 'Title')}${th('platform', 'Platform · programs')}${th('start', 'Start: venue local / UTC')}${th('venue', 'Venue')}${th('city', 'City')}${th('organizers', 'Organiser')}${th('attendees', 'Attendees')}<th scope="col"><span class="sr-only">Actions</span></th></tr></thead><tbody>${rows.map(l => {
@@ -209,7 +208,7 @@
     }).join('')}</tbody></table>`;
   }
   function renderFlags(flags) {
-    if (!flags.length) return '<p class="empty">No scheduling flags for the current listings.</p>';
+    if (!flags.length) return '<p class="muted">No scheduling overlaps between these listings.</p>';
     return flags.map(f => `<article class="ev-flag ${esc(f.strength)}">
       <header><span class="w ${esc(f.strength)}">${esc(f.strength)}</span><b>${esc(f.title)}</b><span class="ev-sub">(${esc(f.type)}) ${esc(f.listings.join(', '))}</span></header>
       <p>${esc(f.explanation)}</p>
@@ -224,7 +223,7 @@
     const zl = sel.value || 'UTC';
     const zone = /^UTC[+-]/.test(zl) ? { offsetMin: (zl[3] === '-' ? -1 : 1) * (+zl.slice(4, 6) * 60 + +zl.slice(7, 9)) } : { tz: zl };
     const timed = L.filter(l => l.startUtc != null);
-    if (!timed.length) return '<p class="empty">Nothing to plot yet.</p>';
+    if (!timed.length) return '<p class="muted">None of these listings has a start time to plot.</p>';
     const lanes = new Map();
     for (const l of timed) {
       const s = C.utcToZoned(l.startUtc, zone), dur = (l.endUtc - l.startUtc) / 60000;
@@ -255,6 +254,8 @@
     $('#ev-flags').innerHTML = renderFlags(flags);
     $('#ev-table').innerHTML = renderTable(L, flagged);
     $('#ev-timeline').innerHTML = renderTimeline(L, flagged);
+    for (const id of ['#ev-flags', '#ev-table', '#ev-timeline']) $(id).closest('section').hidden = !L.length; // results only once there are listings
+    $('#ev-clear').hidden = !L.length; $('#ev-print').closest('.ev-row').hidden = !L.length;
     const n = $('#tab-events .count'); if (n) n.textContent = L.length || '';
   }
 

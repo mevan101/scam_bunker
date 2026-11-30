@@ -123,10 +123,10 @@ async function t(name, fn) { try { await fn(); results.push(['✓', name]); } ca
     assert.ok(lk.indexOf('isStatic()') < lk.indexOf("'/api/factcheck'"), 'fact-check stays local');
     const ev = src('events.js'), fa = ev.slice(ev.indexOf('async function fetchAll'));
     assert.ok(fa.indexOf('isStatic') < fa.indexOf("'/api/events/extract'"), 'events extraction gated');
-    assert.ok(/id="ev-static"/.test(ev) && /npm start/.test(ev), 'events explains the local app');
+    assert.ok(/\$\('#ev-fetch'\)\.hidden = st/.test(ev) && /\$\('#ev-urls'\)\.closest\('label'\)\.hidden = st/.test(ev), 'events hides URL fetching in static mode');
     const co = src('corroborate.js');
     assert.ok(/isStatic\(\) && K \? browserLookups\[name\]/.test(co), 'corroborate goes browser-direct');
-    assert.ok(!/crtsh\(body\)/.test(co.slice(co.indexOf('browserLookups'))) && /Certificate history needs the local app/.test(co), 'crt.sh has a local-app state, no browser call');
+    assert.ok(!/crtsh\(body\)/.test(co.slice(co.indexOf('browserLookups'))) && /isStatic\(\) \? '' : '<button class="primary sm" id="cor-crt-run"/.test(co), 'crt.sh is hidden in static mode, no browser call');
     for (const u of [K.SCAMSNIFFER_URL, K.crtUrl('x.example'), K.weatherUrl(K.parseWeatherInput(WX[0]))]) assert.ok(u.startsWith('https://'), u);
   });
 
