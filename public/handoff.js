@@ -74,7 +74,8 @@
       const whole = isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]+)*/);
       const id = whole && digits(whole[0]) > 15 && whole[0].split(/[-.]/).slice(1).every(g => g.length >= 7 && g.length < 10) ? whole : isId && m.match(/^[\d০-৯]+/);
       // A national-format phone ("Delivery #07700900123", "#01712345678") or an international 00-prefixed one ("Ref #00298123456") is removed even after a reference label.
-      const d = m.match(DATE) || (id && !(/^[0০][1-9১-৯]/.test(id[0]) && digits(id[0]) >= 10 && digits(id[0]) <= 11) && !(/^[0০]{2}[1-9১-৯]/.test(id[0]) && digits(id[0]) <= 17) && id); if (!d) return PH.phone;
+      const lead = id && id[0].match(/^[\d০-৯]+/)[0]; // the first group decides: a phone can't hide inside a long grouped reference
+      const d = m.match(DATE) || (id && !(/^[0০][1-9১-৯]/.test(lead) && digits(lead) >= 10 && digits(lead) <= 11) && !(/^[0০]{2}[1-9১-৯]/.test(lead) && digits(lead) <= 17) && id); if (!d) return PH.phone;
       const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
     };
     let out = String(s).replace(EMAIL, PH.email).replace(PHONE, phone).replace(LINK_PHONE, PH.phone);

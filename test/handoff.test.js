@@ -115,3 +115,7 @@ console.log('✓ 18-digit 00-led tracking reference kept');
 // Negative map coordinates in links are not phones.
 assert.strictEqual(X.redactText('https://www.openstreetmap.org/?mlat=-33.868820&mlon=151.209290#map=15/-33.868820/151.209290'), 'https://www.openstreetmap.org/?mlat=-33.868820&mlon=151.209290#map=15/-33.868820/151.209290');
 console.log('✓ negative coordinates in map links kept');
+
+assert(!/004420794600/.test(X.redactText('Ref #004420794600-1234567')), 'an 00 phone joined to a 7-digit group is still removed');
+assert.strictEqual(X.redactText('Order #123-4567890-1234567'), 'Order #123-4567890-1234567');
+console.log('✓ 00 phone inside a grouped reference removed');
