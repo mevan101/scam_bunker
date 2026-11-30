@@ -83,3 +83,28 @@ Keep using `window.ScamBunker`, the `sb:case` / `sb:case-complete` / `sb:ready` 
 - Works in server mode and static mode (GitHub Pages); no errors, no stuck spinners.
 - WCAG 2.2 AA in light and dark; keyboard and screen reader usable.
 - Tests added; `npm test` passes; verified in a real browser.
+
+## AI in the platform (free, private by default)
+
+Scam Bunker uses three layers and combines them into one verdict. Accuracy is **measured**, never claimed: every layer is scored on the benchmark in `test/bench/` and the combined result must beat the best single layer before it ships.
+
+1. **Rules** (`public/scam.js`): instant, explainable, always on.
+2. **On-device AI** (`public/ai-local.js`): small open models running in the browser with transformers.js / WebGPU, downloaded once from a CDN, then cached. Nothing about the case leaves the device. Default: a small scam/phishing text classifier (English + Bangla). Optional, opt-in: a small instruct LLM that writes the plain-language explanation.
+3. **Cloud models** (`public/ai-cloud.js`, plus the existing server provider layer): free-tier providers (Gemini, Groq, OpenRouter free models, Cerebras, Mistral, Cloudflare Workers AI, GitHub Models) or local Ollama, with the user's own key. Keys live only in this browser (localStorage, try/catch). **Off by default; each provider needs an explicit opt-in that shows what will be sent and the provider's data policy.**
+
+### Provider contract (`public/ai.js` owns the registry)
+
+```js
+ScamBunker.ai.register({
+  id, label, kind: 'local' | 'cloud',
+  capabilities: ['classify', 'explain', 'vision'],
+  available: async () => boolean,          // model downloaded / key set and consented
+  classify: async (text, { lang }) => ({ scam: 0..1, labels: { phishing: 0..1, ... }, model }),
+  generate: async (prompt, { system, maxTokens }) => string,
+});
+ScamBunker.ai.list(); ScamBunker.ai.best('classify'); // the registry picks available providers
+```
+
+- The ensemble (`public/ai.js`) combines the rule score with classifier probabilities using weights produced by the benchmark (`public/shared/ensemble-weights.json`). The rule engine stays the explanation of record: AI signals appear as clearly labelled extra reasons ("An on-device AI model rates this 92% likely to be a scam"), never as the only reason for a "scam" verdict.
+- Simple mode shows a quiet "AI check: on this device" line; Investigator mode shows each layer's score and model name.
+- Static mode (GitHub Pages) supports on-device AI and browser-direct cloud providers; server mode can additionally use the server's provider layer.
