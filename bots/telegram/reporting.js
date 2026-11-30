@@ -13,7 +13,7 @@ const REPORTING = {
 
 // Telegram gives a language tag such as "bn", "en" or "pt-br". A region in it, then the operator's default,
 // then the language, decide the country. Nothing about the user is stored.
-const EU = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '));
+const EU = new Set('AT BE BG HR CY CZ DK EE FI FR DE GR HU IE IT LV LT LU MT NL PL PT RO SK SI ES SE'.split(' '));
 function regionCountry(region) {
   const r = String(region || '').toUpperCase();
   if (r === 'GB') return 'UK';
