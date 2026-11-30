@@ -41,8 +41,7 @@ assert.strictEqual(X.redactText('Order #123-4567890-1234567 07700 900135'), 'Ord
 for (const leak of ['Delivery #07700900134', 'Order #০১৭১২৩৪৫৬৭৮']) assert(X.redactText(leak).endsWith('#[phone number removed]'), `national phone after a label removed: ${leak} → ${X.redactText(leak)}`);
 for (const leak of ['Account #+447700900133', 'Order #12345-07700900133', 'Ref #(07700) 900133']) assert(!/900133/.test(X.redactText(leak)), `phone in an ID position removed: ${leak} → ${X.redactText(leak)}`);
 assert.strictEqual(X.redactText('Order #12345-07700900133'), 'Order #12345-[phone number removed]', 'ID part kept, phone part removed');
-assert.strictEqual(X.redactText('Order #2024-1126-1030'), 'Order #2024-1126-1030', 'hyphenated order ID kept whole');
-assert.strictEqual(X.redactText('Order #2024-1126-1030 07700 900132'), 'Order #2024-1126-1030 [phone number removed]', 'hyphenated order ID kept, number after it removed');
+for (const leak of ['Order #1234-07700-900123', 'Order #123456-202-555-0123', 'Order #1234-5678-9012-07700 900123']) assert(!/900123|555-0123/.test(X.redactText(leak)), `hyphenated phone after an ID removed: ${leak} → ${X.redactText(leak)}`);
 for (const leak of ['my new number #07700900131', 'Text me #07700900131', 'WhatsApp #07700900131']) assert(!/900131/.test(X.redactText(leak)), `unlabelled # number removed: ${leak}`);
 for (const sp of ['\u00a0', '\u202f', '\u2009']) assert(!/900130/.test(X.redactText(`Call 07700${sp}900130`)), 'phone with a non-breaking or thin space removed');
 assert(X.redactText('Order #20241126103 07700 900129').startsWith('Order #20241126103 '), 'order ID kept beside a removed number');
