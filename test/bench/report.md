@@ -398,7 +398,8 @@ bulwark-bench-tr (real Turkish inbox + hard contrast pairs); genuine-notificatio
 
 | Group | Pos / neg | Precision | Recall | F1 | Benign FPR |
 |---|---|---|---|---|---|
-| tr | 63 / 251 | 100.0% | 9.5% | 17.4% | 0.0% |
+| en | 4 / 9 | 100.0% | 50.0% | 66.7% | 0.0% |
+| tr | 59 / 242 | 100.0% | 6.8% | 12.7% | 0.0% |
 
 ### Per script
 

@@ -122,6 +122,10 @@ const script = (text, url) => {
 // Ordinary institutional notifications (OTP codes, bank alerts, parcels, bills): the false alarms that hurt users most.
 const GENUINE = new Set(['bank-otp', 'bank-alert', 'mobile-money-notice', 'delivery', 'appointments-and-bills', 'banka', 'kargo', 'devlet', 'otp_kod', 'fatura', 'operator_abonelik']);
 
+// bulwark-bench-tr is mostly Turkish (often typed without diacritics) with some English rows: compare common-word hits.
+const TR_WORDS = /\b(ve|bir|bu|için|icin|ile|de|da|olarak|tarafiniza|tarihinde|adiniza|hesabiniz|hesabınız|lutfen|lütfen|kodunuz|tutarinda|sayin|sayın|sn|gonderiniz|siparisiniz|kargo|odeme|ödeme|numarali|kazan|kazandin|tebrikler|uygulamasinda|verileriniz|tl|degerli|tutarindaki|islemine|edebilirsin)\b/gi;
+const EN_WORDS = /\b(the|and|your|you|to|of|is|has|been|was|we|for|please|this|if|our|account|due|with|have)\b/gi;
+const trOrEn = t => /[çğıöşüİ]/i.test(t) || (t.match(TR_WORDS) || []).length >= (t.match(EN_WORDS) || []).length ? 'tr' : 'en';
 const item = (source, i, o) => ({ id: `${source}:${o.idKey ?? i}`, source, text: o.text || '', url: o.url || '', label: o.label, category: o.category, lang: o.lang,
   script: script(o.text || '', o.url || ''), ...(!o.label && GENUINE.has(o.category) ? { genuine: true } : {}), ...(o.public ? { public: true } : {}) });
 
@@ -212,7 +216,7 @@ const PUBLIC = {
         for (const r of rows) {
           if (r.ambiguous) { excluded['ambiguous (card: exclude from headline metrics)']++; continue; }
           if (r.label === 'spam') { excluded['spam (ad from a real business; neither scam nor benign here)']++; continue; }
-          items.push(item('bulwark-tr', `${f}:${r.id}`, { idKey: `${f}:${r.id}`, text: r.text, label: r.label === 'fraud' ? 1 : 0, category: r.category, lang: 'tr', public: true }));
+          items.push(item('bulwark-tr', `${f}:${r.id}`, { idKey: `${f}:${r.id}`, text: r.text, label: r.label === 'fraud' ? 1 : 0, category: r.category, lang: trOrEn(r.text), public: true }));
         }
       }
       return { items, excluded };
