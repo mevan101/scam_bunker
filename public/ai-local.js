@@ -115,9 +115,10 @@
     if (state[kind] === 'ready') return true;
     setPref(kind, true);
     state[kind] = 'loading'; state.error[kind] = ''; paint();
-    try { await call({ type: 'load', kind, spec }); state[kind] = 'ready'; }
+    try { await call({ type: 'load', kind, spec }); state[kind] = prefs()[kind] ? 'ready' : 'off'; }
     catch (err) { state[kind] = 'error'; state.error[kind] = err.message; paint(); throw err; }
     paint();
+    if (state[kind] !== 'ready') throw new Error('On-device AI was turned off');
     document.dispatchEvent(new CustomEvent('sb:ai-provider', { detail: { id: spec.id, available: true } }));
     return true;
   }
