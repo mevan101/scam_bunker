@@ -68,7 +68,10 @@
     const phone = (m, at, str) => {
       if (digits(m) < 7) return m;
       // Keep a leading date or order ID; still remove a number that follows it.
-      const d = m.match(DATE) || (str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 32), at)) && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]{1,6}(?![\d০-৯]))*/)); if (!d) return PH.phone;
+      const isId = str[at - 1] === '#' && ID_HASH.test(str.slice(Math.max(0, at - 32), at));
+      const id = isId && m.match(/^[\d০-৯]+(?:[-.][\d০-৯]{1,6}(?![\d০-৯]))*/);
+      // A national-format phone ("Delivery #07700900123", "#01712345678") is removed even after a reference label.
+      const d = m.match(DATE) || (id && !(/^[0০]/.test(id[0]) && digits(id[0]) >= 10 && digits(id[0]) <= 11) && id); if (!d) return PH.phone;
       const rest = m.slice(d[0].length); return d[0] + (digits(rest) >= 7 ? rest.match(/^\D*/)[0] + PH.phone : rest);
     };
     let out = String(s).replace(EMAIL, PH.email).replace(PHONE, phone).replace(LINK_PHONE, PH.phone);
