@@ -111,6 +111,11 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const s2 = K.savedIndicators(row, s1.indicators, [], false);
     assert.deepStrictEqual(s2.indicators.map(i => i.key), ['domain:parcel-fee.example', 'wallet:0xabc']);
     assert.strictEqual(s2.feedsIndicators, undefined);
+    // Still open with the filtered copy in memory, the list is turned back on: the saved full list is the base.
+    const row2 = { indicators: s2.indicators };
+    const s3 = K.savedIndicators(row2, s1.indicators, [page], true);
+    assert.deepStrictEqual(s3.feedsIndicators.map(i => i.key), ['domain:parcel-fee.example', 'wallet:0xabc']);
+    assert.deepStrictEqual(K.savedIndicators({ indicators: s3.indicators, feedsIndicators: s3.feedsIndicators }, s1.indicators, [], false).indicators.length, 2);
     const www = K.savedIndicators({}, ind, [{ host: 'www.parcel-fee.example', level: 'page' }, { host: 'parcel-fee.example', level: 'domain' }], true);
     assert.ok(www.indicators.some(i => i.key === 'domain:parcel-fee.example'), 'a domain hit on the bare host keeps the indicator');
     assert.strictEqual(K.savedIndicators({}, ind, [page], false).indicators.length, 2, 'kept when feeds did not raise the verdict');

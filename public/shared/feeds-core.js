@@ -158,7 +158,7 @@ function plainReason(host, hits, level = 'domain') {
 // Repeat-offender indicators to save for a case: a page-only listing that raised the verdict must not make its
 // whole domain an indicator. The unfiltered list is kept in feedsIndicators so turning the list off restores it.
 function savedIndicators(row, current, hits, raised) {
-  const base = row.feedsIndicators || current || row.indicators || [], bare = h => h.replace(/^www\./, '');
+  const base = row.feedsIndicators || row.indicators || current || [], bare = h => h.replace(/^www\./, '');
   const dom = new Set((hits || []).filter(h => h.level !== 'page').map(h => bare(h.host)));
   const drop = new Set(raised ? (hits || []).filter(h => h.level === 'page' && !dom.has(bare(h.host))).map(h => 'domain:' + bare(h.host)) : []);
   const indicators = base.filter(i => !drop.has(i.key));
