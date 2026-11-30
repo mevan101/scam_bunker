@@ -568,7 +568,15 @@
   const packsEnabled = () => !!SB.store.get(STORE_PACKS_ON, false);
   const setPacksEnabled = on => SB.store.set(STORE_PACKS_ON, !!on);
   const loadPacks = () => { const p = SB.store.get(STORE_PACKS, []); return Array.isArray(p) ? p : []; };
-  const savePacks = list => SB.store.set(STORE_PACKS, (list || []).slice(0, 20));
+  const savePacks = list => {
+    const trimmed = (list || []).slice(0, 20);
+    try {
+      localStorage.setItem(STORE_PACKS, JSON.stringify(trimmed));
+      return true;
+    } catch {
+      return false;
+    }
+  };
 
   // Maintain PII-stripped local template index, backfilling any legacy saved cases and respecting custody corrections.
   function loadTemplates() {
@@ -711,7 +719,10 @@
         if (!res.ok) { SB.toast(res.error); return; }
         const list = loadPacks().filter(x => x.id !== res.pack.id);
         list.unshift(res.pack);
-        savePacks(list);
+        if (!savePacks(list)) {
+          SB.toast('Browser storage is full — could not save this pack. Remove an older pack or clear history first.');
+          return;
+        }
         SB.toast(`Imported “${res.pack.provenance.name}” (${res.pack.entries.length} PII-stripped scripts)`);
         if (SB.current) apply(SB.current);
       } catch {
