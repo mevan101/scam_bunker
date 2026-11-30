@@ -146,6 +146,8 @@ ok('the same message (even with a different code or amount) is lowered one step 
   assert.strictEqual(F.stripUrl('https://www.facebook.com/groups/123456789012/posts/998877665544'), 'https://www.facebook.com/groups/[ID]/posts/[ID]');
   assert.strictEqual(strip('প্রিয় রহিম উদ্দিন আহমেদ, আপনার পুরস্কার'), 'প্রিয় [NAME], আপনার পুরস্কার');
   assert.strictEqual(strip('জনাব সালাম আহমেদ আপনার টাকা'), 'জনাব [NAME] আপনার টাকা');
+  assert.strictEqual(strip('জনাব করিম\nবিশেষ অফার পেয়েছেন'), 'জনাব [NAME]\nবিশেষ অফার পেয়েছেন', 'a name never runs onto the next line');
+  assert.notStrictEqual(F.fingerprint('প্রিয় রহিম\nবিশেষ অফার'), F.fingerprint('প্রিয় রহিম\nনতুন চাকরি'), 'different Bangla bodies differ');
   const short = 'Your parcel is held. Pay the fee at https://bit.ly/3xAbCdE today.';
   assert.notStrictEqual(F.fingerprint(short), F.fingerprint(short.replace('3xAbCdE', '9zQrStU')), 'a new short link is a different pattern');
   assert.strictEqual(F.findSafeMatch(st.all(), first), null, 'a case never matches itself');

@@ -125,10 +125,10 @@
     const SIGN = ['regards', 'kind regards', 'best regards', 'warm regards', 'thanks', 'thank you', 'many thanks', 'sincerely', 'yours sincerely', 'yours faithfully', 'yours truly', 'cheers', 'love', 'best', 'dhonnobad', 'thanks and regards'].map(ci).join('|');
     s = s.replace(new RegExp(String.raw`\b((?:${SIGN})[ \t]*[,.!]?[ \t]*\n?[ \t]*[-–—]?[ \t]*)(${NAMES})(?=[ \t]*(?:$|\n|[.!]))`, 'g'), (m, pre, grp) => named(pre, grp) ?? m);
     s = s.replace(new RegExp(String.raw`((?:^|\n)[ \t]*[-–—~][ \t]*)(${NAMES})(?=[ \t]*(?:$|\n))`, 'g'), (m, pre, grp) => named(pre, grp) ?? m);
-    s = s.replace(new RegExp(`(আমার নাম\\s+)(${BN_WORD}(?:\\s+${BN_WORD})?)(?=\\s*(?:[।,.!]|$|\\n|এবং|আমি|বলছি))`, 'g'), (m, pre, grp) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')));
-    s = s.replace(new RegExp(`(আমি\\s+)(${BN_WORD}(?:\\s+${BN_WORD})?)(\\s+বলছি)`, 'g'), (m, pre, grp, post) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')) + post);
-    s = s.replace(new RegExp(`((?:প্রিয়|জনাব|জনাবা)\\s+)(${BN_WORD}(?:\\s+${BN_WORD}){0,2})`, 'g'), (m, pre, grp) => {
-      const ws = grp.split(/\s+/), n = ws.findIndex(w => BN_NOT_NAME.has(w) || BN_STOP.has(w));
+    s = s.replace(new RegExp(`(আমার নাম\\s+)(${BN_WORD}(?:[ \\t]+${BN_WORD})?)(?=\\s*(?:[।,.!]|$|\\n|এবং|আমি|বলছি))`, 'g'), (m, pre, grp) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')));
+    s = s.replace(new RegExp(`(আমি[ \\t]+)(${BN_WORD}(?:[ \\t]+${BN_WORD})?)([ \\t]+বলছি)`, 'g'), (m, pre, grp, post) => BN_NOT_NAME.has(grp.split(/\s+/)[0]) ? m : pre + stash(bump('name')) + post);
+    s = s.replace(new RegExp(`((?:প্রিয়|জনাব|জনাবা)[ \\t]+)(${BN_WORD}(?:[ \\t]+${BN_WORD}){0,2})`, 'g'), (m, pre, grp) => {
+      const ws = grp.split(/[ \t]+/), n = ws.findIndex(w => BN_NOT_NAME.has(w) || BN_STOP.has(w));
       const take = n === -1 ? ws.length : n; if (!take) return m;
       return pre + stash(bump('name')) + (take < ws.length ? ' ' + ws.slice(take).join(' ') : '');
     });
