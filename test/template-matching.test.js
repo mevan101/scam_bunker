@@ -55,6 +55,23 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const demand = S.stripPii('For card 4410 please pay 500 right now.');
   assert(caution.includes('do not pay') && demand.includes('please pay'), `${caution} | ${demand}`);
   assert.notStrictEqual(S.normalize(caution), S.normalize(demand));
+
+  // Uppercase notices after HELLO must not be treated as names
+  const upperPay = 'HELLO PAYMENT REQUIRED NOW for invoice 99812';
+  const upperNoPay = 'HELLO NO PAYMENT NEEDED for invoice 99812';
+  assert.notStrictEqual(S.normalize(upperPay), S.normalize(upperNoPay));
+
+  // Unspaced +880 mobile number and spaced +880 mobile number must normalize identically
+  assert.strictEqual(
+    S.normalize('Call +8801712345678 right now for your urgent delivery'),
+    S.normalize('Call +880 1712-345678 right now for your urgent delivery'),
+  );
+
+  // Contact links (wa.me/phone) and ordinary links must both normalize to a single urltoken
+  assert.strictEqual(
+    S.normalize('Message us at https://wa.me/8801712345678 for the prize'),
+    S.normalize('Message us at https://example.org/claim for the prize'),
+  );
 });
 
 test('stripPii preserves generic greeting words, dates and IP addresses', () => {

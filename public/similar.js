@@ -110,14 +110,12 @@
     // 1. Emails
     s = s.replace(/\b[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b/g, () => { counts.emails++; return '[EMAIL]'; });
 
-    // 2. Account & card numbers (IBAN, 16-digit grouped cards, unlabeled 13-19 digit cards/accounts, labeled accounts)
+    // 2. Structured account & card numbers (IBAN, 16-digit grouped cards, labeled accounts)
     s = s.replace(/\b[A-Z]{2}\d{2}(?:[\s-]?[A-Z0-9]{4}){2,7}(?:[\s-]?[A-Z0-9]{1,4})?\b/g, m => {
       if (digitCount(m) < 6) return m;
       counts.accounts++; return '[ACCOUNT]';
     });
     s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    s = s.replace(/\b\d{13,19}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    s = s.replace(/[\u09E6-\u09EF]{13,19}/g, () => { counts.accounts++; return '[ACCOUNT]'; });
     // Labeled account numbers: match only digit groups or a single contiguous alphanumeric code (never prose words).
     s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)\s*(?:no\.?|num(?:ber)?|#)?\s*[:#-]?\s*)((?:[A-Z]{2}\d{2}[\s-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF\s-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val) => {
       if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
@@ -128,7 +126,8 @@
       counts.accounts++; return pre + '[ACCOUNT]';
     });
 
-    // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local)
+    // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local) — run before unlabeled card numbers
+    // so unspaced +8801712345678 (13 digits) is tagged as [PHONE] just like +880 1712-345678.
     s = s.replace(/(?:\+?880[\s-]?|00880[\s-]?|\b0)1[3-9]\d[\s-]?\d{3}[\s-]?\d{4}\b/g, () => { counts.phones++; return '[PHONE]'; });
     s = s.replace(/(?:\+?৮৮০[\s-]?|০)১[৩-৯][\u09E6-\u09EF][\s-]?[\u09E6-\u09EF]{3}[\s-]?[\u09E6-\u09EF]{4}/g, () => { counts.phones++; return '[PHONE]'; });
     s = s.replace(/\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF\s().-]{7,18}[\d\u09E6-\u09EF]/g, m => {
@@ -140,11 +139,18 @@
       counts.phones++; return '[PHONE]';
     });
 
-    // 4. Names after greetings (English Title Case or ALL-CAPS, Banglish, Bangla)
-    s = s.replace(/(^|[\n.!?]\s*)((?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu\s*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][A-Za-z]{1,20}(?:\s+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand) => {
+    // Unlabeled 13-19 digit card/account numbers (ASCII and Bangla digits)
+    s = s.replace(/\b\d{13,19}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+    s = s.replace(/[\u09E6-\u09EF]{13,19}/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+
+    // 4. Names after greetings (Title Case, or ALL-CAPS when delimited by punctuation/newline and <=2 words)
+    const NOT_ALLCAPS_NAME = new Set(['no', 'not', 'payment', 'required', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
+    s = s.replace(/(^|[\n.!?]\s*)((?:dear|hello|hi|hey|good\s+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu\s*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][A-Za-z]{1,20}(?:\s+[A-Z][A-Za-z]{1,20}){0,2})([,\s!.:;\n]|$)/gim, (m, lead, greet, cand, trail) => {
       const words = cand.split(/\s+/);
-      if (!words.every(w => (/^[A-Z][a-z]{1,20}$/.test(w) || /^[A-Z]{2,20}$/.test(w)) && !GENERIC_EN.has(w.toLowerCase()))) return m;
-      counts.names++; return lead + greet + '[NAME]';
+      const isTitle = words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()));
+      const isAllCaps = !isTitle && words.length <= 2 && /^[,\n!:]$/.test(trail) && words.every(w => /^[A-Z]{2,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()) && !NOT_ALLCAPS_NAME.has(w.toLowerCase()));
+      if (!isTitle && !isAllCaps) return m;
+      counts.names++; return lead + greet + '[NAME]' + trail;
     });
     s = s.replace(/(^|[\n।.!?]\s*)((?:প্রিয়|আসসালামু\s*আলাইকুম|সালাম|হ্যালো|হাই),?\s+)([\u0980-\u09FF]{2,20}(?:\s+[\u0980-\u09FF]{2,20})?)(?=[,\s!।.:;\n]|$)/gm, (m, lead, greet, cand) => {
       const words = cand.split(/\s+/);
@@ -214,13 +220,13 @@
       .replace(/[\u200B-\u200F\u202A-\u202E\u2060\uFEFF]/g, '');
     s = bnDigitsToAscii(s);
     s = s
+      .replace(/https?:\/\/\S+|\bwww\.\S+/gi, ' urltoken ')
       .replace(/\[EMAIL\]/g, ' emailtoken ')
       .replace(/\[PHONE\]/g, ' phonetoken ')
       .replace(/\[ACCOUNT\]/g, ' accttoken ')
       .replace(/\[NAME\]/g, ' nametoken ')
       .replace(/\bb-kash\b/gi, 'bkash')
       .toLowerCase()
-      .replace(/https?:\/\/\S+|\bwww\.\S+/g, ' urltoken ')
       .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' emailtoken ')
       .replace(/@[\w.]{2,}/g, ' handletoken ')
       .replace(/\b(?:0x[0-9a-f]{40}|t[1-9a-z]{33}|(?:bc1|[13])[0-9a-z]{25,61})\b/g, ' wallettoken ')
