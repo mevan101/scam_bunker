@@ -255,7 +255,7 @@
     $('#ev-table').innerHTML = renderTable(L, flagged);
     $('#ev-timeline').innerHTML = renderTimeline(L, flagged);
     for (const id of ['#ev-flags', '#ev-table', '#ev-timeline']) $(id).closest('section').hidden = !L.length; // results only once there are listings
-    $('#ev-clear').hidden = !L.length;
+    $('#ev-clear').hidden = !L.length; $('#ev-print').closest('.ev-row').hidden = !L.length;
     const n = $('#tab-events .count'); if (n) n.textContent = L.length || '';
   }
 
