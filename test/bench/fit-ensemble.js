@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 // Writes public/shared/ensemble-weights.json: logistic-regression weights combining the rule score (and the rule engine's own flag) with a classifier probability.
 //   node test/bench/fit-ensemble.js                                 no classifier yet: stub weights (rules only, same decision boundary as the rule engine)
-//   node test/bench/fit-ensemble.js --classifier path/provider.js   fit on half of every corpus (deterministic hash split), evaluate on the other half
+//   node test/bench/fit-ensemble.js --classifier path/provider.js   fit on half of every corpus (deterministic split by message content), evaluate on the other half
 //   --offline  invented corpus only   --out path  output file   --rules path/to/scam.js
 // PRODUCT.md: the ensemble ships only if it beats the best single layer on held-out data; the output records that as "ship".
 const fs = require('fs'), path = require('path');
-const { loadCorpora, hash } = require('./datasets.js');
+const { loadCorpora, hash, norm } = require('./datasets.js');
 const { rules, resolve, sigmoid, featureValue } = require('./detectors.js');
 const { confusion } = require('./metrics.js');
 
@@ -38,7 +38,8 @@ async function fit({ classifier, offline, rulesFile }) {
   const rows = [];
   for (const items of Object.values(corpora)) for (const it of items) {
     const parts = { rules: await r.predict(it), classifier: await c.predict(it) };
-    rows.push({ train: hash(it.id) % 2 === 0, y: it.label, x: FEATURES.map(k => featureValue(parts, k)), rulesFlagged: parts.rules.flagged });
+    // Split on message content, not row id, so repeated messages (UCI has hundreds) never straddle train and held-out.
+    rows.push({ train: hash(norm(it.text) + '|' + it.url) % 2 === 0, y: it.label, x: FEATURES.map(k => featureValue(parts, k)), rulesFlagged: parts.rules.flagged });
   }
   const tr = rows.filter(x => x.train), te = rows.filter(x => !x.train);
   const m = fitLogistic(tr.map(x => x.x), tr.map(x => x.y));
