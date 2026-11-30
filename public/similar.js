@@ -274,7 +274,8 @@
     const stripped = typeof c.strippedText === 'string' && !raw ? stripPii(c.strippedText) : stripPii(raw);
     const norm = normalize(raw || stripped);
     if (!norm) return null;
-    const verdict = (c.correction && c.correction.verdict) || c.verdict || (c.final && c.final.verdict) || (c.local && c.local.verdict) || 'Unknown';
+    const baseLocalVerdict = c.local && c.local._simBase ? c.local._simBase.verdict : null;
+    const verdict = (c.correction && c.correction.verdict) || baseLocalVerdict || c.verdict || (c.final && c.final.verdict) || (c.local && c.local.verdict) || 'Unknown';
     const category = (c.correction && c.correction.category) || c.category || (c.final && c.final.category) || (c.local && c.local.category) || (c.heuristics && c.heuristics.category) || '';
     return {
       id: c.id || ('tpl-' + sha256Hex(norm).slice(0, 12)),
@@ -592,7 +593,8 @@
     let changed = false;
     for (const c of Array.isArray(cases) ? cases : []) {
       if (!c || !c.id) continue;
-      const effVerdict = (c.correction && c.correction.verdict) || c.verdict || 'Unknown';
+      const baseLocalVerdict = c.local && c.local._simBase ? c.local._simBase.verdict : null;
+      const effVerdict = (c.correction && c.correction.verdict) || baseLocalVerdict || c.verdict || 'Unknown';
       const existing = byId.get(c.id);
       if (existing) {
         if (existing.verdict !== effVerdict) { existing.verdict = effVerdict; changed = true; }
@@ -635,16 +637,25 @@
     // Contribute plain-language reason to Simple mode via ScamBunker.addReasons (deduplicated per case).
     c.simpleReasons = (c.simpleReasons || []).filter(r => r && r.source !== 'similar');
     const sr = simpleReason(c.similar);
-    // Avoid showing "No warning signs found" when a known scam script matched; lift to Suspicious (never Scam alone).
+    // Avoid showing "No warning signs found" when a known scam script matched; lift to Suspicious (never Scam alone)
+    // and store _simBase on c.local so saveCase preserves it and removing/disabling a pack restores the original verdict.
     if (c.local) {
       if (sr && c.local.verdict === 'No strong red flags') {
-        if (!c._simBaseLocal) c._simBaseLocal = { verdict: c.local.verdict, risk: c.local.risk, headline: c.local.headline };
+        if (!c.local._simBase) {
+          c.local._simBase = {
+            verdict: c.local.verdict,
+            risk: c.local.risk,
+            headline: c.local.headline,
+            advice: c.local.advice,
+          };
+        }
         c.local.verdict = 'Suspicious';
         c.local.risk = Math.max(+c.local.risk || 0, 35);
         c.local.headline = sr.text;
-      } else if (!sr && c._simBaseLocal) {
-        Object.assign(c.local, c._simBaseLocal);
-        delete c._simBaseLocal;
+        c.local.advice = 'Do not send money, share codes, or click links until you verify this through an official channel.';
+      } else if (!sr && c.local._simBase) {
+        Object.assign(c.local, c.local._simBase);
+        delete c.local._simBase;
       }
     }
     if (sr && typeof SB.addReasons === 'function') SB.addReasons(c, [sr]);
