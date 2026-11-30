@@ -1,0 +1,15 @@
+/* Bangla typography + language switch (public/i18n.js). Bengali script needs a Bengali face and more line height
+   for its vowel signs and conjuncts; Latin text keeps IBM Plex via the stack order. */
+:root { --sans: 'IBM Plex Sans', 'Noto Sans Bengali', 'Hind Siliguri', 'Nirmala UI', 'Vrinda', 'Shonar Bangla', 'Bangla Sangam MN', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+html:lang(bn) body { line-height: 1.7; }
+html:lang(bn) :is(h1, h2, h3, h4) { line-height: 1.4; letter-spacing: 0; }
+html:lang(bn) :is(.s-lede, .s-v-sub, .s-reasons p, .s-actions p, .s-sec-lede, .s-tool small, .s-quiet, .s-privacy, .tour p, .gd-doc p, .gd-doc li, .gd-doc dd, .gd-doc td) { line-height: 1.75; }
+html:lang(bn) :is(.s-verdict h2) { line-height: 1.35; }
+html:lang(bn) :is(.s-chip, .s-btn, .top-link, .mode-switch button, .s-go, .s-attach) { line-height: 1.35; }
+html:lang(bn) :is(.s-reasons, .s-actions, .s-hidden-list, .gd-doc) { overflow-wrap: anywhere; }
+html:lang(en) :lang(bn) { line-height: 1.7; }
+/* Avoid a flash of English while the saved Bangla strings load (cleared by i18n.js; hard timeout in the inline head script). */
+html[data-i18n-loading] body { visibility: hidden; }
+@media (max-width: 640px) {
+  .lang-switch button { padding: 0 8px; }
+}
