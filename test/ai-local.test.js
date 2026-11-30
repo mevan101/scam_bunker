@@ -43,11 +43,15 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     assert.strictEqual(L.scoreFrom(null).scam, 0);
   });
 
-  await test('bands: flag at FLAG, unsure between UNSURE and FLAG; AI is never more than a moderate signal', () => {
-    assert.strictEqual(L.band(L.FLAG), 'high');
-    assert.strictEqual(L.band(L.FLAG - 0.01), 'unsure');
-    assert.strictEqual(L.band(L.UNSURE - 0.01), 'low');
-    for (const b of Object.values(L.BAND_COPY)) assert.ok(['weak', 'moderate'].includes(b.weight));
+  await test('strength bands: strong > moderate > weak, copy never shows a number', () => {
+    const B = L.BANDS;
+    assert.ok(B.strong > B.moderate && B.moderate > B.weak && B.weak > 0);
+    assert.strictEqual(L.band(B.strong), 'strong');
+    assert.strictEqual(L.band(B.strong - 0.001), 'moderate');
+    assert.strictEqual(L.band(B.moderate - 0.001), 'weak');
+    assert.strictEqual(L.band(B.weak - 0.001), 'none');
+    for (const b of Object.values(L.BAND_COPY)) assert.doesNotMatch(b.title, /\d|%/);
+    assert.match(L.BAND_COPY.none.title, /does not make it safe/);
   });
 
   await test('detectLang picks Bangla for Bengali script, English otherwise', () => {
@@ -113,10 +117,20 @@ const fakeSB = (extra = {}) => ({ esc: s => String(s), store: memStore(), toast(
     await assert.rejects(() => L.generate('hi'), /turned off/);
   });
 
-  await test('after consent a check starts the module worker (same origin, relative to the script)', async () => {
+  await test('a later check never downloads: with consent but no cached model it waits for the button', async () => {
     const { fire, workers } = load({ sb: fakeSB({ store: memStore({ 'scambunker.aiLocal': { classifier: true } }) }) });
     fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
     await new Promise(r => setTimeout(r, 0));
+    assert.strictEqual(workers.length, 0);
+  });
+
+  await test('with consent and the model in the Cache API, a check reuses it via the module worker', async () => {
+    const { fire, workers, ctx } = load({ sb: fakeSB({ store: memStore({ 'scambunker.aiLocal': { classifier: true } }) }) });
+    const asked = [];
+    ctx.caches = { open: async name => ({ match: async url => { asked.push(name + ' ' + url); return {}; } }) };
+    fire('sb:case', { id: 'c1', text: 'Your account is blocked, send the OTP now' });
+    for (let i = 0; i < 5; i++) await new Promise(r => setTimeout(r, 0));
+    assert.strictEqual(asked[0], 'transformers-cache https://huggingface.co/onnx-community/phishing-scam-detector-base-ONNX/resolve/main/onnx/model_quantized.onnx');
     assert.strictEqual(workers.length, 1);
     assert.strictEqual(workers[0].url, 'https://example.test/scam_bunker/ai-local-worker.js');
     assert.strictEqual(workers[0].opts.type, 'module');

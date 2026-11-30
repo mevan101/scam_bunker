@@ -4,3 +4,4 @@ node_modules/
 *.log
 .claude/
 _site/
+test/bench/.cache/

@@ -24,9 +24,12 @@
     page: 'https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct',
     mb: 495 // model_q4f16.onnx 483.0 MB + tokenizer files 11.5 MB
   };
-  // Thresholds were picked on test/fixtures/{scam,benign}-corpus.js; measured on the held-out set test/fixtures/ai-heldout.js.
-  const FLAG = 0.5, UNSURE = 0.25;
-  const MEASURED = { precision: 0.958, recall: 0.821, fpr: 0.036, n: 56 };
+  // Strength bands on P(fraud), fitted by `test/bench/ai-local-bench.js --fit` on the dev sets: the smallest threshold
+  // whose false-alarm rate on genuine dev messages stays under 2% (strong), 8% (moderate) and 20% (weak).
+  // Model scores are not calibrated probabilities, so the UI shows the band, never the number.
+  const BANDS = { strong: 0.71, moderate: 0.66, weak: 0.47 };
+  // Held-out results at the moderate band (test/bench/ai-local-bench.js): genuine bank / OTP / parcel notices.
+  const MEASURED = { genuineFp: 16, genuineN: 130 }; // 1 of 28 invented (bn) + 15 of 102 real Turkish inbox (bulwark-bench-tr test)
 
   // Model output [{label, score}] -> the provider contract shape { scam, labels, model }.
   function scoreFrom(out, model = CLASSIFIER.repo) {
@@ -35,11 +38,12 @@
     const scam = Math.min(1, Math.max(0, labels.fraud || 0)); // 'spam' is mostly advertising, not fraud: reported, not scored
     return { scam: Math.round(scam * 1000) / 1000, labels, model };
   }
-  function band(scam) { return scam >= FLAG ? 'high' : scam >= UNSURE ? 'unsure' : 'low'; }
+  function band(scam) { return scam >= BANDS.strong ? 'strong' : scam >= BANDS.moderate ? 'moderate' : scam >= BANDS.weak ? 'weak' : 'none'; }
   const BAND_COPY = {
-    high: { title: 'The AI model says this looks like a scam', weight: 'moderate' },
-    unsure: { title: 'The AI model is unsure about this one', weight: 'weak' },
-    low: { title: 'The AI model says this looks like an ordinary message', weight: 'weak' }
+    strong: { title: 'An on-device AI model also found strong signs of a scam.', word: 'Strong signal' },
+    moderate: { title: 'An on-device AI model also found some signs of a scam.', word: 'Moderate signal' },
+    weak: { title: 'An on-device AI model found weak signs of a scam.', word: 'Weak signal' },
+    none: { title: 'An on-device AI model found no clear signs of a scam. That does not make it safe.', word: 'No signal' }
   };
   function detectLang(text) { return /[\u0980-\u09FF]/.test(String(text || '')) ? 'bn' : 'en'; }
   const LANG_NAME = { bn: 'Bangla (বাংলা, Bengali script)', en: 'English' };
@@ -67,7 +71,7 @@
   }
   function flush(ai) { if (!ai || typeof ai.register !== 'function') return; while (queue.length) ai.register(queue.shift()); }
 
-  const api = { CLASSIFIER, EXPLAINER, FLAG, UNSURE, MEASURED, scoreFrom, band, BAND_COPY, detectLang, explainMessages, tidyExplanation, queue };
+  const api = { CLASSIFIER, EXPLAINER, BANDS, MEASURED, scoreFrom, band, BAND_COPY, detectLang, explainMessages, tidyExplanation, queue };
   root.ScamBunkerAILocal = api;
   if (typeof document === 'undefined') return;
   document.addEventListener('sb:ai-ready', e => flush((e.detail && e.detail.ai) || (root.ScamBunker && root.ScamBunker.ai)));
@@ -98,6 +102,14 @@
   }
   function call(msg) { return new Promise((resolve, reject) => { const id = ++seq; waiting.set(id, { resolve, reject }); getWorker().postMessage({ id, ...msg }); }); }
 
+  // True when the model is already in this browser's Cache API, so running it downloads nothing.
+  async function cached(spec) {
+    try {
+      if (typeof caches === 'undefined') return false;
+      const file = spec.kind === 'explainer' ? 'onnx/model_q4f16.onnx' : 'onnx/model_quantized.onnx';
+      return !!(await (await caches.open('transformers-cache')).match(`https://huggingface.co/${spec.repo}/resolve/main/${file}`));
+    } catch { return false; }
+  }
   async function enable(kind) {
     const spec = kind === 'explainer' ? EXPLAINER : CLASSIFIER;
     if (state[kind] === 'ready') return true;
@@ -122,7 +134,7 @@
     const messages = Array.isArray(prompt) ? prompt : [...(system ? [{ role: 'system', content: system }] : []), { role: 'user', content: String(prompt || '') }];
     return call({ type: 'generate', spec: EXPLAINER, messages, maxTokens });
   }
-  Object.assign(api, { classify, generate, enable, disable, state });
+  Object.assign(api, { classify, generate, enable, disable, cached, state });
 
   register({ id: CLASSIFIER.id, label: `On-device scam classifier (${CLASSIFIER.name}, ${CLASSIFIER.mb} MB)`, kind: 'local', capabilities: ['classify'],
     available: async () => supported && prefs().classifier && state.classifier === 'ready', classify: (text) => classify(text) });
@@ -141,7 +153,6 @@
   if (!SB) return;
   const esc = SB.esc;
   let current = null;
-  const pct = x => Math.round(x * 100);
 
   function card() {
     let el = document.getElementById('ai-local');
@@ -172,19 +183,19 @@
   function offerHtml(spec, label, extra) {
     return `<p class="ail-privacy">Runs on this device, nothing is uploaded.</p>
       <p class="ail-meta">One-time download of ${spec.mb} MB from Hugging Face, kept in this browser for next time. Model: <a href="${esc(spec.page)}" target="_blank" rel="noopener noreferrer">${esc(spec.name)}<span class="sr-only"> (opens in a new tab)</span></a> (${esc(spec.license)}).${extra ? ' ' + extra : ''}</p>
-      <div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-${spec.kind}">${esc(label)} (${spec.mb} MB)</button></div>`;
+      <div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-${spec.kind}">${esc(label)}</button></div>`;
   }
   function classifierHtml() {
     const s = state.classifier, r = current && current.aiLocal;
     if (!supported) return '<p class="ail-meta">This browser cannot run the on-device AI model (it needs Web Workers and WebAssembly).</p>';
-    if (s === 'off') return `<p class="s-sec-lede">Get a second opinion from a small AI model that reads the message on your device.</p>${offerHtml(CLASSIFIER, 'Turn on on-device AI')}`;
-    if (s === 'loading' || (s === 'ready' && current && !r && !current.aiLocalError)) return s === 'loading' ? loadingHtml('classifier') : '<p class="ail-meta" role="status">The AI model is reading the message…</p>';
+    if (s === 'off' || (s === 'ready' && !current.aiLocalAsked && !r)) return `<p class="s-sec-lede">A small AI model can read the message on your device as an extra check. It never decides the result on its own.</p>${s === 'ready' ? `<div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-classifier">Deeper check (runs on this device)</button></div>` : offerHtml(CLASSIFIER, `Deeper check (downloads ${CLASSIFIER.mb} MB once, runs on this device)`)}`;
+    if (s === 'loading' || (s === 'ready' && !r && !current.aiLocalError)) return s === 'loading' ? loadingHtml('classifier') : '<p class="ail-meta" role="status">The AI model is reading the message…</p>';
     if (s === 'error') return `<p class="ail-meta" role="alert">The model could not be loaded: ${esc(state.error.classifier || 'network error')}. The rule-based check above is complete without it.</p><div class="ail-row"><button type="button" class="ghost s-btn" data-ail="on-classifier">Try again</button></div>`;
     if (!r) return current && current.aiLocalError ? `<p class="ail-meta" role="alert">The AI model could not read this message: ${esc(current.aiLocalError)}.</p>` : '<p class="ail-meta">On-device AI is on. It will read the next message you check.</p>';
-    const b = BAND_COPY[band(r.scam)];
-    return `<p class="ail-score"><span class="w ${esc(b.weight)}">${b.weight === 'moderate' ? 'Moderate signal' : 'Weak signal'}</span> <b>${esc(b.title)}</b> (scam score ${pct(r.scam)} out of 100).</p>
-      <p class="ail-warn">AI can be wrong. This is one signal, not proof; the reasons above come from the rules and decide the result.</p>
-      <p class="ail-meta">On our held-out test set of ${MEASURED.n} invented messages, at a score of ${pct(FLAG)} or more it caught ${pct(MEASURED.recall)}% of scams and wrongly flagged ${pct(MEASURED.fpr)}% of ordinary messages.</p>`;
+    const bd = band(r.scam), b = BAND_COPY[bd];
+    return `<p class="ail-score"><span class="w ${bd === 'none' ? 'weak' : esc(bd)}">${esc(b.word)}</span> <b>${esc(b.title)}</b></p>
+      <p class="ail-warn">AI can be wrong. It is one extra signal, not proof, and it never makes the result a scam on its own: the reasons above come from the rules.</p>
+      <p class="ail-meta">In our tests it wrongly raised a moderate or strong signal on ${MEASURED.genuineFp} of ${MEASURED.genuineN} genuine bank, code and parcel messages (in English, Bangla and Turkish). Model: ${esc(CLASSIFIER.name)}, on this device.</p>`;
   }
   function explainerHtml() {
     if (!state.gpu) return '';
@@ -195,7 +206,7 @@
     else if (s === 'error') body = `<p class="ail-meta" role="alert">The explainer could not be loaded: ${esc(state.error.explainer || 'error')}.</p><div class="ail-row"><button type="button" class="ghost s-btn" data-ail="on-explainer">Try again</button></div>`;
     else if (x && x.text) body = `<blockquote class="ail-explain" lang="${esc(x.lang)}"><p>${esc(x.text)}</p></blockquote><p class="ail-warn">Written by an AI on this device from the reasons above. It can be wrong: trust the reasons, not this summary.</p>`;
     else if (x && x.error) body = `<p class="ail-meta" role="alert">The explainer failed: ${esc(x.error)}.</p>`;
-    else body = current ? `<div class="ail-row"><button type="button" class="ghost s-btn" data-ail="explain">Explain the reasons in plain words</button></div>${x && x.busy ? '<p class="ail-meta" role="status">Writing…</p>' : ''}` : '';
+    else body = current ? `<p class="ail-meta">It only rewords the reasons above; it does not judge the message.</p><div class="ail-row"><button type="button" class="ghost s-btn" data-ail="explain">Explain the reasons in plain words</button></div>${x && x.busy ? '<p class="ail-meta" role="status">Writing…</p>' : ''}` : '';
     return `<hr><h4 class="s-sec-h4">Plain-words explanation (optional)</h4>${body}`;
   }
   function paint() {
@@ -204,12 +215,12 @@
     if (!current) return;
     const anyOn = state.classifier === 'ready' || state.explainer === 'ready';
     el.innerHTML = `<h3 id="ail-h">On-device AI check</h3>${classifierHtml()}${explainerHtml()}
-      ${anyOn ? '<div class="ail-row"><button type="button" class="link" data-ail="off">Turn off on-device AI</button></div>' : ''}`;
+      ${anyOn ? '<div class="ail-row"><button type="button" class="link" data-ail="off">Stop using on-device AI</button></div>' : ''}`;
   }
 
   async function runClassifier(c) {
     if (!c || !prefs().classifier || !supported || !String(c.text || '').trim()) { paint(); return; }
-    delete c.aiLocal; delete c.aiLocalError; paint();
+    delete c.aiLocal; delete c.aiLocalError; c.aiLocalAsked = true; paint();
     try { c.aiLocal = await classify(c.text); document.dispatchEvent(new CustomEvent('sb:ai-local', { detail: { case: c, result: c.aiLocal } })); }
     catch (err) { c.aiLocalError = err.message; }
     if (c === current) paint();
@@ -228,11 +239,16 @@
     const b = e.target.closest('[data-ail]'); if (!b) return;
     const a = b.dataset.ail;
     if (a === 'off') { disable('classifier'); disable('explainer'); SB.toast && SB.toast('On-device AI is off. The downloaded model stays in this browser’s cache until you clear site data.'); return; }
-    if (a === 'on-classifier') { try { await enable('classifier'); } catch { return; } runClassifier(current); }
+    if (a === 'on-classifier') { setPref('classifier', true); runClassifier(current); }
     if (a === 'on-explainer') { try { await enable('explainer'); } catch { return; } runExplainer(current); }
     if (a === 'explain') runExplainer(current);
   }
-  const onCase = e => { current = e.detail || null; if (!current) return; current.aiExplain = null; runClassifier(current); };
+  // A new check reuses the model only if the user chose it before AND it is already loaded or cached: never a download.
+  const onCase = async e => {
+    current = e.detail || null; if (!current) return; current.aiExplain = null;
+    const c = current;
+    if (prefs().classifier && supported && (state.classifier === 'ready' || await cached(CLASSIFIER))) runClassifier(c); else paint();
+  };
   document.addEventListener('sb:case', onCase);
   document.addEventListener('sb:case-open', onCase);
   gpuCheck.then(paint);
