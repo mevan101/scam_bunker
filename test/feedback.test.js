@@ -115,7 +115,8 @@ ok('the stored answer holds the verdict and rule IDs but no message text, number
   assert.strictEqual(e.answer, 'safe'); assert.strictEqual(e.verdict, c.local.verdict);
   assert.deepStrictEqual(e.ruleIds, J(F.ruleIdsOf(c))); assert(e.ruleIds.length > 0);
   assert(/^[0-9a-f]{28}$/.test(e.fp), 'fingerprint is a hash');
-  const saved = ls.dump();
+  // Rule IDs are stored on purpose (some name the scheme, e.g. customs-fee); everything else must hold no message words.
+  const saved = e.ruleIds.reduce((d, id) => d.split(id).join(''), ls.dump());
   for (const bad of ['parcel', 'customs', '07700', '900417', 'royalmail', 'example-parcel', '2.99']) assert(!saved.includes(bad), `"${bad}" stored`);
   st.answer(c, 'right'); assert.strictEqual(st.all().length, 1, 'answering again replaces the answer');
   assert.strictEqual(st.get('a1').answer, 'right');
@@ -191,7 +192,8 @@ ok('the pre-filled GitHub issue holds only answer, verdict, rule IDs and app ver
     assert.deepStrictEqual([...u.searchParams.keys()].sort(), ['answer', 'app_version', 'rule_ids', 'template', 'title', 'verdict']);
     assert.strictEqual(u.searchParams.get('template'), 'feedback-case.yml');
     assert.strictEqual(u.searchParams.get('app_version'), F.APP_VERSION);
-    for (const bad of LEAKS) assert(!body.includes(bad), `issue leaks "${bad}": ${body}`);
+    const rest = F.ruleIdsOf(c).reduce((d, id) => d.split(id).join(''), body); // rule IDs are meant to be sent
+    for (const bad of LEAKS) assert(!rest.includes(bad), `issue leaks "${bad}": ${body}`);
     assert(!/\d{5,}/.test(body.replace(/0\.1\.0/, '')), 'no long numbers in the issue');
   }
 });
