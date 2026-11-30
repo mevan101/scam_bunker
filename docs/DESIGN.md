@@ -130,3 +130,13 @@ Simple mode uses the same tokens with bigger type (17px input, 28px verdict), `-
 - `prefers-reduced-motion` disables all animation and transitions.
 - `forced-colors` keeps badge outlines and the meter visible.
 - Tabs follow the ARIA tab pattern (roving `tabindex`, arrow keys, Home/End) in `index.html` and `app.js`.
+
+## Craft rules (from the Impeccable audit, see DESIGN_AUDIT.md)
+
+- **No eyebrows or kickers above headings.** The heading carries itself. Metadata such as the verdict's source goes below, as a footnote.
+- **No coloured bar down one side of a rounded box.** Use a full border, a tint, or a leading label or icon.
+- **No cards inside cards.** Inside a card, group with dividers (`.s-reasons`, `.s-tools`, `.s-actions`).
+- **Icons are drawn** (inline SVG or CSS), never "×", "⚠" or emoji. `.x` draws its own cross; checkboxes are drawn from the palette with a 24px target.
+- **Controls use `min-height`, never a fixed `height`**, so longer translated labels grow instead of clipping.
+- **Strength labels in Simple mode are sentence case** ("Strong sign"). Uppercase `.w` badges are Investigator-only.
+- **Bangla (`lang="bn"`):** the font stack falls through to Noto Sans Bengali (loaded only for Bengali text, via unicode-range). `:lang(bn)` sets line-height 1.7 (headings 1.4), forces letter-spacing to normal and removes uppercase transforms. Set `lang="bn"` on `<html>` or on translated elements.
