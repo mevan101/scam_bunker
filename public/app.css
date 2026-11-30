@@ -388,7 +388,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 #offender-index { margin-bottom: var(--s3); }
 #offender-index h4 { margin: 0 0 var(--s2); font-size: var(--fs-base); font-weight: 600; color: var(--red); }
 .offender .linkcard { border-color: color-mix(in srgb, var(--red) 40%, var(--line)); }
-.toast { position: fixed; bottom: var(--s5); left: 50%; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); background: var(--ink); color: var(--on-ink); padding: 10px 14px; border-radius: var(--radius); font-size: var(--fs-md); box-shadow: var(--shadow-overlay); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
+.toast { position: fixed; bottom: var(--s5); left: 50%; transform: translate(-50%, 12px); max-width: calc(100vw - 32px); overflow-wrap: anywhere; background: var(--ink); color: var(--on-ink); padding: 10px 14px; border-radius: var(--radius); font-size: var(--fs-md); box-shadow: var(--shadow-overlay); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; z-index: 50; }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
 
 /* ---------- Responsive ---------- */
@@ -676,3 +676,6 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 :lang(bn) .w, :lang(bn) .eyebrow, :lang(bn) .tab-group, :lang(bn) .report-label, :lang(bn) .gd-label { text-transform: none; letter-spacing: normal; }
 :lang(bn) button, :lang(bn) .ghost, :lang(bn) .primary, :lang(bn) .s-chip { line-height: 1.45; }
 :lang(bn) .s-box textarea, :lang(bn) textarea { line-height: 1.75; }
+
+/* Long URLs (redirect chains, fetched-page titles) must wrap inside link cards on phones. */
+.linkcard, .linkcard ul, .linkcard li { min-width: 0; overflow-wrap: anywhere; }

@@ -39,6 +39,7 @@ check(H.eip55('0x5aaeb6053f3e94c9b9a09f33669435e7ef1beaed') === '0x5aAeb6053F3E9
 const sig = [
   ['pay-to-withdraw', 'You must deposit 500 USDT to withdraw your profits'],
   ['seed-phrase', 'Please enter your 12 word seed phrase to verify'],
+  ['wrong-number-invest', 'Oh sorry wrong number. I trade crypto with my uncle, 3% daily profit, send 100 USDT to start'],
   ['hi-mum', 'Hi Mum, this is my new number, my phone broke. Can you send me £400 for a bill?'],
   ['sextortion', 'I have recorded you through your webcam. Send 1500 USD in bitcoin to this wallet'],
   ['gift-card', 'Buy three Apple gift cards and send me the codes'],
@@ -46,6 +47,13 @@ const sig = [
   ['i18n-pay-to-withdraw', 'Debe depositar 500 USDT para poder retirar sus ganancias'],
   ['i18n-seed-phrase', 'Por favor ingresa tu frase semilla para verificar la cuenta'],
   ['i18n-hi-mum', 'Coucou maman, j\'ai perdu mon téléphone, voici mon nouveau numéro. Tu peux me faire un virement de 400 € ?'],
+  ['account-recovery-help', 'Hey, I sent a code to your phone by mistake, can you forward it to me?'],
+  ['loan-harassment', 'Repay today or we will send your morphed photos to all your contacts'],
+  ['bn-loan-harassment', 'লোনের টাকা আজকে না দিলে আপনার ছবি এডিট করে সব কন্টাক্টে পাঠিয়ে দিব'],
+  ['bn-job-fee', 'বিদেশে চাকরির ভিসা রেডি। মেডিকেল ও প্রসেসিং ফি ৮,৫০০ টাকা আজই এই নম্বরে বিকাশ করুন, তারপর ফ্লাইট কনফার্ম হবে।'],
+  ['bn-customs', 'আপনার নামে একটি গিফট পার্সেল এসেছে, এয়ারপোর্টে কাস্টমস ফি ১৫০০০ টাকা বিকাশ করুন'],
+  ['double-crypto', 'Send 0.1 BTC to the address and you will get double back'],
+  ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
 ];
 for (const [id, t] of sig) { const v = H.analyze({ text: t }); check(v.hits.some(h => h.id === id && h.signature) && v.score >= 55 && ['Likely scam', 'Scam'].includes(v.verdict), `signature ${id} + ask → ${v.verdict} (${v.score}, ${v.category})`); }
 const mumPhotos = H.analyze({ text: 'Hi Mum, this is my new number. Can you send me some photos of the dog?' });
