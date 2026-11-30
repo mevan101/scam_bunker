@@ -109,7 +109,7 @@ t('already paid: steps follow the payment rail and the country', () => {
   assert.ok(/Call your bank now/.test(gb) && /Report Fraud \(0300 123 2040\)/.test(gb) && /999/.test(gb) && !/bKash/.test(gb), gb);
   assert.ok(/exchange/.test(R.paidSteps('US', 'crypto').steps[1].text));
   assert.ok(/gift card/.test(R.paidSteps('US', 'gift-card').steps[1].text));
-  assert.ok(/change it now in the official app/.test(R.paidSteps('BD', 'code').steps[1].text));
+  assert.ok(/Change the password or PIN now in the official app/.test(R.paidSteps('BD', 'code').steps[1].text));
   assert.strictEqual(R.paidSteps('GB', null, caseOf(BKASH_PIN)).rail, 'mobile-money', 'rail read from the message');
   assert.strictEqual(R.paidSteps('US', null, null).rail, 'bank');
   const none = R.paidSteps(R.NONE, 'bank'); assert.ok(none.steps.some(s => (s.links || []).some(l => l.href === R.ROUTES.fallback.url)), 'econsumer.gov when no routes');
@@ -128,6 +128,9 @@ t('review fixes: Rocket Token/USDT is crypto, codes get account recovery, UK tex
   const rt = { text: 'Buy Rocket Token now! Send 50 USDT to our wallet to join the presale.', heuristics: { hits: [], entities: {} } };
   assert.strictEqual(R.railOf(rt), 'crypto');
   assert.ok(!R.localActions(rt, 'BD').some(a => /16216/.test(a.text)), 'no Rocket helpline for a crypto token');
+  assert.strictEqual(R.railOf({ text: 'Earn 10% a day in USDT. Pay the 500 tk joining fee by bKash to 01700000000.', heuristics: { hits: [], entities: {} } }), 'mobile-money', 'a bKash payment keeps the bKash helpline');
+  assert.match(R.paidSteps('GB', 'code').steps[1].text, /sign out other devices/);
+  assert.match(R.paidSteps('GB', 'code').steps[1].text, /call that provider now/);
   assert.strictEqual(R.railOf({ text: 'Your Rocket account is blocked, send your PIN', heuristics: { hits: [], entities: {} } }), 'mobile-money');
   const code = R.paidSteps('GB', 'code').steps.map(s => s.text).join(' ');
   assert.match(code, /one-time code/); assert.match(code, /account-recovery/);

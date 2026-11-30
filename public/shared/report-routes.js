@@ -44,7 +44,7 @@
     providers: [
       { key: 'bkash', match: /\bb[ie]?kash\b|বিকাশ/i, name: 'bKash', url: 'https://www.bkash.com/en/customer-service/avoid-fraud', phone: '16247', checked: '2026-12-01' },
       { key: 'nagad', match: /\bnagad\b|নগদ/i, name: 'Nagad', url: 'https://www.nagad.com.bd/en/', phone: null, checked: '2026-12-01' },
-      { key: 'rocket', match: /\brocket\b|রকেট/i, name: 'Rocket (Dutch-Bangla Bank)', url: 'https://www.dutchbanglabank.com/rocket/rocket.html', phone: '16216', checked: '2026-12-01' },
+      { key: 'rocket', match: /\brocket\b(?!\s*(?:token|coin|pool|swap|chain|lab|league))|রকেট/i, name: 'Rocket (Dutch-Bangla Bank)', url: 'https://www.dutchbanglabank.com/rocket/rocket.html', phone: '16216', checked: '2026-12-01' },
     ],
     platforms: [
       { key: 'meta', match: /facebook|instagram|messenger|threads|\bmeta\b/i, name: 'Facebook / Instagram (Meta)', url: 'https://www.meta.com/safety/scam-protection-center/safety-tips/how-to-report-on-meta/', what: 'Use “Report” on the post, profile or message; this page lists every route.', checked: '2026-12-01' },
@@ -108,9 +108,8 @@
   function railOf(c) {
     if (!c) return null;
     const t = caseText(c), cats = hitCats(c).concat([(c.heuristics && c.heuristics.category) || '']);
-    if (cats.some(x => /Mobile-money/.test(x))) return 'mobile-money';
+    if (cats.some(x => /Mobile-money/.test(x)) || providersIn(c).length) return 'mobile-money';
     if (((c.heuristics && c.heuristics.entities && c.heuristics.entities.wallets) || []).length || /\b(crypto|bitcoin|btc|usdt|tether|ethereum|wallet address|seed phrase)\b/i.test(t)) return 'crypto';
-    if (providersIn(c).length) return 'mobile-money';
     if (/gift ?cards?|steam card|itunes card|google play card/i.test(t)) return 'gift-card';
     if (/\b(card|bank|account number|iban|sort code|wire|transfer|paypal)\b/i.test(t) || cats.some(x => /Phishing/.test(x))) return 'bank';
     return null;
@@ -157,7 +156,7 @@
     } else if (rail === 'bank') steps.push({ key: 'paid.call.bank', text: 'Call your bank now, using the number in its official app or on its website. Ask it to stop or reverse the payment and block your card.' });
     else if (rail === 'crypto') steps.push({ key: 'paid.call.crypto', text: 'If you sent crypto from an exchange, contact the exchange now through its official app and ask it to freeze the transfer. Crypto is hard to reverse, so act quickly.' });
     else if (rail === 'gift-card') steps.push({ key: 'paid.call.gift', text: 'Contact the company that sold the gift card now, using the number on its official website, and ask it to freeze the card. Keep the card and the receipt.' });
-    else steps.push({ key: 'paid.call.code', text: 'If you shared a password or PIN, change it now in the official app. If you shared a one-time code, open the app or account it was for, sign out other devices and turn on two-step verification; if you are locked out, use its official account-recovery page. If the code was for a bank or mobile-money payment, call that provider now so they can lock your account.' });
+    else steps.push({ key: 'paid.call.code', text: 'Change the password or PIN now in the official app, sign out other devices and turn on two-step verification. A one-time code can’t be changed, so do the same in the app or account it was for; if you are locked out, use its official account-recovery page. If it was for a bank or mobile-money account, call that provider now so they can lock it.' });
     steps.push({ key: 'paid.evidence', text: rail === 'mobile-money' ? 'Save the evidence: screenshots of the messages, the transaction ID (TrxID), the number you sent money to, the date and the amount.' : 'Save the evidence: screenshots of the messages, transaction IDs, the numbers or accounts you paid, the date and the amount.' });
     if (country === 'BD') {
       const cid = cn.routes.find(r => r.key === 'cid');
