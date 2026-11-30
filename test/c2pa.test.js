@@ -71,6 +71,11 @@ test('c2pa: an AI-generated component placed into a photo is an AI edit, an AI p
       assertions: [{ label: 'c2pa.actions', data: { actions: [{ action: 'c2pa.placed' }] } }], ingredients: [{ relationship: rel, active_manifest: 'urn:ai' }] } } });
   assert.strictEqual(C.summarise(store('componentOf')).ai, 'edited');
   assert.strictEqual(C.summarise(store('parentOf')).ai, 'generated');
+  const edited = store('parentOf');
+  edited.manifests['urn:photo'].assertions[0].data.actions[0].digitalSourceType = 'http://cv.iptc.org/newscodes/digitalsourcetype/compositeWithTrainedAlgorithmicMedia';
+  const s = C.summarise(edited);
+  assert.strictEqual(s.ai, 'generated', 'an AI edit of an AI-generated parent is still AI generation');
+  assert(s.inheritedAi);
 });
 
 test('c2pa: an AI label inside failed credentials is downgraded from proof', () => {

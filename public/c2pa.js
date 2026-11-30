@@ -50,14 +50,13 @@
     // An AI-generated parent makes the whole picture AI-made; an AI-generated component placed into it is an AI edit.
     const inherited = (active.ingredients || []).filter(i => i.active_manifest && store.manifests[i.active_manifest])
       .flatMap(i => actionsOf(store.manifests[i.active_manifest]).filter(a => a.ai).map(a => i.relationship === 'parentOf' ? a : { ...a, ai: 'edited' }));
-    const aiHere = actions.find(a => a.ai === 'generated') || actions.find(a => a.ai === 'edited');
-    const aiParent = !deltas.length && (inherited.find(a => a.ai === 'generated') || inherited.find(a => a.ai === 'edited'));
-    const ai = aiHere || aiParent || null;
+    const own = kind => actions.find(a => a.ai === kind), parent = kind => !deltas.length && inherited.find(a => a.ai === kind);
+    const ai = own('generated') || parent('generated') || own('edited') || parent('edited') || null;
     return {
       state, ok, trusted: state === 'trusted', signerChecked: !failuresAll.includes(UNTRUSTED) && state === 'trusted',
       signer: sig.common_name || sig.issuer || '', issuer: sig.issuer || '', signedAt: sig.time || '', alg: sig.alg || '', serial: sig.cert_serial_number || '',
       generator: generatorOf(active), title: active.title || '', format: active.format || '',
-      actions, inheritedAi: !aiHere && aiParent ? aiParent : null,
+      actions, inheritedAi: ai && !actions.includes(ai) ? ai : null,
       ai: ai ? ai.ai : '', aiAgent: ai ? (ai.agent || generatorOf(active)) : '', aiSourceType: ai ? ai.sourceType : '',
       failures, tamper: failures.some(c => TAMPER.test(c)), ingredientFailures: [...new Set(deltas)],
       successes: codes(am.success), informational: codes(am.informational),
