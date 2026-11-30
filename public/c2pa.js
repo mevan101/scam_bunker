@@ -95,7 +95,8 @@
     r.c2paCheck = { ...s, line: d.line, simple: d.simple, limitation: d.limitation, observations: d.obs ? [d.obs] : [] };
     if (!r.ai) return r;
     const before = r.ai.verdict;
-    const fromManifest = x => /^C2PA \/ AIGC|^IPTC DigitalSourceType/.test(x.label) && !Object.keys(r.xmpFields || {}).some(k => /DigitalSourceType/i.test(k));
+    const xmpAi = Object.entries(r.xmpFields || {}).some(([k, v]) => /DigitalSourceType/i.test(k) && /algorithmicMedia/i.test(String(v)));
+    const fromManifest = x => /^C2PA \/ AIGC|^IPTC DigitalSourceType/.test(x.label) && !xmpAi;
     if (d.signal) {
       r.ai.signals = [d.signal, ...r.ai.signals.filter(x => !fromManifest(x))];
       if (s.aiAgent && !r.ai.generators.includes(s.aiAgent)) r.ai.generators.unshift(s.aiAgent);

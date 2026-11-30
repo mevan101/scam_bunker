@@ -81,6 +81,13 @@ test('c2pa: an AI label inside failed credentials is downgraded from proof', () 
   assert(r.c2paCheck.line.includes('FAILED'));
 });
 
+test('c2pa: a non-AI XMP source type does not keep AI proof from failed credentials', () => {
+  const r = report(); r.xmpFields = { 'Iptc4xmpExt:DigitalSourceType': 'http://cv.iptc.org/newscodes/digitalsourcetype/digitalCapture' };
+  assert.strictEqual(C.apply(r, C.summarise(S.dataHashMismatch)).ai.verdict, 'likely');
+  const x = report(); x.xmpFields = { 'Iptc4xmpExt:DigitalSourceType': 'http://cv.iptc.org/newscodes/digitalsourcetype/trainedAlgorithmicMedia' };
+  assert.strictEqual(C.apply(x, C.summarise(S.dataHashMismatch)).ai.verdict, 'confirmed', 'an AI type in XMP is its own signal');
+});
+
 test('c2pa: marker with no manifest and an unavailable validator are said plainly', () => {
   assert.strictEqual(C.summarise(null).state, 'none');
   assert(/no readable Content Credentials/.test(C.describe(C.summarise({})).line));
