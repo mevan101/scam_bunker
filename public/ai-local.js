@@ -106,8 +106,10 @@
   async function cached(spec) {
     try {
       if (typeof caches === 'undefined') return false;
-      const file = spec.kind === 'explainer' ? 'onnx/model_q4f16.onnx' : 'onnx/model_quantized.onnx';
-      return !!(await (await caches.open('transformers-cache')).match(`https://huggingface.co/${spec.repo}/resolve/main/${file}`));
+      const files = ['config.json', 'tokenizer.json', 'tokenizer_config.json', spec.kind === 'explainer' ? 'onnx/model_q4f16.onnx' : 'onnx/model_quantized.onnx'];
+      const cache = await caches.open('transformers-cache');
+      for (const f of files) if (!(await cache.match(`https://huggingface.co/${spec.repo}/resolve/main/${f}`))) return false;
+      return true;
     } catch { return false; }
   }
   async function enable(kind) {
