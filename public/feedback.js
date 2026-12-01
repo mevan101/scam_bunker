@@ -165,12 +165,20 @@
     h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
     return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, '0');
   }
-  // Contact points (phones, emails, link hosts, wallets) must match exactly, so a copy of a genuine message with
+  // Contact points (phones, emails, links, wallets) must match exactly, so a copy of a genuine message with
   // a scammer's number or link never inherits the user's "safe" answer. Other digits (codes, amounts) may vary.
+  // A link is its whole destination (scheme, host, port, path, query), and bare or defanged domains
+  // ("paypa1-secure.com", "example[.]top") count too: the wording fingerprint turns their digits into '#'.
+  const BARE_DOMAIN_RE = /(?<![@\w.\-\/])(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.|\[\.\]|\(\.\)))+[a-z][a-z0-9-]*[a-z0-9](?![\w-])(?:\/[^\s<>"'`]*)?/gi;
+  const linkPoint = x => {
+    const raw = x.replace(/\[\.\]|\(\.\)/g, '.').replace(/[.,;:!?)\]]+$/, ''), scheme = /^https?:\/\//i.test(raw);
+    try { const u = new URL(scheme ? raw : 'http://' + raw); return 'h:' + (scheme ? u.protocol + '//' : '') + u.host.toLowerCase() + u.pathname.replace(/\/+$/, '') + u.search; } catch { return 'h:' + raw.toLowerCase(); }
+  };
   function contactPoints(text, url) {
     const t = String(text || '').normalize('NFC'), out = new Set();
     (t.match(EMAIL_RE) || []).forEach(e => out.add('e:' + e.toLowerCase().replace(/^mailto:/, '')));
-    [...(t.match(URL_RE) || []), ...(url ? [url] : [])].forEach(x => { try { const u = new URL(/^https?:\/\//i.test(x) ? x : 'http://' + x); out.add('h:' + u.hostname.toLowerCase() + u.pathname.replace(/\/+$/, '')); } catch { } });
+    const links = [...(t.match(URL_RE) || []), ...(t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(BARE_DOMAIN_RE) || []), ...(url ? [url] : [])];
+    links.forEach(x => out.add(linkPoint(x)));
     for (const re of WALLET_RES) (t.match(re) || []).forEach(w => out.add('w:' + w));
     (t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(DIGIT_RUN) || []).forEach(d => { const n = d.replace(/\D/g, ''); if (n.length >= 7) out.add('n:' + n.slice(-9)); });
     return [...out].sort();

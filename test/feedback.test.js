@@ -169,6 +169,19 @@ ok('a different scammer number, link or wording is NOT lowered', () => {
   ]) assert.strictEqual(F.findSafeMatch(st.all(), mkCase('z', t)), null, why);
   assert.strictEqual(F.findSafeMatch(st.all(), { ...mkCase('img', SCAMMY), forensics: {} }), null, 'images are never lowered');
   assert.notStrictEqual(F.fingerprint(SCAMMY), F.fingerprint(SCAMMY, 'https://other-host.example/x'), 'the checked link is part of the pattern');
+  const same = (a, b) => F.fingerprint(a) === F.fingerprint(b);
+  for (const [why, a2, b2] of [
+    ['bare domain, one digit changed', 'Verify at paypa1-secure.com/login now', 'Verify at paypa2-secure.com/login now'],
+    ['bare domain, other host', 'Pay at royalmail-fee.top today', 'Pay at royalmail-fees.top today'],
+    ['defanged domain', 'Verify at secure-verify1[.]top now', 'Verify at secure-verify2[.]top now'],
+    ['other query', 'Verify at https://a.example.top/r?id=1 now', 'Verify at https://a.example.top/r?id=2 now'],
+    ['other port', 'Verify at https://a.example.top/r now', 'Verify at https://a.example.top:8443/r now'],
+    ['other scheme', 'Verify at https://a.example.top/r now', 'Verify at http://a.example.top/r now'],
+    ['other bare path', 'Pay at royalmail-fee.top/a1 today', 'Pay at royalmail-fee.top/b2 today'],
+  ]) assert(!same(a2, b2), `a different destination is a different pattern: ${why}`);
+  for (const t of ['Verify at paypa1-secure.com/login now.', 'Verify at https://a.example.top/r?id=1 now', 'Pay at royalmail-fee.top, today']) assert(same(t, t + ' '), `the same destination still matches: ${t}`);
+  assert.deepStrictEqual(J(F.contactPoints('Pay at royalmail-fee[.]top/pay.')), ['h:royalmail-fee.top/pay'], 'a defanged domain is read as the domain');
+  assert.deepStrictEqual(J(F.contactPoints('Mail a.b@example.com or see https://a.example.top/r?id=1')), ['e:a.b@example.com', 'h:https://a.example.top/r?id=1'], 'emails and full links are not read twice as bare domains');
 });
 ok('"Yes" and "No, it was a scam" never lower anything; a fresh device has no adjustment', () => {
   const st = F.makeStore(memory()); st.answer(mkCase('c1', SCAMMY), 'right'); st.answer(mkCase('c3', SCAMMY + ' '), 'scam');
