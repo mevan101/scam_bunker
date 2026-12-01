@@ -157,8 +157,9 @@
       if (d < 8 || d > 15) return m;
       counts.phones++; return pre + '[PHONE]';
     });
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val, offset, full) => {
       if (isDateOrIpOrMoney(val)) return m;
+      if (CURRENCY_AFTER.test(full.slice(offset + m.length)) && isDateOrIpOrMoney(val.split(/\s+/)[0])) return m;
       const d = digitCount(val);
       if (d < 8 || d > 15) return m;
       // Standalone 12-15 digit sequences without + or phone formatting are usually account/reference numbers
