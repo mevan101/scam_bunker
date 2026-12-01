@@ -102,8 +102,8 @@
 
   // ---------- Reading the case ----------
   // No \b: amounts are often glued to the coin ("50USDT") and "cryptocurrency" must count too. য় may be precomposed
-  // (U+09DF) or য + nukta. TRX only after an amount ("50 TRX"): bKash calls its transaction ID "Trx".
-  const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটক(?:য়|য়)েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth)(?![a-z])|\btron\b|\d\s*trx(?![a-z])/i;
+  // (U+09DF) or য + nukta. TRX only right after an amount ("50 TRX") and never as a label ("Tk 500 Trx ID"): bKash calls its transaction ID "Trx".
+  const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটক(?:য়|য়)েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth)(?![a-z])|\btron\b|\d[ \t]*trx(?![a-z]|\s*(?:id\b|no\b|#|:))/i;
   const caseText = c => [c && c.text, c && c.url].filter(Boolean).join('\n');
   const hitCats = c => ((c && c.heuristics && c.heuristics.hits) || []).map(x => x.category || '');
   function providersIn(c) { const t = caseText(c); return ROUTES.providers.filter(p => p.match.test(t)); }
