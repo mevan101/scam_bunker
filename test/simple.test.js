@@ -12,7 +12,7 @@ const CASES = [
   ['bank SMS', { text: 'ALERT: Unusual sign-in detected. Your account has been suspended. Verify your identity and confirm your card details immediately: http://examplebank.com.secure-verify-account.top/signin', url: '' }, /very likely a scam|looks like a scam/],
   ['job offer', { text: 'You have been selected for a remote job, no experience required. Earn $350 per day. You need to pay a $95 training fee for the starter kit. Contact our HR manager on Telegram.', url: '' }, /scam|warning signs/],
   ['viral claim', { text: "SHARE BEFORE IT'S DELETED!! Doctors don't want you to know this miracle cure. Do your own research. Wake up people!", url: '' }, /false or misleading/],
-  ['benign', { text: 'Hey, are we still on for lunch on Thursday at the usual place?', url: '' }, /No warning signs/],
+  ['benign', { text: 'Hey, are we still on for lunch on Thursday at the usual place?', url: '' }, /didn’t find known scam patterns/],
 ];
 const JARGON = /\b(B[1-6]|C[1-6]|heuristic|signature|regex|OSINT|C2PA|IPTC|EXIF)\b/;
 for (const [name, input, expect] of CASES) {

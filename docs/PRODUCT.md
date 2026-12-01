@@ -23,7 +23,7 @@ A clearly labelled switch in the top bar changes mode and is remembered (localSt
 The input auto-detects what was given: URL, phone number, email address, raw email headers, plain text, image (photo or screenshot), video, QR code. Each type goes to the right engine through the intake adapter contract below.
 
 **2. Result: answer first.**
-- **Verdict card:** a large plain sentence ("This is very likely a scam", "We found warning signs", "This image is older than the post claims", "No warning signs found, but stay careful"), colour plus icon plus words (never colour alone), and the risk as a simple Low / Medium / High / Very high label (the number stays available on hover and in Investigator mode).
+- **Verdict card:** a large plain sentence ("This is very likely a scam", "We found warning signs", "This image is older than the post claims", "We didn’t find known scam patterns"), colour plus icon plus words (never colour alone), and the risk as a simple Low / Medium / High / Very high label (the number stays available on hover and in Investigator mode).
 - **Why we think so:** 3–5 plain-language reasons, strongest first, each quoting the exact words or showing the exact detail it is about. Example: "It asks you to pay a 'training fee' before you start a job. Real employers never do this."
 - **What to do now:** a short checklist tailored to the scam type (don't pay, don't click, block and report on that platform, call your bank's real number, report in your country), with links.
 - **Check it yourself:** one-click actions that teach: reverse image search buttons, "look up this domain's age", "search this phone number", "see existing fact-checks for this claim".

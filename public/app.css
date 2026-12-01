@@ -345,7 +345,7 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 .linkcard { border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3) 14px; background: var(--surface); margin-bottom: var(--s2); font-size: var(--fs-base); }
 .linkcard .top { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; }
 .linkcard code { font-size: var(--fs-md); overflow-wrap: anywhere; flex: 1; min-width: 0; }
-.linkcard ul { margin: var(--s2) 0 0; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-md); line-height: 1.6; }
+.linkcard ul { margin: var(--s2) 0 0; padding-left: 18px; color: var(--ink-2); font-size: var(--fs-md); line-height: 1.6; overflow-wrap: anywhere; }
 .linkcard ul + ul { margin-top: 0; }
 .linkcard a { color: var(--accent); }
 .ent { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--s3); }
