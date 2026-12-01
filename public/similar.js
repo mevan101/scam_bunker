@@ -144,6 +144,14 @@
       if (!val.startsWith('+') && !/[ \t().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
       counts.phones++; return pre + '[PHONE]';
     });
+    // Second pass for whitespace-free phones (catches adjacent phones separated by space/em-space whose combined match exceeded 15 digits)
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+      if (isDateOrIpOrMoney(val)) return m;
+      const d = digitCount(val);
+      if (d < 8 || d > 15) return m;
+      if (!val.startsWith('+') && !/[().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
+      counts.phones++; return pre + '[PHONE]';
+    });
     s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,14}-[ \t]*\r?\n[ \t]*[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,12}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
       if (isDateOrIpOrMoney(val)) return m;
       const d = digitCount(val);
