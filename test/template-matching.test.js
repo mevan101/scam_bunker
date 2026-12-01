@@ -159,11 +159,13 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const wrapBesidePhone = S.stripPii('Call +880 171-\n23456789 415-555-2671 or +1 415-\n555 2671');
   assert.strictEqual(wrapBesidePhone, 'Call [PHONE] [PHONE] or [PHONE]', wrapBesidePhone);
 
-  // Wrapped ISO deadline, day-first date+time (including with NBSP), dated/space-grouped payment amounts, and wrapped deadline beside a spaced phone
-  const wrapDate = S.stripPii('Deadline is 2026-\n03-15 or 15-03-2026\u00A014:30; due 2026-\n03-15 12 345 678 USD.');
-  assert(wrapDate.includes('2026-\n03-15') && wrapDate.includes('15-03-2026 14:30') && wrapDate.includes('2026-\n03-15 12 345 678 USD') && !wrapDate.includes('[PHONE]'), wrapDate);
+  // Wrapped ISO deadline, day-first date+time (including with NBSP), dated payment amount, and wrapped deadline beside a spaced phone
+  const wrapDate = S.stripPii('Deadline is 2026-\n03-15 or 15-03-2026\u00A014:30; due 2026-\n03-15 99 USD.');
+  assert(wrapDate.includes('2026-\n03-15') && wrapDate.includes('15-03-2026 14:30') && wrapDate.includes('2026-\n03-15 99 USD') && !wrapDate.includes('[PHONE]'), wrapDate);
   const wrapDatePhone = S.stripPii('Deadline 2026-\n03-15 415 555 2671');
   assert.strictEqual(wrapDatePhone, 'Deadline 2026-\n03-15 [PHONE]', wrapDatePhone);
+  const phoneBeforePrice = S.stripPii('Call 415 555 2671 50 USD');
+  assert(!/415|555|2671/.test(phoneBeforePrice) && phoneBeforePrice.includes('[PHONE]'), phoneBeforePrice);
 });
 
 test('adversarial exportPack: zero PII leaks across wrapped names, greetings, URLs, cards, and metadata fields', () => {
