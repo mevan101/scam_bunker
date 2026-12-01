@@ -182,9 +182,10 @@ How I want you to work:
     // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
     const FC = window.ScamBunkerFeedsCore;
     // The query often names the page (youtube.com/watch?v=…, onedrive.live.com/?id=…), so it stays in the key, without
-    // tracking and display settings. A homepage with nothing else (google.com/?hl=en) is not a page of its own.
-    const NOT_PAGE_PARAM = /^(utm_.*|hl|gl|lang|locale|dl|raw|si|feature|fbclid|gclid|igshid|mibextid|ref|ref_src|s|t)$/i;
-    const pageKey = raw => { try { const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), p = u.pathname.replace(/\/+$/, ''); const q = new URLSearchParams([...u.searchParams].filter(([k]) => !NOT_PAGE_PARAM.test(k)).sort()).toString(); return p || q ? u.hostname.toLowerCase().replace(/^www\./, '') + p + (q ? '?' + q : '') : ''; } catch { return ''; } };
+    // tracking and display settings. A homepage is not a page of its own unless its query names an item (google.com/?hl=en is not).
+    const NOT_PAGE_PARAM = /^(utm_.*|hl|gl|lang|locale|dl|raw|si|feature|fbclid|gclid|igshid|mibextid|ref|ref_src|s|t|app|ab_channel|pp|persist_app)$/i;
+    const ITEM_PARAM = /^(id|.*id|v|p|sourcedoc)$/i;
+    const pageKey = raw => { try { const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), p = u.pathname.replace(/\/+$/, ''); const q = new URLSearchParams([...u.searchParams].filter(([k]) => !NOT_PAGE_PARAM.test(k)).sort()).toString(); return p || [...new URLSearchParams(q).keys()].some(k => ITEM_PARAM.test(k)) ? u.hostname.toLowerCase().replace(/^www\./, '') + p + (q ? '?' + q : '') : ''; } catch { return ''; } };
     (h.links || []).forEach(l => {
       if (!l.host) return;
       if (SHARED_HOST_PARENT.test(l.host) || (FC && FC.isShared(FC.normHost(l.host) || ''))) { const k = pageKey(l.url || l.host); if (k) add('page', k, `Page ${k}`); return; }

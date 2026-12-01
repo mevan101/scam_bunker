@@ -132,10 +132,12 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   await runText(page, 'Watch this: https://www.youtube.com/watch?v=invented01');
   await runText(page, 'Watch this: https://www.youtube.com/watch?v=invented02');
   await expect(off).toHaveCount(0);
-  await runText(page, 'Watch this again: https://youtube.com/watch?v=invented01');
+  await runText(page, 'Watch this again: https://youtube.com/watch?v=invented01&ab_channel=Invented');
   await expect(off.locator('.linkcard', { hasText: 'youtube.com/watch?v=invented01' })).toContainText('1× before');
   // A homepage is not a page of its own, whatever settings its query carries.
   await runText(page, 'Search it yourself: https://www.google.com/?hl=en');
+  expect(await keys()).toEqual([]);
+  await runText(page, 'On the big screen: https://www.youtube.com/?app=desktop&mode=dark');
   expect(await keys()).toEqual([]);
   // Documents named only by the query are told apart by it.
   await runText(page, 'The invoice: https://invented.sharepoint.com/_layouts/15/Doc.aspx?sourcedoc=%7BAAA%7D');
