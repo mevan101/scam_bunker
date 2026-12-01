@@ -149,6 +149,10 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const cardThenPhone = S.stripPii('Card 4532-0151-1283-0366\n415-555-2671');
   assert(!/4532|415|555|2671/.test(cardThenPhone) && cardThenPhone.includes('[ACCOUNT]') && cardThenPhone.includes('[PHONE]'), cardThenPhone);
 
+  // Grouped card number with non-breaking spaces (ASCII + Bangla) must be redacted
+  const nbspCard = S.stripPii('Card 4532\u00A00151\u00A01283\u00A00366 or ৪৫৩২\u00A0০১৫১\u00A0১২৮৩\u00A0০৩৬৬');
+  assert(!/4532|0151|1283|0366|৪৫৩২|০১৫১|১২৮৩|০৩৬৬/.test(nbspCard) && nbspCard.includes('[ACCOUNT]'), nbspCard);
+
   // Wrapped ISO deadline must not be mistaken for a phone number
   const wrapDate = S.stripPii('Deadline is 2026-\n03-15 for all claims.');
   assert(wrapDate.includes('2026-\n03-15') && !wrapDate.includes('[PHONE]'), wrapDate);

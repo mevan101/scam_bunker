@@ -98,7 +98,7 @@
   }
 
   function redactPii(text) {
-    let s = String(text || '').normalize('NFC');
+    let s = String(text || '').normalize('NFC').replace(/[\u00A0\u1680\u2000-\u200A\u202F\u205F\u3000]/g, ' ');
     const counts = { emails: 0, accounts: 0, phones: 0, names: 0 };
     // Redact PII inside URLs before stashing; protect URLs and crypto wallets from general phone/account rules.
     const saved = [];
