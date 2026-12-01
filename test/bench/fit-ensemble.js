@@ -5,7 +5,7 @@
 //   --offline  invented corpus only   --out path  output file   --rules path/to/scam.js
 // PRODUCT.md: the ensemble ships only if it beats the best single layer on held-out data; the output records that as "ship".
 const fs = require('fs'), path = require('path');
-const { loadCorpora, hash, norm } = require('./datasets.js');
+const { loadCorpora, splitOf } = require('./datasets.js');
 const { rules, resolve, sigmoid, featureValue } = require('./detectors.js');
 const { confusion } = require('./metrics.js');
 
@@ -32,7 +32,8 @@ function stub() {
     features: { 'rules.flagged': 10, 'rules.strong': 2 }, bias: -5, threshold: 0.5, strongThreshold: 0.995, ship: false };
 }
 
-const isTrain = it => hash(norm(it.text) + '|' + it.url) % 2 === 0;
+// Same DEV / TEST split as the benchmark report (DATASETS.md): the ensemble is fitted on DEV and judged on TEST.
+const isTrain = it => splitOf(it.text, it.url) === 'dev';
 
 async function fit({ classifier, offline, rulesFile }) {
   const { corpora } = await loadCorpora({ offline });
