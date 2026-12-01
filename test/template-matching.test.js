@@ -116,6 +116,10 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert(!/John|Order/.test(surnameWordWrap) && surnameWordWrap.includes('[NAME]'), surnameWordWrap);
   const surnameWordCaps = S.stripPii('Dear John ORDER,\nPlease verify your details.');
   assert(!/John|ORDER/.test(surnameWordCaps) && surnameWordCaps.includes('[NAME]'), surnameWordCaps);
+  const singleWordSurname = S.stripPii('Hi Bank,\nPlease verify your details.');
+  assert(!/\bBank\b/.test(singleWordSurname) && singleWordSurname.includes('[NAME]'), singleWordSurname);
+  const singleWordWrap = S.stripPii('Hello,\nBank,\nPlease verify your details.');
+  assert(!/\bBank\b/.test(singleWordWrap) && singleWordWrap.includes('[NAME]'), singleWordWrap);
 
   // Wrapped recipient names (EN + Bangla) stripped across line breaks
   const wrapName1 = S.stripPii('Dear\nRahim Ahmed,\nPlease send money now.');

@@ -164,7 +164,7 @@
       const hasHonorific = /\b(?:mr|mrs|ms|miss|dr|prof|md)\.?\s*$/i.test(greet);
       const isDirectSalutation = /^\s*(?:dear|attn|attention)\b/i.test(greet);
       const allCapsOnly = words.every(w => /^[A-Z]{2,20}$/.test(w));
-      const allHeadingWords = words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
+      const allHeadingWords = words.length >= 2 && words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
       if (allHeadingWords && !hasHonorific && !isDirectSalutation) return m;
       const validWords = words.every(w => {
         const low = w.toLowerCase();
@@ -186,7 +186,7 @@
       const isDirectSalutation = /^\s*(?:dear|attn|attention)\b/i.test(greet);
       const words = cand.split(/\s+/);
       if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
-      const allHeadingWords = words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
+      const allHeadingWords = words.length >= 2 && words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
       if (!hasHonorific && !isDirectSalutation && (allHeadingWords || (trail === ':' && words.some(w => NOT_HEADING_NAME.has(w.toLowerCase()))))) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
