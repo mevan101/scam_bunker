@@ -140,7 +140,8 @@ async function main() {
   const { results, preds } = await runDetector(detector, corpora);
   const report = { detector: { id: detector.id, label: detector.label }, skipped, meta, audit, genuineAll: genuine(Object.values(preds).flat()), corpora: results, worst: worst(preds, o.worst) };
   const baseline = o.baseline && fs.existsSync(o.baseline) ? JSON.parse(fs.readFileSync(o.baseline, 'utf8')) : null;
-  const partial = !o.writeReport && !o.customOut && Object.keys(skipped).length > 0;
+  const writingCommitted = path.resolve(o.out) === path.resolve(__dirname);
+  const partial = !o.writeReport && writingCommitted && (Object.keys(skipped).length > 0 || (o.only && o.only.length > 0));
   const outDir = partial ? CACHE : o.out;
   const jsonFile = path.join(outDir, partial ? 'report.partial.json' : 'report.json');
   const mdFile = path.join(outDir, partial ? 'report.partial.md' : 'report.md');
