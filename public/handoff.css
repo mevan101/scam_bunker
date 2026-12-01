@@ -1,0 +1,9 @@
+/* Consent dialog before a case is sent to claude.ai (public/handoff.js). Built on .drawer; tokens only. */
+.handoff-dlg { width: min(520px, calc(100vw - 32px)); }
+.handoff-dlg p { margin: 0; line-height: 1.55; }
+.handoff-redact { display: flex; align-items: center; gap: var(--s2); font-weight: 500; cursor: pointer; }
+.handoff-inc { font-weight: 600; }
+.handoff-items { margin: var(--s1) 0 0; padding-left: 1.2em; line-height: 1.55; }
+.handoff-dlg textarea { min-height: 160px; font: var(--fs-sm)/1.5 var(--mono); }
+.handoff-dlg footer { justify-content: flex-end; }
+.handoff-dlg summary { padding: var(--s1) 0; cursor: pointer; width: fit-content; }
