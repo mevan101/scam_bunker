@@ -146,6 +146,8 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert(!/123456|98-76-5432|654321|alice\.01-02-2026|example\.com/.test(bareAcctWrap) && (bareAcctWrap.match(/\[ACCOUNT\]/g) || []).length >= 3 && bareAcctWrap.includes('2026-03-15 99 USD') && bareAcctWrap.includes('[EMAIL]'), bareAcctWrap);
   const acctBeforeDeadline = S.stripPii('Pay Account 123456 2026-03-15 before midnight.');
   assert.strictEqual(acctBeforeDeadline, 'Pay Account [ACCOUNT] 2026-03-15 before midnight.', acctBeforeDeadline);
+  const dateShapedAcct = S.stripPii('Account 01-02-2026 03-04-2026 or Account 123456 01-02-26');
+  assert(!/01-02-2026|03-04-2026|123456|01-02-26/.test(dateShapedAcct) && (dateShapedAcct.match(/\[ACCOUNT\]/g) || []).length >= 2, dateShapedAcct);
 
   // Grouped card number followed by a hyphenated phone on the next line must redact both without eating the phone's area code
   const cardThenPhone = S.stripPii('Card 4532-0151-1283-0366\n415-555-2671');
