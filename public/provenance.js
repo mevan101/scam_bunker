@@ -375,6 +375,8 @@
     const has = !!(c && c.forensics);
     t.hidden = !has || isSimple();
     if (!has && t.getAttribute('aria-selected') === 'true') SB.showTab('deduction');
+    // A carried-over trace (identical re-run) re-enters the new verdict once, as it did after the original trace.
+    if (c && c.forensics && c.provenance && c.provenance.verdict && c._provFinished !== c.id) { c._provFinished = c.id; finish(c); return; }
     render(c);
   }
 
@@ -443,7 +445,9 @@
     return all.some(u => /[?#]/.test(u)) ? `${where} Links are sent in full: remove anything after “?” first if a link is private.` : where;
   }
   const refreshTraceNote = () => { const n = $('#prov-sends'), ta = $('#prov-cands'); if (n && ta) n.textContent = traceSendsNote(ta.value); };
-  document.addEventListener('input', e => { if (e.target.id === 'prov-cands') refreshTraceNote(); });
+  // Typed candidate URLs are kept with the saved case, so reopening it does not lose them.
+  const saveCands = () => { const c = SB.current, ta = $('#prov-cands'); if (!c || !ta) return; c.provCands = ta.value; const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id); if (row) { row.provCands = ta.value; SB.store.set('scambunker.cases', list); } };
+  document.addEventListener('input', e => { if (e.target.id === 'prov-cands') { refreshTraceNote(); saveCands(); } });
 
   async function trace() {
     const c = SB.current; if (!c || !c.forensics || busy) return;
@@ -482,7 +486,8 @@
   }
 
   // Recompute the verdict, store it on the case, feed it into the main report, re-render.
-  function finish(c, partial) {
+  // keepDating: the verdict already has its own image dating (the agent team's); leave it and the file's dating alone.
+  function finish(c, partial, keepDating) {
     const p = c.provenance; if (!p) return;
     const items = [caseItem(c), ...p.items.filter(i => !i.isCase && !i.error && !i.localOnly)];
     p.verdict = synthesize(items, p.claimed);
@@ -496,9 +501,9 @@
       v.observations = (v.observations || []).filter(o => !o.provenance);
       p.verdict.contradictions.filter(x => x.weight !== 'weak').forEach(x => v.observations.unshift({ fact: 'Image provenance trace', inference: x.text, weight: x.weight, provenance: true }));
       const e = p.verdict.earliest;
-      if (v.image_dating && !p.fileDating) p.fileDating = { ...v.image_dating }; // what the file alone said, before the trace
+      if (v.image_dating && !p.fileDating && !keepDating) p.fileDating = { ...v.image_dating }; // what the file alone said, before the trace
       const fd = p.fileDating;
-      if (fd) v.image_dating = e && (!fd.earliest || e.date.slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
+      if (fd && !keepDating) v.image_dating = e && (!fd.earliest || e.date.slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
       SB.renderAll();
       persist(c);
       document.dispatchEvent(new CustomEvent('sb:provenance', { detail: c }));
@@ -508,8 +513,9 @@
 
   function persist(c) {
     const list = SB.store.get('scambunker.cases', []);
-    const row = list.find(x => x.id === c.id); if (!row) return;
-    row.provenance = c.provenance; if (row.local && c.local) row.local = c.local;
+    // A re-run of the same content saves under the same id; a trace still running for the older run must not overwrite it.
+    const row = list.find(x => x.id === c.id); if (!row || row.at !== c.at) return;
+    row.provenance = c.provenance; if (row.local && c.local) row.local = c.local; if (c.final) row.final = c.final;
     SB.store.set('scambunker.cases', list);
   }
 
@@ -599,13 +605,13 @@
     const same = el.dataset.caseId === c.id; // keep what the investigator typed while re-rendering the same case
     if (!same) statusMsg = '';
     const claimedVal = same && $('#prov-claimed') ? $('#prov-claimed').value : (p.claimed && p.claimed.date) || (auto && auto.date) || '';
-    const prevCands = same && $('#prov-cands') ? $('#prov-cands').value : (p.items || []).filter(i => !i.isCase).map(i => [i.requested || i.imageUrl, i.pageUrl].filter(Boolean).join(' ')).join('\n');
+    const prevCands = same && $('#prov-cands') ? $('#prov-cands').value : c.provCands != null ? c.provCands : (p.items || []).filter(i => !i.isCase).map(i => [i.requested || i.imageUrl, i.pageUrl].filter(Boolean).join(' ')).join('\n');
     const focusId = el.contains(document.activeElement) && document.activeElement.id;
     el.dataset.caseId = c.id;
     const caseTh = c.imagePreview || '';
     el.innerHTML = `
       <section><p class="muted" style="margin-top:0">Find the original of a re-uploaded, cropped, re-encoded or re-dated image. Each copy you find is fetched, read by the same forensics engine and compared with your file by perceptual hash (dHash + pHash, which survive resizing and recompression), then dated through its EXIF, server headers and the Wayback Machine.</p>
-        <div class="prov-row"><img class="prov-thumb" src="${esc(caseTh)}" alt="Case image"><div class="prov-body"><div class="kv">
+        <div class="prov-row">${caseTh ? `<img class="prov-thumb" src="${esc(caseTh)}" alt="Case image">` : '<p class="muted prov-thumb">Image not stored with the saved case. Attach it again to trace it.</p>'}<div class="prov-body"><div class="kv">
           <div>Case image</div><div>${f.width}×${f.height} · ${esc(f.format)}${f.jpegQuality ? ' q≈' + f.jpegQuality : ''} · ${kb(f.size)}</div>
           <div>Camera</div><div>${esc([f.exif && f.exif.Make, f.exif && f.exif.Model].filter(Boolean).join(' ') || 'No camera EXIF')}</div>
           <div>EXIF captured</div><div>${esc(fmtDate(normDate(f.exif && (f.exif.DateTimeOriginal || f.exif.DateTimeDigitized))))}</div>
@@ -653,6 +659,8 @@
     addReasons(c, [{ key: 'reason.recycled', vars: { date: fmtDate(v.earliest.date).slice(0, 10), claimed: claimed.date }, text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
   }
   document.addEventListener('sb:case', e => sync(e.detail));
+  // The agent team's verdict replaces the local one after the trace was applied: feed the trace into it too.
+  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (!(c && c.final && c.provenance && c.provenance.verdict && SB.current === c)) return; finish(c, false, !!c.final.image_dating); });
   document.addEventListener('sb:mode', () => sync(SB.current));
   document.addEventListener('sb:provenance', e => simpleReasons(e.detail));
   document.addEventListener('click', e => {

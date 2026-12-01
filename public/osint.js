@@ -7,7 +7,7 @@
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const KEY = 'scambunker.subjects';
   const MAX_USERNAMES = 5, MAX_LOOKUPS = 10;
-  const VERDICT_COLOR = { 'Scam': 'var(--red)', 'Likely scam': 'var(--red)', 'Suspicious': 'var(--amber)', 'Misleading / manipulated': 'var(--amber)', 'Coordinated / inauthentic': 'var(--violet)', 'AI-generated content': 'var(--violet)', 'Likely legitimate': 'var(--green)', 'No strong red flags': 'var(--green)' };
+  const VERDICT_COLOR = { 'Scam': 'var(--red)', 'Likely scam': 'var(--red)', 'Suspicious': 'var(--amber)', 'Misleading / manipulated': 'var(--amber)', 'Coordinated / inauthentic': 'var(--violet)', 'AI-generated content': 'var(--violet)', 'Warning sign': 'var(--amber)', 'Likely legitimate': 'var(--green)', 'No strong red flags': 'var(--green)' };
   const STATUS_LABEL = { found: 'found', not_found: 'none', unknown: 'unknown', blocked: 'blocked', checking: 'checking' };
   const DISCLAIMER = 'This dossier lists investigative leads compiled from the investigator\'s own case files and from public sources. It is not proof of identity, ownership or guilt. A matching username on a platform does not mean the account belongs to the same person, and identifiers can be spoofed or reused by others. Everyone named here is presumed innocent unless and until a competent authority decides otherwise. Do not publish the personal data of private individuals; share this report only with the affected platforms, law enforcement, banks or fraud-reporting bodies.';
 
