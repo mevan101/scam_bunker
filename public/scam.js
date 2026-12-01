@@ -154,7 +154,7 @@
   // fake government handouts, traffic fines, KYC, power cuts, OTP / PIN tricks. `plainBn` is the Bangla reason shown next to `plain`.
   // GOV_LINK_ONLY: a genuine notice that links only to an official .gov.* site (and nowhere else) does not fire the fine / handout / KYC rules.
   const any = (...res) => ({ test: s => res.some(r => r.test(s)) });
-  const DISCLAIMER = /\b(this is |it'?s |it is |we are )?(not|no|never) (a |any )?(scam|fraud|fake)\b|(প্রতারণা|ভুয়া|ফেক) (নয়|না)/giu;
+  const DISCLAIMER = /\b(this is |it'?s |it is |we are )?(not|no|never) (a |any )?(scam|fraud|fake)\b(?!\s*(recruit|job|offer|agent|compan|employ|call|message|sms|link|site|page))|(প্রতারণা|ভুয়া|ফেক) (নয়|না)/giu;
   const notDisclaimer = guard => ({ test: s => guard.test(String(s).replace(DISCLAIMER, ' ')) });
   const GOV_LINK_ONLY = /^(?![^]*https?:\/\/(?![^\s\/?#]*\.gov\.(bd|in|pk|lk|np)(?=[\/?#:\s,;)]|\.(?:\s|$)|$))[^\s\/?#]+)(?![^]*\b[\w-]+\.(com|net|org|top|xyz|info|site|online|link|cc|me|io|live|shop|click|sbs|cfd|vip|bet|icu|buzz)\b(?!\.))[^]*\.gov\.(bd|in|pk|lk|np)\b/i;
   RULES.push(
