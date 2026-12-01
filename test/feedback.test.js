@@ -180,8 +180,20 @@ ok('a different scammer number, link or wording is NOT lowered', () => {
     ['other bare path', 'Pay at royalmail-fee.top/a1 today', 'Pay at royalmail-fee.top/b2 today'],
   ]) assert(!same(a2, b2), `a different destination is a different pattern: ${why}`);
   for (const t of ['Verify at paypa1-secure.com/login now.', 'Verify at https://a.example.top/r?id=1 now', 'Pay at royalmail-fee.top, today']) assert(same(t, t + ' '), `the same destination still matches: ${t}`);
-  assert.deepStrictEqual(J(F.contactPoints('Pay at royalmail-fee[.]top/pay.')), ['h:royalmail-fee.top/pay'], 'a defanged domain is read as the domain');
+  assert.deepStrictEqual(J(F.contactPoints('Pay at royalmail-fee[.]top/pay.')), ['h:https://royalmail-fee.top/pay'], 'a defanged domain is read as the domain');
   assert.deepStrictEqual(J(F.contactPoints('Mail a.b@example.com or see https://a.example.top/r?id=1')), ['e:a.b@example.com', 'h:https://a.example.top/r?id=1'], 'emails and full links are not read twice as bare domains');
+  // The checked URL is taken as typed: brackets and "(.)" in its path are part of the destination.
+  const cp = (t, u) => J(F.contactPoints(t, u));
+  assert.notDeepStrictEqual(cp('', 'https://ex.top/a(.)b'), cp('', 'https://ex.top/a.b'), 'a literal "(.)" in a path is kept');
+  assert.notDeepStrictEqual(cp('', 'https://ex.top/wiki/X_(y)'), cp('', 'https://ex.top/wiki/X_(y'), 'a closing bracket in a checked URL is kept');
+  assert.deepStrictEqual(cp('See https://ex.top/wiki/X_(y).'), ['h:https://ex.top/wiki/X_(y)'], 'a balanced bracket in a text link is kept');
+  assert.deepStrictEqual(cp('(see https://ex.top/a)'), ['h:https://ex.top/a'], 'an unbalanced closing bracket after a text link is dropped');
+  // A link without a scheme is the https destination the URL check uses.
+  assert.deepStrictEqual(cp('Go to www.example.top/r now'), cp('Go to https://www.example.top/r now'), 'www.… is https://www.…');
+  assert.deepStrictEqual(cp('', 'example.top/r'), cp('', 'https://example.top/r'), 'a checked URL without a scheme is https');
+  // Codes followed by a word are not domains, so a new code does not break the match.
+  assert.deepStrictEqual(cp('Your code is 123456.Please do not share it'), [], 'a code is not a domain');
+  assert(same('Your code is 123456.Please do not share it', 'Your code is 654321.Please do not share it'), 'a new code still matches');
 });
 ok('"Yes" and "No, it was a scam" never lower anything; a fresh device has no adjustment', () => {
   const st = F.makeStore(memory()); st.answer(mkCase('c1', SCAMMY), 'right'); st.answer(mkCase('c3', SCAMMY + ' '), 'scam');
