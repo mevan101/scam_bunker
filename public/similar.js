@@ -115,6 +115,10 @@
     s = s.replace(/tel:\+?[\d\s().-]{7,18}\d/gi, () => { counts.phones++; return 'tel:[PHONE]'; });
     s = s.replace(/https?:\/\/\S+|\bwww\.\S+/gi, m => stash(redactUrlPii(m)));
     s = s.replace(/\b(?:0x[0-9a-fA-F]{40}|T[1-9A-Za-z]{33}|(?:bc1|[13])[0-9A-Za-z]{25,61})\b/g, stash);
+    // Stash standalone calendar dates (including hyphen-wrapped dates) so adjacent phones or prices never merge with them.
+    s = s.replace(/(^|[^\d\u09E6-\u09EF./-])((?:[\d\u09E6-\u09EF]{4}(?:-[ \t]*\r?\n[ \t]*|[-/.])[\d\u09E6-\u09EF]{1,2}(?:-[ \t]*\r?\n[ \t]*|[-/.])[\d\u09E6-\u09EF]{1,2}|[\d\u09E6-\u09EF]{1,2}(?:-[ \t]*\r?\n[ \t]*|[-/.])[\d\u09E6-\u09EF]{1,2}(?:-[ \t]*\r?\n[ \t]*|[-/.])[\d\u09E6-\u09EF]{2,4})(?:[ \t]+[\d\u09E6-\u09EF]{1,2}:[\d\u09E6-\u09EF]{2})?)(?![\d\u09E6-\u09EF./-])/g, (m, pre, val) => (
+      isDateOrIpOrMoney(val) ? pre + stash(val) : m
+    ));
 
     // 1. Emails
     s = s.replace(/\b[\w.+-]+@(?:[\w-]+\.)+[A-Za-z]{2,}\b/g, () => { counts.emails++; return '[EMAIL]'; });
