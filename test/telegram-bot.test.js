@@ -228,6 +228,49 @@ test('the web app and the bot share one wording implementation', () => {
   assert.ok(r.includes(bn['tone.danger']) && r.includes(bn['act.noMoney']), 'the bot replies with bn.json sentences');
 });
 
+test('web and Telegram give identical verdict wording, reasons and steps for the same input', () => {
+  const fs = require('fs'), path = require('path'), vm = require('vm'), read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const ctx = { window: {}, URL }; vm.createContext(ctx);
+  vm.runInContext(read('public/i18n.js'), ctx);
+  for (const l of ['en', 'bn']) ctx.window.ScamBunkerI18n.add(l, JSON.parse(read(`public/locales/${l}.json`)));
+  for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(read(f), ctx);
+  const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple, I = ctx.window.ScamBunkerI18n;
+  const web = (lang, text, url = '') => { // what the website's Simple mode shows (public/app.js builds the case this way)
+    I.use(lang);
+    const h = H.analyze({ text, url }), c = { text, url, heuristics: h, platform: h.platform || '' }, v = { verdict: h.verdict, category: h.category, risk: h.score };
+    const vc = S.verdictCopy(v, c);
+    return { head: `${vc.toneWord}: ${vc.title}`, sub: vc.sub, reasons: S.plainReasons(c).slice(0, 3).map(r => r.text), acts: S.plainActions(c, v).map(a => a.text).filter(a => !/Claude/.test(a)) };
+  };
+  const cases = [
+    ['en', EN_SCAM], ['bn', BN_SCAM], ['en', 'Type AMEN if you believe, and share this with everyone you love today.'],
+    ['en', 'Hey, are we still on for lunch on Thursday at the usual place?'], ['en', 'ok'],
+    ['en', 'Your account is locked. Send us the 6-digit code we texted you, then install AnyDesk so our technician can fix it. Visit https://secure-bank-verify.top/unlock'],
+    ['en', 'Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.'],
+  ];
+  for (const [lang, text] of cases) {
+    const w = web(lang, text), reply = engine.check({ text, languageCode: lang }).reply, lines = reply.split('\n');
+    assert.strictEqual(lines[0], w.head, `headline for ${text.slice(0, 30)}`);
+    assert.strictEqual(lines[2], w.sub, `sub-line for ${text.slice(0, 30)}`);
+    for (const r of w.reasons) assert.ok(reply.includes(r), `reason "${r.slice(0, 40)}" for ${text.slice(0, 30)}`);
+    for (const a of w.acts) assert.ok(reply.includes(`• ${a}`), `step "${a.slice(0, 40)}" for ${text.slice(0, 30)}`);
+  }
+  // URL-only input: the website checks it as a link, and so does the bot.
+  const link = 'https://paypal-login-verify.top/x';
+  assert.strictEqual(engine.check({ text: link, languageCode: 'en' }).reply.split('\n')[0], web('en', '', link).head, 'link-only headline');
+});
+
+test('weak-only rule matches read as a warning sign; no rule advice is dropped from the steps', () => {
+  const weak = engine.check({ text: 'Type AMEN if you believe, and share this with everyone you love today.', languageCode: 'en' }).reply;
+  assert.match(weak, /^Warning: We found a warning sign/, 'a weak match is a warning sign');
+  assert.doesNotMatch(weak, /didn’t find known scam patterns/);
+  // Many rules with their own advice: the remote-access step must survive however many come before it.
+  const r = engine.check({ text: 'URGENT: your account is locked and your card blocked. Send the OTP code, pay the 50 USD release fee in gift cards, and install AnyDesk so our technician can fix it today: https://secure-bank-verify.top/unlock', languageCode: 'en' }).reply;
+  assert.match(r, /Do not install apps or give anyone remote access/, 'remote-access advice kept');
+  const steps = r.split('\n\n').find(b => b.startsWith('What to do now')).split('\n').filter(l => l.startsWith('• '));
+  assert.ok(steps.length > 4, `every step is listed, not the first four (${steps.length})`);
+  assert.ok(r.length < 4096, 'still under Telegram’s limit');
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

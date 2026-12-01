@@ -76,7 +76,7 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
     if (truncated) lines.push(text(lang, 'long', { n: MAX_CHARS }));
     lines.push('', text(lang, 'why'), ...reasons.slice(0, 3).map((r, i) => `${i + 1}. ${r.quote ? `“${mask(r.quote)}”: ` : ''}${r.text}`));
     // "Open the full investigation, or ask Claude" points at the web app's buttons, which a chat doesn't have.
-    const acts = actions.filter(a => !/Claude/.test(a.text)).slice(0, 4);
+    const acts = actions.filter(a => !/Claude/.test(a.text)); // every step the website lists, so no rule's advice is cut
     if (acts.length) lines.push('', text(lang, 'todo'), ...acts.map(a => `• ${a.text}${a.href && /^https:\/\//.test(a.href) ? `\n  ${a.label || a.href}: ${a.href}` : ''}`));
     if (SCAMMY.includes(v.verdict)) lines.push('', ...routes(lang, country));
     lines.push('', text(lang, 'app'), text(lang, 'footer'));
