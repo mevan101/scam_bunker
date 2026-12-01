@@ -607,7 +607,8 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
       lines.push(`${e.input.name}: ${got === e.input.sha256 ? 'stored original matches its SHA-256' : 'stored original does NOT match its SHA-256'}`);
     }
     verifyHtml = 'local:' + escH(`${chain.ok ? 'Chain intact' : 'Chain broken'} (${chain.length} entries re-hashed). ${lines.join('. ')}${lines.length ? '.' : ''}`);
-    await render(SB.current); // the status badge and its problem list follow the re-check, not the last render
+    const badge = $('.cust-chain b'); // the status badge and its problem list follow the re-check, not the last render
+    if (badge && badge.textContent !== (chain.ok ? 'Chain intact' : 'Chain broken')) await render(SB.current);
     const o = $('#cust-recheck-out'); if (o) o.innerHTML = verifyHtml.slice(6);
   }
 

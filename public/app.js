@@ -443,7 +443,7 @@ How I want you to work:
     const v = V(c), fp = window.ScamBunkerSimilar?.fingerprint(c) || '';
     const all = store.get('scambunker.cases', []), same = p => p.id === c.id || (fp && window.ScamBunkerSimilar.fingerprint(p) === fp);
     const prior = all.find(same), list = all.filter(p => !same(p));
-    list.unshift({ id: c.id, fp, provCands: c.provCands ?? prior?.provCands ?? null, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || null, forensics: c.forensics ? { ...DeduceForensics.summarize(c.forensics), elaUrl: null, reverse: c.forensics.reverse || [] } : null });
+    list.unshift({ id: c.id, fp, provCands: c.provCands ?? prior?.provCands ?? null, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || null, forensics: c.forensics ? { ...(c.forensics.notStored ? c.forensics : DeduceForensics.summarize(c.forensics)), elaUrl: null, reverse: c.forensics.reverse || [] } : null });
     store.set('scambunker.cases', list.slice(0, 200));
   }
   $('#btn-history').addEventListener('click', () => {

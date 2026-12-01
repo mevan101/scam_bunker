@@ -238,6 +238,15 @@ test.describe('390px viewport', () => {
       await expect.poll(overflow, { message: `section ${await tabs.nth(i).getAttribute('id')}`, timeout: 3000 }).toEqual([]);
     }
   });
+  test('Simple mode photo claim with the Bangladeshi fact-checker list fits the screen (I-15)', async ({ page }) => {
+    await openApp(page, { mode: 'simple' });
+    if (!(await hasModes(page))) return;
+    await page.setInputFiles('#s-fileinput', { name: 'an-invented-long-photo-file-name-for-the-overflow-check.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, INVENTED_PHOTO) });
+    await page.fill('#s-text', 'This photo shows the flood in Dhaka yesterday');
+    await completeCase(page, () => page.click('#s-go'));
+    await expect(page.locator('#s-result .fc-bd').first()).toBeAttached();
+    await expect.poll(() => page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
   test('long fetched-page URLs wrap instead of widening the page', async ({ page }) => {
     // In server mode with internet access the crypto sample's link is fetched and its redirect chain listed.
     // Simulate that offline so the check runs everywhere.

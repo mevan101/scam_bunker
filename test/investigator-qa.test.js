@@ -25,9 +25,11 @@ t('I-1: a moderate recycled-image signal makes a calm verdict "Misleading / mani
   assert(!/no action is needed/i.test(v.advice + v.deduction)); assert(!/I see nothing/.test(v.deduction));
   assert(v.observations.some(o => /Recycled image/.test(o.inference) && o.weight === 'moderate'));
 });
-t('I-1: a sender-check or link signal makes it "Suspicious"; a weak one only a "Warning sign"', () => {
+t('I-1: a moderate sender-check or link signal is a "Warning sign" (risk 35), a strong one "Suspicious"', () => {
   const v = calm(); V.combine({}, v, { ...v }, [{ weight: 'moderate', text: 'Ordinary number, not the bank', source: 'sender check', module: true }], text);
-  assert.strictEqual(v.verdict, 'Suspicious');
+  assert.strictEqual(v.verdict, 'Warning sign'); assert(v.risk >= 35); assert(!/no action is needed/i.test(v.advice + v.deduction));
+  const s = calm(); V.combine({}, s, { ...s }, [{ weight: 'strong', text: 'Asks for the PIN', source: 'sender check', module: true }], text);
+  assert.strictEqual(s.verdict, 'Suspicious'); assert(s.risk >= 50);
   const w = calm(); V.combine({}, w, { ...w }, [{ weight: 'weak', text: 'Slightly odd', source: 'sender check', module: true }], text);
   assert.strictEqual(w.verdict, 'Warning sign'); assert(w.risk >= 25 && w.risk < 35);
 });

@@ -1,7 +1,7 @@
 // Scam Bunker: one verdict for both modes. The Investigator verdict (c.local / c.final) absorbs the findings that other
 // checks report as plain reasons (sender check, link structure, timeline contradictions, provenance, image), with their
 // honest strengths, so Simple and Investigator mode never disagree about the same case. Upgrade-only: a module signal can
-// raise the verdict and risk, never lower them. Pure `combine` is unit-tested in node (test/verdict-combine.test.js).
+// raise the verdict and risk, never lower them. Pure `combine` is unit-tested in node (test/investigator-qa.test.js).
 (function () {
   'use strict';
   const root = typeof window !== 'undefined' ? window : globalThis;
@@ -30,10 +30,13 @@
     v.observations = (v.observations || []).filter(o => !o.combined);
     const top = Math.max(0, ...sigs.map(s => RANKW[s.weight] || 0));
     if (top) {
-      const scamLike = sigs.some(s => RANKW[s.weight] && !s.media), name = top === 1 ? 'Warning sign' : scamLike ? 'Suspicious' : 'Misleading / manipulated';
+      // A moderate sign about the picture means "misleading media"; a moderate message or link sign stays a warning sign
+      // (Simple mode's own wording), and only strong or proof signals make it "Suspicious".
+      const scamLike = sigs.some(s => RANKW[s.weight] && !s.media), mediaTop = Math.max(0, ...sigs.filter(s => s.media).map(s => RANKW[s.weight] || 0));
+      const name = top >= 3 && scamLike ? 'Suspicious' : mediaTop >= 2 ? 'Misleading / manipulated' : 'Warning sign';
       if (CALM.includes(base.verdict)) {
         v.verdict = name;
-        v.category = top === 1 ? 'Weak warning sign' : scamLike ? (base.category && !/^(none|clean|camera original|metadata stripped)$/i.test(base.category) ? base.category : 'Warning signs from other checks') : 'Image or video out of context';
+        v.category = top === 1 ? 'Weak warning sign' : name !== 'Misleading / manipulated' ? (base.category && !/^(none|clean|camera original|metadata stripped)$/i.test(base.category) ? base.category : 'Warning signs from other checks') : 'Image or video out of context';
         if (text.headlineFor) v.headline = text.headlineFor(v.verdict, v.category, c);
         if (text.adviceFor) v.advice = text.adviceFor(v.verdict);
       }

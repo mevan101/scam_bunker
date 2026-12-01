@@ -42,3 +42,73 @@ test.describe('I-1 one verdict for both modes', () => {
     });
   }
 });
+
+test('I-3 re-running identical content replaces the case and is not a repeat offender of itself', async ({ page }) => {
+  await openApp(page);
+  const text = 'URGENT invented notice: send the 2 USD unlock fee to 01999000000 by bKash today or your invented account is closed forever.';
+  await runText(page, text); await runText(page, text);
+  const r = await page.evaluate(() => ({ saved: window.ScamBunker.store.get('scambunker.cases', []).length, offenders: (window.ScamBunker.current.offenders || []).length, similar: (window.ScamBunker.current.similar || []).length, deduction: document.querySelector('[data-panel=deduction]').innerText }));
+  expect(r.saved).toBe(1);
+  expect(r.offenders).toBe(0); expect(r.similar).toBe(0);
+  expect(r.deduction).not.toMatch(/met this actor before|same script/i);
+});
+
+test('I-4 a Bangla claim gets a Claims tab with the Bangladeshi fact-checker links', async ({ page }) => {
+  await openApp(page);
+  await runText(page, 'ভাইরাল: পদ্মা সেতুতে মানুষের মাথা লাগবে বলে গুজব — সরকার নিশ্চিত করেছে');
+  const tab = page.locator('#tabs [role=tab]', { hasText: /claim/i }).first();
+  await expect(tab).toBeVisible(); await tab.click();
+  for (const id of ['rumorscanner', 'dismislab', 'jachai']) await expect(page.locator(`a[data-fc-bd="${id}"]`).first()).toBeAttached();
+});
+
+test('I-5 a reopened image case never shows an empty image and says the original must be attached again', async ({ page }) => {
+  await openApp(page);
+  const file = { name: 'flood.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) };
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  const id = await page.evaluate(() => window.ScamBunker.current.id);
+  await page.reload(); await openApp(page);
+  await page.evaluate(i => window.ScamBunker.openCase(i), id);
+  await page.click('#tab-image');
+  await expect(page.locator('[data-image-not-stored]')).toBeVisible();
+  const bad = () => page.evaluate(() => [...document.querySelectorAll('img')].filter(i => { const s = i.getAttribute('src'), shown = i.getClientRects().length > 0; return (s !== null && ['', 'null', 'undefined'].includes(s.trim())) || (shown && !s); }).length);
+  expect(await bad()).toBe(0);
+  await expect(page.locator('[data-panel=image] .rev a').first()).toBeAttached(); // reverse-search links are kept
+  if (await page.locator('#tab-provenance').isVisible()) { await page.click('#tab-provenance'); expect(await bad()).toBe(0); }
+  // Re-running the reopened case keeps the saved image findings instead of silently dropping them.
+  await completeCase(page, () => page.click('#go'));
+  expect(await page.evaluate(() => !!window.ScamBunker.current.forensics)).toBe(true);
+  expect(await bad()).toBe(0);
+});
+
+test('I-8 / I-9 custody badge follows the re-check and a broken chain asks before export', async ({ page }) => {
+  await openApp(page);
+  await runText(page, 'Invented notice: your parcel is held, pay the fee at http://parcel-redeliver-fee.xyz/pay now.');
+  await page.click('#tab-custody');
+  await expect(page.locator('.cust-chain b')).toHaveText('Chain intact');
+  const id = await page.evaluate(() => window.ScamBunker.current.id);
+  const tampered = await page.evaluate(id => new Promise(res => {
+    const r = indexedDB.open('scambunker-custody', 1);
+    r.onsuccess = () => { const db = r.result, names = [...db.objectStoreNames]; const name = names.find(n => /log/i.test(n)) || names[0]; const tx = db.transaction(name, 'readwrite'), st = tx.objectStore(name);
+      const g = st.get(id); g.onsuccess = () => { const rec = g.result; if (!rec) return res(false); rec.entries[0].input = { ...rec.entries[0].input, text: 'tampered' }; st.put(rec); tx.oncomplete = () => res(true); }; };
+    r.onerror = () => res(false);
+  }), id);
+  if (!tampered) await page.evaluate(id => { const k = 'scambunker.custody.' + id, rec = JSON.parse(localStorage.getItem(k)); rec.entries[0].input.text = 'tampered'; localStorage.setItem(k, JSON.stringify(rec)); }, id);
+  await page.click('#cust-recheck');
+  await expect(page.locator('.cust-chain b')).toHaveText('Chain broken');
+  let asked = '';
+  page.once('dialog', d => { asked = d.message(); d.dismiss(); });
+  await page.click('#cust-export');
+  await expect.poll(() => asked).toMatch(/chain is broken/i);
+});
+
+test('I-10 Clear all asks first, then removes cases, checklist notes and the case on screen', async ({ page }) => {
+  await openApp(page);
+  await runText(page, 'Invented notice: your parcel is held, pay the fee at http://parcel-redeliver-fee.xyz/pay now.');
+  await page.evaluate(() => localStorage.setItem('scambunker.grading', JSON.stringify({ x: { note: 'quotes the invented case' } })));
+  await page.click('#btn-history');
+  page.once('dialog', d => d.dismiss()); await page.click('#history-clear');
+  expect(await page.evaluate(() => window.ScamBunker.store.get('scambunker.cases', []).length)).toBe(1);
+  page.once('dialog', d => d.accept()); await page.click('#history-clear');
+  const r = await page.evaluate(() => ({ cases: window.ScamBunker.store.get('scambunker.cases', []).length, grading: localStorage.getItem('scambunker.grading'), current: window.ScamBunker.current, report: document.querySelector('#report').hidden }));
+  expect(r).toEqual({ cases: 0, grading: null, current: null, report: true });
+});
