@@ -126,7 +126,7 @@
       const list = provs.length ? provs : ROUTES.providers;
       list.forEach(p => add(p.phone ? `If you sent money or shared your PIN or code, call the ${p.name} helpline on ${p.phone} now, or use the number inside the official ${p.name} app.` : `If you sent money or shared your PIN or code, call ${p.name} now on the helpline number shown inside the official ${p.name} app or website.`, p, `${p.name} official site`, p.phone ? 'routes.provider.call' : 'routes.provider.app', { name: p.name, phone: p.phone || '' }, true));
     }
-    if (rail === 'crypto') add('If you already sent crypto, contact the exchange you sent it from now, through its official app, and ask it to freeze the transfer. Then report it to the police.', null, null, 'routes.crypto.exchange', undefined, true);
+    if (rail === 'crypto') add('If you already sent crypto, report it to the police. If you sent it from an exchange, also contact the exchange now through its official app and ask it to freeze the transfer.', null, null, 'routes.crypto.exchange', undefined, true);
     if (!cn) return out;
     const R = key => cn.routes.find(r => r.key === key);
     if (country === 'BD') {
