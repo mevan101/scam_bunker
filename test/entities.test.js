@@ -58,6 +58,8 @@ const sig = [
   ['apk-install', 'Install the bonus.apk file and enter your bKash PIN to receive the reward'],
   ['pin-to-receive', 'Enter your UPI PIN to receive Rs 5000 cashback'],
   ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
+  ['rw-share-code', 'Dear customer, your bKash account will be blocked today. Share the 6 digit OTP code with our agent'],
+  ['rw-job-fee', 'Pay the training fee of 500 Tk to get the job'],
 ];
 for (const [id, t] of sig) { const v = H.analyze({ text: t }); check(v.hits.some(h => h.id === id && h.signature) && v.score >= 55 && ['Likely scam', 'Scam'].includes(v.verdict), `signature ${id} + ask → ${v.verdict} (${v.score}, ${v.category})`); }
 const mumPhotos = H.analyze({ text: 'Hi Mum, this is my new number. Can you send me some photos of the dog?' });
@@ -67,6 +69,10 @@ check(mumUsd.signatureFloor && mumUsd.verdict === 'Likely scam', `an amount with
 const mumOnly = H.analyze({ text: 'Hi Mum, this is my new number, my phone broke' });
 check(!mumOnly.signatureFloor && mumOnly.verdict === 'Suspicious', `signature without an ask is not floored → ${mumOnly.verdict} (${mumOnly.score})`);
 check(H.analyze({ text: 'Buy three Apple gift cards and send me the codes' }).category === 'Gift-card payment scam', 'gift-card signature gets a scheme category');
+for (const u of ['http://paypa1-secure-login.top/verify', 'https://paypa1.com/login', 'http://www.bkash-verify-account.com/login.php', 'http://chase.com.secure-verify-account.top']) { const v = H.analyze({ text: '', url: u }); check(['Likely scam', 'Scam'].includes(v.verdict), `brand look-alike + login link ${u} → ${v.verdict} (${v.score})`); }
+for (const u of ['https://www.paypal.com/signin', 'https://www.bkash.com/', 'https://www.sonalibank.com.bd/']) { const v = H.analyze({ text: '', url: u }); check(!['Likely scam', 'Scam', 'Suspicious'].includes(v.verdict), `official brand link is not flagged ${u} → ${v.verdict} (${v.score})`); }
+const jobFee = H.analyze({ text: 'Congratulations! You are selected for the job. Pay 2000 tk registration fee by bKash to join.' });
+check(!jobFee.hits.some(h => /prize/.test(h.id)) && !jobFee.hits.some(h => /BRAC/.test(h.plain || '')), `a job-fee message gets job reasons only → ${jobFee.hits.map(h => h.id).join(', ')}`);
 const all = H.RULES.filter(r => r.signature).map(r => r.id); const tested = new Set(sig.map(s => s[0]));
 check(all.every(id => tested.has(id)), `every signature rule has a floor test (${all.join(', ')})`);
 
