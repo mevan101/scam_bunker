@@ -353,7 +353,7 @@
     const activePs = allPs.filter(p => !p.needsConsent || p.consented?.());
     const c = SB.current;
     const agentsRan = !!(c && Object.entries(c.agents || {}).some(([k, a]) => k !== 'heuristics' && k !== 'metadata' && a && (a.status === 'done' || a.status === 'run')));
-    const handedOff = !!(c && c.handoffs && c.handoffs.length);
+    const handedOff = !!(c && root.ScamBunkerHandoff?.wasSent?.(c));
     const copy = privacyCopy({ server: s, activeProviders: activePs, staticMode: SB.isStatic(), serverConsented: isServerConsented(), agentsRan, handedOff });
 
     // 1. Simple home privacy line + quiet AI status line
