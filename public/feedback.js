@@ -182,10 +182,13 @@
     const raw = (m[1] || 'https://') + (fromText ? m[2].replace(/\[\.\]|\(\.\)/g, '.') : m[2]) + m[3];
     try { const u = new URL(raw); return 'h:' + u.protocol + '//' + u.host.toLowerCase() + u.pathname.replace(/\/+$/, '') + u.search; } catch { return 'h:' + raw.toLowerCase(); }
   };
-  // "123456.Please" is a code followed by a sentence, not a domain; "1337.top", "1337[.]top" and "1337.Top/pay" are domains.
+  // An all-digit name before a dot is a domain ("1337.top", "1337[.]top", "1337.Top/pay", "1337.Top") unless the
+  // word after the dot is a capitalised word that is not a common TLD: "123456.Please" is a code and a sentence.
+  const COMMON_TLD = new Set('com net org info biz io co me top xyz site online shop club live app dev link click store tech space website fun pro mobi asia tv cc ws icu vip win bid loan work support help cam buzz rest sbs cfd lat quest monster cyou zip mov'.split(' '));
   const isDomainLike = x => {
     const host = x.split('/')[0], labels = host.split(/\[\.\]|\(\.\)|\./), tld = labels[labels.length - 1];
-    return /[a-z]/i.test(labels.slice(0, -1).join('')) || !/^[A-Z]/.test(tld) || /\[\.\]|\(\.\)/.test(host) || x.includes('/');
+    if (/[a-z]/i.test(labels.slice(0, -1).join('')) || /\[\.\]|\(\.\)/.test(host) || x.includes('/')) return true;
+    return !/^[A-Z]/.test(tld) || tld.length <= 2 || COMMON_TLD.has(tld.toLowerCase());
   };
   function contactPoints(text, url) {
     const t = String(text || '').normalize('NFC'), out = new Set();
