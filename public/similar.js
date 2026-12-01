@@ -141,9 +141,16 @@
 
     // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local) — run before unlabeled card numbers
     // so unspaced +8801712345678 (13 digits) is tagged as [PHONE] just like +880 1712-345678, without slicing longer account numbers.
-    // Match same-line generic phones before hyphen-wrapped phones so a phone followed by "-\n<more digits>" is never skipped for >15 digits.
+    // Match hyphen-wrapped phones first (continuation line stays within one whitespace-free token so adjacent phones are untouched);
+    // if a wrapped match exceeds 15 digits (e.g. "+1 415-555-2671-\n99999"), it returns unchanged and the same-line pass redacts the prefix.
     s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|00880(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|0)1[3-9]\d(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?\d{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
     s = s.replace(/(^|[^\d\u09E6-\u09EF])((?:\+?৮৮০(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?|০)১[৩-৯][\u09E6-\u09EF](?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{3}(?:[ \t-]|-[ \t]*\r?\n[ \t]*)?[\u09E6-\u09EF]{4})(?![\d\u09E6-\u09EF])/g, (m, pre) => { counts.phones++; return pre + '[PHONE]'; });
+    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,14}-[ \t]*\r?\n[ \t]*[\d\u09E6-\u09EF][\d\u09E6-\u09EF().-]{1,12}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
+      if (isDateOrIpOrMoney(val)) return m;
+      const d = digitCount(val);
+      if (d < 8 || d > 15) return m;
+      counts.phones++; return pre + '[PHONE]';
+    });
     s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
       if (isDateOrIpOrMoney(val)) return m;
       const d = digitCount(val);
@@ -152,18 +159,12 @@
       if (!val.startsWith('+') && !/[ \t().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
       counts.phones++; return pre + '[PHONE]';
     });
-    // Second pass for whitespace-free phones (catches adjacent phones separated by space/em-space whose combined match exceeded 15 digits)
+    // Final pass for whitespace-free phones (catches adjacent phones separated by space/em-space whose combined match exceeded 15 digits)
     s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF().-]{7,18}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
       if (isDateOrIpOrMoney(val)) return m;
       const d = digitCount(val);
       if (d < 8 || d > 15) return m;
       if (!val.startsWith('+') && !/[().-]/.test(val) && d >= 12) { counts.accounts++; return pre + '[ACCOUNT]'; }
-      counts.phones++; return pre + '[PHONE]';
-    });
-    s = s.replace(/(^|[^\d\u09E6-\u09EF])(\+?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,14}-[ \t]*\r?\n[ \t]*[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t().-]{1,12}[\d\u09E6-\u09EF])(?![\d\u09E6-\u09EF])/g, (m, pre, val) => {
-      if (isDateOrIpOrMoney(val)) return m;
-      const d = digitCount(val);
-      if (d < 8 || d > 15) return m;
       counts.phones++; return pre + '[PHONE]';
     });
 
