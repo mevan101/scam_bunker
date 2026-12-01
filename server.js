@@ -36,10 +36,12 @@ async function detectProvider() {
       leadModel: process.env.DEDUCE_LEAD_MODEL || 'claude-opus-5-5', agentModel: process.env.DEDUCE_AGENT_MODEL || 'claude-sonnet-5-5' });
   } else if (LLM_BASE_URL) {
     const m = process.env.LLM_MODEL || process.env.DEDUCE_AGENT_MODEL || '';
-    Object.assign(provider, { kind: 'openai', label: new URL(LLM_BASE_URL).hostname, base: LLM_BASE_URL, key: LLM_API_KEY, local: isLocalHost(LLM_BASE_URL),
+    const u = new URL(LLM_BASE_URL);
+    const isGateway = u.port === '20128' || /omniroute/i.test(LLM_BASE_URL);
+    Object.assign(provider, { kind: 'openai', label: isGateway ? 'OmniRoute' : u.hostname, base: LLM_BASE_URL, key: LLM_API_KEY, local: !isGateway && isLocalHost(LLM_BASE_URL),
       leadModel: process.env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: process.env.LLM_VISION === '1' });
   } else if (serverAi.omniroute()) {
-    Object.assign(provider, serverAi.omniroute());
+    Object.assign(provider, serverAi.omniroute(), { local: false });
   } else {
     try {
       const r = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(1500) });
