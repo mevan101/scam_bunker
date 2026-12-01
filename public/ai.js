@@ -96,7 +96,27 @@
   const autoAllowed = c => !!c && (!c.intake || AUTO_INTAKES.includes(c.intake.adapter));
   const caseText = c => [c?.text || '', c?.url ? `Link: ${c.url}` : ''].filter(Boolean).join('\n').trim();
 
-  root.ScamBunkerAI = { createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
+  // A lead model's reply is untrusted (a fetched page can steer it), so it is kept as plain JSON data only: strings,
+  // numbers, booleans, arrays and plain objects without prototype keys; risk and confidence become numbers 0-100.
+  function plainData(x, depth = 0) {
+    if (typeof x === 'string') return x.slice(0, 4000);
+    if (typeof x === 'number') return Number.isFinite(x) ? x : null;
+    if (typeof x === 'boolean' || x === null) return x;
+    if (depth > 4 || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return x.slice(0, 50).map(v => plainData(v, depth + 1));
+    const o = {};
+    for (const [k, v] of Object.entries(x).slice(0, 60)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) o[k] = plainData(v, depth + 1);
+    return o;
+  }
+  const pct = (x, d) => { const n = typeof x === 'number' || (typeof x === 'string' && x.trim()) ? Number(x) : NaN; return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : d; };
+  function leadVerdict(raw, fallbackRisk) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.verdict !== 'string' || !raw.verdict.trim()) return null;
+    const v = plainData(raw);
+    return { ...v, verdict: v.verdict.trim().slice(0, 80), risk: pct(raw.risk, pct(fallbackRisk, 0)), confidence: pct(raw.confidence, undefined),
+      observations: Array.isArray(v.observations) ? v.observations.filter(o => o && typeof o === 'object' && !Array.isArray(o)) : [] };
+  }
+
+  root.ScamBunkerAI = { leadVerdict, createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
   const SB = root.ScamBunker;
   if (typeof document === 'undefined' || !SB) return; // tests / no app
 
@@ -233,7 +253,8 @@
       try {
         const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
-        if (parsed && typeof parsed.verdict === 'string' && parsed.verdict.trim()) { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
+        const lv = leadVerdict(parsed, (c.local || {}).risk);
+        if (lv) { fresh = { ...lv, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: String(lv.deduction ?? '') }; }
         else c.agents.lead = { status: 'done', report: raw };
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();

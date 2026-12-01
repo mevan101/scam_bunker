@@ -162,6 +162,16 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
     : { ok: true, status: 200, headers: { get: () => null }, json: async () => ({ choices: [{ message: { content: '{"scam":0.6,"labels":{},"reason":"Fee."}' } }] }) }; };
   assert.deepStrictEqual(J(await C.listModels(omni, { key: 'k' }, { fetch: omock })), ['auto', 'free-combo', 'groq/openai/gpt-oss-20b'], 'model/combo picker from GET /v1/models');
   await assert.rejects(C.listModels(omni, { key: 'bad' }, { fetch: async () => ({ ok: false, status: 401, headers: { get: () => null }, json: async () => ({ error: { message: 'Invalid API key' } }) }) }), /key/i);
+  const lv = AI.leadVerdict(JSON.parse('{"verdict":"Scam","risk":"<img src=x onerror=alert(1)>","confidence":"88","headline":{"x":1},"__proto__":{"polluted":1},"observations":[{"fact":"f"},"<b>",null],"hidden_info":["a",{"b":2}]}'), 61);
+  assert.strictEqual(lv.risk, 61, 'a non-numeric risk falls back to the local risk');
+  assert.strictEqual(lv.confidence, 88);
+  assert.strictEqual(lv.polluted, undefined, 'no prototype keys');
+  assert.strictEqual(Object.getPrototypeOf(Object.getPrototypeOf(lv)), null, 'a plain object');
+  assert.deepStrictEqual(J(lv.observations), [{ fact: 'f' }]);
+  assert.strictEqual(AI.leadVerdict({ risk: 90 }, 10), null, 'a reply without a verdict replaces nothing');
+  assert.strictEqual(AI.leadVerdict({ verdict: 'Scam', risk: 250 }).risk, 100);
+  assert.strictEqual(AI.leadVerdict({ verdict: 'Scam', risk: true }, 'x').risk, 0);
+  console.log('✓ lead verdicts are kept as plain data with a numeric risk');
   const olp = C.PRESETS.find(p => p.id === 'ollama');
   assert.strictEqual(C.makeProvider(olp, () => ({})).isLocal(), true, 'Ollama on this computer is local');
   assert.strictEqual(C.makeProvider(olp, () => ({ base: 'https://ollama.example.net/v1' })).isLocal(), false, 'Ollama at another address is remote, so it needs consent');
