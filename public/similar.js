@@ -116,8 +116,8 @@
       if (digitCount(m) < 6) return m;
       counts.accounts++; return '[ACCOUNT]';
     });
-    s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}(?:[\s-]\d{1,3})?\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
-    s = s.replace(/(^|[^\u09E6-\u09EF])[\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}(?:[\s-][\u09E6-\u09EF]{1,3})?(?![\u09E6-\u09EF])/g, (m, pre) => { counts.accounts++; return pre + '[ACCOUNT]'; });
+    s = s.replace(/\b\d{4}[ \t-]\d{4}[ \t-]\d{4}[ \t-]\d{4}(?:[ \t-]\d{1,3})?\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+    s = s.replace(/(^|[^\u09E6-\u09EF])[\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}(?:[ \t-][\u09E6-\u09EF]{1,3})?(?![\u09E6-\u09EF])/g, (m, pre) => { counts.accounts++; return pre + '[ACCOUNT]'; });
     // Labeled account numbers: allow a newline after the label, keep horizontal separators inside the value,
     // and never redact payment amounts followed by a currency unit (e.g. "bank\n120000 taka").
     s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)(?:[ \t]*(?:no\.?|num(?:ber)?|#)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val, offset, full) => {

@@ -141,6 +141,10 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const bareAcctWrap = S.stripPii('Transfer to Account\n123456 immediately.');
   assert(!bareAcctWrap.includes('123456') && bareAcctWrap.includes('[ACCOUNT]'), bareAcctWrap);
 
+  // Grouped card number followed by a hyphenated phone on the next line must redact both without eating the phone's area code
+  const cardThenPhone = S.stripPii('Card 4532-0151-1283-0366\n415-555-2671');
+  assert(!/4532|415|555|2671/.test(cardThenPhone) && cardThenPhone.includes('[ACCOUNT]') && cardThenPhone.includes('[PHONE]'), cardThenPhone);
+
   // Wrapped ISO deadline must not be mistaken for a phone number
   const wrapDate = S.stripPii('Deadline is 2026-\n03-15 for all claims.');
   assert(wrapDate.includes('2026-\n03-15') && !wrapDate.includes('[PHONE]'), wrapDate);
