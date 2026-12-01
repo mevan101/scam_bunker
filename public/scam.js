@@ -11,6 +11,8 @@
   //   opts.plainBn   the same reason in Bangla (copied onto every hit)
   //   opts.lang      'bn' = Bangla (Bengali script) + Banglish pack, 'i18n' = translated rules
 //   opts.unless    guard regex tested on the sentence around the match (opts.unlessScope 'adjacent' adds one sentence each side, 'message' tests the whole message)
+//   opts.unlessMessage  second guard always tested on the whole message (e.g. a scam warning that quotes the scam)
+//   opts.skipIf    rule ids: skip this rule when one of them already matched (avoids duplicate reasons)
   const NEG = String.raw`(?<!\b(never|not|don'?t|do not|won'?t|will not|nobody|no one|cannot|can'?t)\b[^.!?\n]{0,40})`;
   const GIFT = String.raw`(gift ?cards?|(itunes|steam|google play|apple|amazon|ebay|razer gold)( gift)? cards?)`;
   const SAFETY_NOTICE = /\b(never|do not|don['’]?t|won['’]?t|will not)\b[^.!?\n]{0,20}\b(share|disclose|forward|give|tell|text|read out|enter|type|input|ask (you )?for)\b[^.!?\n]{0,25}\b(codes?|otp|pin|it|this)\b|\b(never|do not|don['’]?t)\s+(share|send|disclose|forward|give|tell)\s+(it\s+|this\s+)?(with|to)\s+(anyone|anybody|others|someone)\b|\b(never|do not|don'?t)\s+send\s+(this|the|your)\s+([\w-]+\s+){0,2}(codes?|otp|pin)\b|(কাউকে|দিবেন না|দেবেন না|বলবেন না|শেয়ার করবেন না|\bkauke\b|\bdiben na\b)/i;
@@ -396,12 +398,12 @@
       plainBn: 'আপনি কোনো প্রতিযোগিতায় অংশ না নিলেও বলা হচ্ছে আপনি পুরস্কার জিতেছেন, আর তা পেতে কল, মেসেজ বা ক্লিক করতে হবে।',
       advice: 'dont_pay' }],
     ['Phishing', 35, /\b(share|send|forward|tell|give|read( out)?|reply with|text)\b( me| us)?[^.!?\n]{0,25}\b(otp|one[- ]time (pass)?code|verification code|security code|\d[- ]?digit (otp |verification |security )?(code|pin)|(the |that )?code (you|u) (just )?(received|got))\b|\b(sent|send|texted)( you)? (a|the|my) (code|otp|verification code)[^.!?\n]{0,30}\bby (mistake|accident)\b/i, 'Asks you to pass on a one-time code (OTP) sent to your phone', {
-      id: 'rw-share-code', signature: true, ask: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(ever\s+|(call|ask|message|text|contact|email)\s+(you\s+)?(to\s+|for\s+)?|(you|anyone|anybody)\s+)*(share|send|forward|tell|give|ask|reply|read|text)\b/i,
+      id: 'rw-share-code', signature: true, ask: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text)\b/i,
       plain: 'It asks you to pass on a one-time code sent to your phone. Anyone with that code can take over your account.',
       plainBn: 'আপনার ফোনে আসা ওটিপি বা কোড কাউকে দিতে বলা হচ্ছে। এই কোড পেলে যে কেউ আপনার অ্যাকাউন্ট দখল করতে পারে।',
       advice: 'dont_share_code' }],
     ['Job / recruitment', 30, bn(String.raw`(\bpay\b|\bdeposit\b|\bsend\b|জমা|দিতে হবে|পাঠান|\bjoma\b|\bdite hobe\b)[^.!?\n।]{0,40}(\btraining\b|\bregistration\b|\bjoining\b|\bprocessing\b|\bsecurity\b|\bapplication\b|\buniform\b|\bkit\b|\bverification\b|\bmedical\b|ট্রেনিং|প্রশিক্ষণ|রেজিস্ট্রেশন|নিবন্ধন|জামানত|ভেরিফিকেশন)\s?(\bfees?\b|\bcharges?\b|\bdeposit\b|ফি|চার্জ)[^.!?\n।]{0,60}(\bjobs?\b|\bchakri\b|চাকরি|\bposition\b|\bemployment\b|\bhired\b|নিয়োগ)|(\bjobs?\b|\bchakri\b|চাকরি|\bposition\b|\bemployment\b|নিয়োগ)[^.!?\n।]{0,80}(\btraining\b|\bregistration\b|\bjoining\b|\bprocessing\b|\bsecurity\b|\bapplication\b|\buniform\b|ট্রেনিং|রেজিস্ট্রেশন|জামানত)\s?(\bfees?\b|\bcharges?\b|\bdeposit\b|ফি|চার্জ)[^.!?\n।]{0,40}(\bpay\b|\bdeposit\b|\bsend\b|জমা|দিতে হবে|পাঠান|\bjoma\b|\bdite hobe\b)`), 'Asks for a fee before you can get a job', {
-      id: 'rw-job-fee', signature: true, ask: true, unless: any(BN_NEVER, BN_WARNING, /\b(no|free of)\s+(training |registration |joining )?(fees?|charges?)\b|\b(never|do not|don'?t|does not|doesn'?t|no need to|not need to|not required to|need not|not have to)\s+(need to\s+|have to\s+|ever\s+)?(pay|send|deposit)\b[^.!?\n,;]{0,40}\b(fees?|charges?|deposits?|money)\b|কোনো ফি নেই|ফি লাগবে না/iu),
+      id: 'rw-job-fee', signature: true, ask: true, unlessMessage: any(BN_NEVER, BN_WARNING, /\b(beware|scam alert|fake (recruiters?|job offers?)|fraudsters|scammers)\b/i), unless: /\b(no|free of)\s+(training |registration |joining )?(fees?|charges?)\b|\b(never|do not|don'?t|does not|doesn'?t|no need to|not need to|not required to|need not|not have to)\s+(?:(?:need|have|required|to|ever|actually|really)\s+){0,3}(pay|send|deposit)\b[^.!?\n,;]{0,40}\b(fees?|charges?|deposits?|money)\b|কোনো ফি নেই|ফি লাগবে না/iu,
       plain: 'It asks you to pay a training, registration or joining fee to get a job. Real employers never charge to hire you.',
       plainBn: 'চাকরি পেতে ট্রেনিং, রেজিস্ট্রেশন বা জামানতের ফি দিতে বলা হচ্ছে। আসল নিয়োগকর্তা চাকরি দিতে টাকা নেয় না।',
       advice: 'dont_pay' }],
@@ -738,7 +740,7 @@
     const hits = [];
     for (const [cat, w, re, label, o = {}] of RULES) {
       const m = re.exec(full);
-      if (!m || (o.unless && o.unless.test(sentenceAt(full, m.index, m[0].length, o.unlessScope))) || (o.skipIf && hits.some(h => o.skipIf.includes(h.id)))) continue;
+      if (!m || (o.unless && o.unless.test(sentenceAt(full, m.index, m[0].length, o.unlessScope))) || (o.unlessMessage && o.unlessMessage.test(full)) || (o.skipIf && hits.some(h => o.skipIf.includes(h.id)))) continue;
       const i = Math.max(0, m.index - 40);
       hits.push({ id: o.id, category: cat, weight: w, label, excerpt: (i > 0 ? '…' : '') + full.slice(i, m.index + m[0].length + 40).replace(/\s+/g, ' ').trim() + '…', match: m[0], signature: !!o.signature, scheme: o.scheme, lang: o.lang, plain: o.plain, plainBn: o.plainBn, advice: o.advice });
     }
@@ -818,6 +820,6 @@
     return { reasons, actions, report };
   }
 
-  const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, plainBn: o.plainBn, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); const m = re.exec(t); return !!m && !(o.unless && o.unless.test(sentenceAt(t, m.index, m[0].length, o.unlessScope))); } }));
+  const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, plainBn: o.plainBn, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); const m = re.exec(t); return !!m && !(o.unless && o.unless.test(sentenceAt(t, m.index, m[0].length, o.unlessScope))) && !(o.unlessMessage && o.unlessMessage.test(t)); } }));
   window.DeduceHeuristics = { analyze, analyzeUrl, SHORT_INPUT_WORDS, wordCount, PLATFORM_PLAYBOOK, RULES: RULE_INDEX, ADVICE, REPORTING, adviceFor, normalizePhone, walletCheck, eip55 };
 })();
