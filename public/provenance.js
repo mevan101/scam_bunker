@@ -659,7 +659,7 @@
   }
   document.addEventListener('sb:case', e => sync(e.detail));
   // The agent team's verdict replaces the local one after the trace was applied: feed the trace into it too.
-  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (c && c.final && c.provenance && c.provenance.verdict && SB.current === c) finish(c); });
+  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (!(c && c.final && c.provenance && c.provenance.verdict && SB.current === c)) return; if (c.final.image_dating) c.provenance.fileDating = { ...c.final.image_dating }; finish(c); });
   document.addEventListener('sb:mode', () => sync(SB.current));
   document.addEventListener('sb:provenance', e => simpleReasons(e.detail));
   document.addEventListener('click', e => {

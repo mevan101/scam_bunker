@@ -180,6 +180,25 @@ test('I-3 a carried-over trace also reaches the agent team verdict that replaces
   expect(r.live).toBe(r.local); expect(r.dated).toBe(true); expect(r.savedDated).toBe(true); expect(r.saved).toBe(r.live);
 });
 
+test('I-3 a carried-over trace keeps the agent team image date when it found nothing earlier', async ({ page }) => {
+  await openApp(page);
+  const file = { name: 'flood.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) };
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  await page.evaluate(() => {
+    const c = window.ScamBunker.current, list = window.ScamBunker.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
+    row.provenance = { items: [], claimed: { date: '2026-11-30', precision: 'day', basis: 'invented' }, verdict: { summary: 'Invented trace', contradictions: [], earliest: null } };
+    window.ScamBunker.store.set('scambunker.cases', list);
+  });
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  const basis = await page.evaluate(() => {
+    const c = window.ScamBunker.current;
+    c.final = { ...c.local, image_dating: { earliest: '2018-03-04', basis: 'Invented agent dating' } };
+    document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+    return c.final.image_dating.basis;
+  });
+  expect(basis).toBe('Invented agent dating');
+});
+
 test('I-3 a trace still running for an older identical run never overwrites the re-run', async ({ page }, info) => {
   test.skip(info.project.name === 'static', 'the trace fetches copies through the local app');
   await openApp(page);
