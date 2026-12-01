@@ -160,6 +160,8 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     'bKash users: send 500 TRX 100USD bonus credited',
     'bKash customers: invest 500 TRX: no risk, 10% daily',
     'bKash users, send 500 TRX: #1 offer today',
+    'bKash customers: Deposit 500 TRX - Ref123456 to activate',
+    'bKash price list:\nGold plan 500 Tk\n100 TRX for VIP',
     'Send the fee in Tron to our agent, bKash customers welcome',
     'বিকাশ গ্রাহক: আজই বিটক\u09dfেন কিনুন',
     'বিকাশ গ্রাহক: আজই বিটক\u09af\u09bcেন কিনুন',

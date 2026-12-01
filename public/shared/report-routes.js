@@ -104,10 +104,10 @@
   // No \b: amounts are often glued to the coin ("50USDT") and "cryptocurrency" must count too. য় may be precomposed
   // (U+09DF) or য + nukta. bKash calls its transaction ID "Trx", so TRX has its own rule below.
   const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটক(?:য়|য়)েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth)(?![a-z])|\btron\b/i;
-  // TRX after a non-taka amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID: #9AB12CD", "Trx - 9AB12CD", "_9AB12CD_"). An ID has a
+  // TRX after a non-taka amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID: #9AB12CD", "Trx: _9AB12CD_"; a bare "- Ref123456" is not a label). An ID has a
   // letter right before a digit, so "100USD", "no risk" and "#1 offer" do not count as one.
-  const TRX = /\d\s*:?\s*trx(?![a-z])(?![\s:#.\-]*(?:(?:id|no)\b[\s:#.\-]*)?[_*`]*(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}(?![a-z0-9]))/gi;
-  const TAKA_BEFORE = /(?:\btk|৳|\bbdt|\btaka)\.?\s*[\d,.]*$/i;
+  const TRX = /\d\s*:?\s*trx(?![a-z])(?!\s*(?:id\b|no\b|#|:)[\s:#.\-]*(?:(?:id|no)\b[\s:#.\-]*)?[_*`]*(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}(?![a-z0-9]))/gi;
+  const TAKA_BEFORE = /(?:\btk|৳|\bbdt|\btaka)\.?[ \t]*[\d,.]*$/i;
   function trxCoin(t) {
     for (const m of t.matchAll(TRX)) if (!TAKA_BEFORE.test(t.slice(Math.max(0, m.index - 24), m.index + 1))) return true;
     return false;
