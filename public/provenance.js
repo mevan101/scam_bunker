@@ -443,7 +443,9 @@
     return all.some(u => /[?#]/.test(u)) ? `${where} Links are sent in full: remove anything after “?” first if a link is private.` : where;
   }
   const refreshTraceNote = () => { const n = $('#prov-sends'), ta = $('#prov-cands'); if (n && ta) n.textContent = traceSendsNote(ta.value); };
-  document.addEventListener('input', e => { if (e.target.id === 'prov-cands') refreshTraceNote(); });
+  // Typed candidate URLs are kept with the saved case, so reopening it does not lose them.
+  const saveCands = () => { const c = SB.current, ta = $('#prov-cands'); if (!c || !ta) return; c.provCands = ta.value; const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id); if (row) { row.provCands = ta.value; SB.store.set('scambunker.cases', list); } };
+  document.addEventListener('input', e => { if (e.target.id === 'prov-cands') { refreshTraceNote(); saveCands(); } });
 
   async function trace() {
     const c = SB.current; if (!c || !c.forensics || busy) return;
@@ -599,13 +601,13 @@
     const same = el.dataset.caseId === c.id; // keep what the investigator typed while re-rendering the same case
     if (!same) statusMsg = '';
     const claimedVal = same && $('#prov-claimed') ? $('#prov-claimed').value : (p.claimed && p.claimed.date) || (auto && auto.date) || '';
-    const prevCands = same && $('#prov-cands') ? $('#prov-cands').value : (p.items || []).filter(i => !i.isCase).map(i => [i.requested || i.imageUrl, i.pageUrl].filter(Boolean).join(' ')).join('\n');
+    const prevCands = same && $('#prov-cands') ? $('#prov-cands').value : c.provCands != null ? c.provCands : (p.items || []).filter(i => !i.isCase).map(i => [i.requested || i.imageUrl, i.pageUrl].filter(Boolean).join(' ')).join('\n');
     const focusId = el.contains(document.activeElement) && document.activeElement.id;
     el.dataset.caseId = c.id;
     const caseTh = c.imagePreview || '';
     el.innerHTML = `
       <section><p class="muted" style="margin-top:0">Find the original of a re-uploaded, cropped, re-encoded or re-dated image. Each copy you find is fetched, read by the same forensics engine and compared with your file by perceptual hash (dHash + pHash, which survive resizing and recompression), then dated through its EXIF, server headers and the Wayback Machine.</p>
-        <div class="prov-row"><img class="prov-thumb" src="${esc(caseTh)}" alt="Case image"><div class="prov-body"><div class="kv">
+        <div class="prov-row">${caseTh ? `<img class="prov-thumb" src="${esc(caseTh)}" alt="Case image">` : '<p class="muted prov-thumb">Image not stored with the saved case. Attach it again to trace it.</p>'}<div class="prov-body"><div class="kv">
           <div>Case image</div><div>${f.width}×${f.height} · ${esc(f.format)}${f.jpegQuality ? ' q≈' + f.jpegQuality : ''} · ${kb(f.size)}</div>
           <div>Camera</div><div>${esc([f.exif && f.exif.Make, f.exif && f.exif.Model].filter(Boolean).join(' ') || 'No camera EXIF')}</div>
           <div>EXIF captured</div><div>${esc(fmtDate(normDate(f.exif && (f.exif.DateTimeOriginal || f.exif.DateTimeDigitized))))}</div>

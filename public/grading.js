@@ -106,7 +106,7 @@
     return 'low';
   }
 
-  const BASE = { 'Scam': 'Very likely', 'Likely scam': 'Likely', 'Suspicious': 'Roughly even chance', 'AI-generated content': 'Likely', 'Edited image': 'Likely', 'Misleading / manipulated': 'Likely', 'Coordinated / inauthentic': 'Likely', 'Likely legitimate': 'Likely' };
+  const BASE = { 'Scam': 'Very likely', 'Likely scam': 'Likely', 'Suspicious': 'Roughly even chance', 'Warning sign': 'Unlikely', 'AI-generated content': 'Likely', 'Edited image': 'Likely', 'Misleading / manipulated': 'Likely', 'Coordinated / inauthentic': 'Likely', 'Likely legitimate': 'Likely' };
   const SCHEMES = /^(phishing|investment \/ crypto|romance \/ pig-butchering|job \/ recruitment|giveaway \/ prize|advance-fee|tech support|recovery scam|marketplace|task|sextortion|toll|parcel)/i;
   function noun(verdict, category) {
     if (SCAM_VERDICTS.has(verdict) || verdict === 'Suspicious') {

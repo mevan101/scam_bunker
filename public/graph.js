@@ -28,7 +28,7 @@
     benign: { label: 'No strong red flags', shape: 'square' },
     unknown: { label: 'No verdict / insufficient evidence', shape: 'circle' },
   };
-  const FAMILY_OF = { 'Scam': 'scam', 'Likely scam': 'scam', 'Suspicious': 'suspect', 'Misleading / manipulated': 'suspect', 'Edited image': 'suspect', 'Coordinated / inauthentic': 'synthetic', 'AI-generated content': 'synthetic', 'Likely legitimate': 'benign', 'No strong red flags': 'benign' };
+  const FAMILY_OF = { 'Scam': 'scam', 'Likely scam': 'scam', 'Suspicious': 'suspect', 'Misleading / manipulated': 'suspect', 'Edited image': 'suspect', 'Warning sign': 'suspect', 'Coordinated / inauthentic': 'synthetic', 'AI-generated content': 'synthetic', 'Likely legitimate': 'benign', 'No strong red flags': 'benign' };
   const verdictFamily = v => (typeof v === 'string' && Object.hasOwn(FAMILY_OF, v) ? FAMILY_OF[v] : 'unknown');
   const EDGE_LABEL = 'appears in';
   const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -224,7 +224,7 @@
     const keys = new Map((c?.indicators || []).filter(i => i && TYPES.includes(i.type) && !WEAK_TYPES.includes(i.type)).map(i => [i.key, i]));
     const out = new Map();
     for (const s of saved || []) {
-      if (!s || String(s.id) === String(c.id)) continue;
+      if (!s || String(s.id) === String(c.id) || W.ScamBunkerSimilar?.sameContent?.(s, c)) continue;
       for (const i of s.indicators || []) if (keys.has(i.key)) out.set(i.key, { ...keys.get(i.key), n: (out.get(i.key)?.n || 0) + 1 });
     }
     return [...out.values()];

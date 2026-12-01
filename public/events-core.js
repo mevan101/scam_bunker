@@ -174,6 +174,8 @@
     if (tz) { const z = zonedToUtc(p.local, tz); return { ...p, utcMs: z.utcMs, offsetMin: z.offsetMin, status: z.status, interpreted: true }; }
     return { ...p, status: 'floating' };
   }
+  const BD_VENUE = /\b(dhaka|bangladesh|chattogram|chittagong|sylhet|khulna|rajshahi|gazipur|narayanganj|dhanmondi|gulshan|banani|mirpur|uttara|motijheel)\b|ঢাকা|বাংলাদেশ/i;
+  const UTC_TZ = /^(utc|etc\/utc|etc\/gmt|gmt|etc\/universal|universal|zulu|etc\/zulu)$/i;
   function normalizeListing(raw, idx = 0) {
     const l = { ...raw };
     l.id = l.id || `L${idx + 1}`;
@@ -192,6 +194,11 @@
     l.zone = l.tz ? { tz: l.tz } : s && s.offsetMin != null && !s.interpreted ? { offsetMin: s.offsetMin } : null;
     l.startUtc = s ? s.utcMs : null;
     l.allDay = !!(s && s.allDay);
+    // A Bangladesh venue never runs on UTC (Asia/Dhaka is UTC+6 all year): a UTC listing there is probably a set-up mistake.
+    if (BD_VENUE.test(`${l.venueName || ''} ${l.venueAddress || ''} ${l.city || ''}`) && (UTC_TZ.test(l.tz || '') || (!l.tz && l.zone && l.zone.offsetMin === 0))) {
+      l.tzMistake = { weight: 'weak', zone: l.tz || 'UTC+00:00', expected: 'Asia/Dhaka' };
+      l.warnings.push(`Listed in ${l.tz || 'UTC'} for a venue in Bangladesh (Asia/Dhaka is UTC+6): likely a time-zone mistake, so the real start may be 6 hours off (weak)`);
+    }
     if (s && s.status === 'floating') l.warnings.push('Start time has no time zone or offset; set the venue time zone to compare it');
     if (s && s.status === 'nonexistent') l.warnings.push(`${s.local.slice(0, 16)} does not exist in ${l.tz} (clocks jump forward); interpreted as ${utcToZoned(s.utcMs, l.zone).time}`);
     if (s && s.status === 'ambiguous') l.warnings.push(`${s.local.slice(0, 16)} occurs twice in ${l.tz} (clocks go back); the earlier one is used`);

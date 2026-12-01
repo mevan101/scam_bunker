@@ -53,7 +53,7 @@
     const a = shingles(c && c.text); if (!a.size) return [];
     const sa = minhash(a), out = [];
     for (const p of past || []) {
-      if (!p || p.id === c.id || !p.text || (c.at && p.at && p.at > c.at)) continue;
+      if (!p || p.id === c.id || !p.text || (c.at && p.at && p.at > c.at) || sameContent(p, c)) continue;
       const b = shingles(p.text); if (!b.size) continue;
       if (estimate(sa, minhash(b)) < threshold - 0.15) continue; // MinHash prefilter (±0.09 at 128 permutations)
       const j = jaccard(a, b);
@@ -61,6 +61,17 @@
     }
     return out.sort((x, y) => y.similarity - x.similarity);
   }
+
+  // Identity of a case's content: the same normalised text, link and attachment hash is the same case, run again (I-3).
+  // Saved cases carry `fp`; older saves are fingerprinted from what they kept (text excerpt, link, image hash).
+  function fingerprint(c) {
+    if (!c) return '';
+    if (c.fp) return c.fp;
+    const s = [String(c.text || '').slice(0, 4000).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(),
+      String(c.url || '').trim().toLowerCase().replace(/\/+$/, ''), (c.forensics && c.forensics.sha256) || (c.video && c.video.sha256) || ''].join('\u0001');
+    return s.replace(/\u0001/g, '') ? fnv1a(s).toString(16) + '-' + s.length.toString(16) : '';
+  }
+  const sameContent = (a, b) => { const x = fingerprint(a); return !!x && x === fingerprint(b); };
 
   const BAD = ['Scam', 'Likely scam', 'Suspicious', 'Coordinated / inauthentic', 'Misleading / manipulated'];
   function observation(matches) {
@@ -72,7 +83,7 @@
       weight: bad ? 'moderate' : 'weak', similar: true };
   }
 
-  const api = { normalize, shingles, minhash, estimate, jaccard, findSimilar, observation, SAME_SCRIPT, RELATED };
+  const api = { fingerprint, sameContent, normalize, shingles, minhash, estimate, jaccard, findSimilar, observation, SAME_SCRIPT, RELATED };
   if (typeof window !== 'undefined') window.ScamBunkerSimilar = api;
   if (typeof window === 'undefined' || !window.ScamBunker || typeof document === 'undefined') return;
 
