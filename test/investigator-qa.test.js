@@ -56,7 +56,8 @@ t('I-3: identical content has one fingerprint; a re-run is never "similar" to it
   assert.strictEqual(S.findSimilar(c, [a, b]).length, 2, 'a different message with the same script still matches');
   assert(!S.sameContent({ text: body, forensics: { sha256: 'aa' } }, { text: body, forensics: { sha256: 'bb' } }), 'different attachments are different cases');
   assert(!S.sameContent({ url: 'https://example.test/Pay?ID=A' }, { url: 'https://example.test/pay?id=a' }), 'path and query keep their case');
-  assert(S.sameContent({ url: 'HTTPS://Example.TEST/pay/' }, { url: 'https://example.test/pay' }), 'scheme, host and a trailing slash do not');
+  assert(S.sameContent({ url: 'HTTPS://Example.TEST/pay' }, { url: 'https://example.test/pay' }), 'scheme and host do not');
+  assert(!S.sameContent({ url: 'https://example.test/post/1/' }, { url: 'https://example.test/post/1' }), 'a trailing slash can be a different post');
   const long = 'x'.repeat(4000);
   assert(!S.sameContent({ text: long + ' first ending' }, { text: long + ' other ending' }), 'text after 4,000 characters still counts');
 });

@@ -64,8 +64,8 @@
 
   // Identity of a case's content: the same normalised text, link and attachment hash is the same case, run again (I-3).
   // Saved cases carry `fp`; older saves are fingerprinted from what they kept (text excerpt, link, image hash).
-  // Only the scheme and host are case-insensitive; path and query keep their case.
-  const normUrl = u => { u = String(u || '').trim(); try { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname.replace(/\/+$/, '')}${x.search}`; } catch { return u.replace(/\/+$/, ''); } };
+  // Only the scheme and host are case-insensitive; path (trailing slash included) and query are kept as typed.
+  const normUrl = u => { u = String(u || '').trim(); try { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname}${x.search}`; } catch { return u; } };
   function fingerprint(c) {
     if (!c) return '';
     if (c.fp) return c.fp;
