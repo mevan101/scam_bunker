@@ -182,12 +182,15 @@
     const raw = (m[1] || 'https://') + (fromText ? m[2].replace(/\[\.\]|\(\.\)/g, '.') : m[2]) + m[3];
     try { const u = new URL(raw); return 'h:' + u.protocol + '//' + u.host.toLowerCase() + u.pathname.replace(/\/+$/, '') + u.search; } catch { return 'h:' + raw.toLowerCase(); }
   };
-  // "123456.Please" is a code, not a domain: some label before the TLD must hold a letter.
-  const hasLetterLabel = x => /[a-z]/i.test(x.split('/')[0].split(/\[\.\]|\(\.\)|\./).slice(0, -1).join(''));
+  // "123456.Please" is a code followed by a sentence, not a domain; "1337.top", "1337[.]top" and "1337.Top/pay" are domains.
+  const isDomainLike = x => {
+    const host = x.split('/')[0], labels = host.split(/\[\.\]|\(\.\)|\./), tld = labels[labels.length - 1];
+    return /[a-z]/i.test(labels.slice(0, -1).join('')) || !/^[A-Z]/.test(tld) || /\[\.\]|\(\.\)/.test(host) || x.includes('/');
+  };
   function contactPoints(text, url) {
     const t = String(text || '').normalize('NFC'), out = new Set();
     (t.match(EMAIL_RE) || []).forEach(e => out.add('e:' + e.toLowerCase().replace(/^mailto:/, '')));
-    [...(t.match(URL_RE) || []), ...(t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(BARE_DOMAIN_RE) || []).filter(hasLetterLabel)].forEach(x => out.add(linkPoint(x, true)));
+    [...(t.match(URL_RE) || []), ...(t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(BARE_DOMAIN_RE) || []).filter(isDomainLike)].forEach(x => out.add(linkPoint(x, true)));
     if (url) out.add(linkPoint(String(url), false));
     for (const re of WALLET_RES) (t.match(re) || []).forEach(w => out.add('w:' + w));
     (t.replace(URL_RE, ' ').replace(EMAIL_RE, ' ').match(DIGIT_RUN) || []).forEach(d => { const n = d.replace(/\D/g, ''); if (n.length >= 7) out.add('n:' + n.slice(-9)); });
