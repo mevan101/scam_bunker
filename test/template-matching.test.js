@@ -106,6 +106,10 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const mixedRec = S.stripPii('Hello, PAYMENT Received\nPlease check your invoice in the portal.');
   assert(mixedReq.includes('PAYMENT Required') && mixedRec.includes('PAYMENT Received'), `${mixedReq} | ${mixedRec}`);
   assert.notStrictEqual(S.normHash(mixedReq), S.normHash(mixedRec));
+  const oneWordWarn = S.stripPii('Hello,\nWarning!\nPlease check your invoice in the portal.');
+  const oneWordRem = S.stripPii('Hello,\nReminder!\nPlease check your invoice in the portal.');
+  assert(oneWordWarn.includes('Warning!') && oneWordRem.includes('Reminder!'), `${oneWordWarn} | ${oneWordRem}`);
+  assert.notStrictEqual(S.normHash(oneWordWarn), S.normHash(oneWordRem));
 
   // Colon-terminated wrapped recipient names (with or without honorific) and names whose surname matches a heading word are still redacted
   const colonHonorific = S.stripPii('Hello,\nMr. Rahim Ahmed:\nPlease verify your details.');

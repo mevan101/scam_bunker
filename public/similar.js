@@ -157,7 +157,8 @@
 
     // 4. Names after greetings:
     // 4a. Same-line names after greetings (Title Case, mixed Title+ALL-CAPS, or punctuation-delimited ALL-CAPS)
-    const NOT_HEADING_NAME = new Set(['no', 'not', 'payment', 'required', 'received', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'notice', 'delivery', 'parcel', 'invoice', 'confirmation', 'receipt', 'status', 'reminder', 'suspended', 'locked', 'expired', 'order', 'billing', 'refund', 'transfer', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
+    const SINGLE_WORD_HEADING = new Set(['warning', 'alert', 'notice', 'reminder', 'important', 'urgent']);
+    const NOT_HEADING_NAME = new Set(['no', 'not', 'payment', 'required', 'received', 'needed', 'now', 'today', 'free', 'account', 'verify', 'warning', 'alert', 'important', 'urgent', 'notice', 'delivery', 'parcel', 'invoice', 'confirmation', 'receipt', 'status', 'reminder', 'suspended', 'locked', 'expired', 'order', 'billing', 'refund', 'transfer', 'bank', 'office', 'support', 'service', 'security', 'update', 'final', 'action', 'immediate', 'code', 'pin', 'otp', 'prize', 'offer', 'job', 'click', 'send', 'call', 'pay']);
     s = s.replace(/(^|[\n.!?:;"'“‘(\s])((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b[,:]?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
       const trail = full[offset + m.length] || '';
       const words = cand.split(/\s+/);
@@ -165,7 +166,8 @@
       const isDirectSalutation = /^\s*(?:dear|attn|attention)\b/i.test(greet);
       const allCapsOnly = words.every(w => /^[A-Z]{2,20}$/.test(w));
       const allHeadingWords = words.length >= 2 && words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
-      if (allHeadingWords && !hasHonorific && !isDirectSalutation) return m;
+      const singleNoticeHeading = words.length === 1 && /^[!:]$/.test(trail) && SINGLE_WORD_HEADING.has(words[0].toLowerCase());
+      if ((allHeadingWords || singleNoticeHeading) && !hasHonorific && !isDirectSalutation) return m;
       const validWords = words.every(w => {
         const low = w.toLowerCase();
         if (GENERIC_EN.has(low)) return false;
@@ -178,7 +180,7 @@
     });
     // 4b. Wrapped Title-Case recipient names across a line break (e.g. "Dear\nRahim Ahmed," or "Hello,\nMr. Rahim Ahmed:")
     // Strictly Title Case so next-line ALL-CAPS headings ("Hello,\nPARCEL DELIVERED:") are never erased, and
-    // notice headings without an honorific ("Hello,\nPayment Required:" or "Hello,\nPayment Required!") are preserved.
+    // notice headings without an honorific ("Hello,\nPayment Required:" or "Hello,\nWarning!") are preserved.
     s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,!\n:;]|$)/gim, (m, lead, greet, cand, offset, full) => {
       if (!/\r?\n/.test(m)) return m;
       const trail = full[offset + m.length] || '';
@@ -187,7 +189,8 @@
       const words = cand.split(/\s+/);
       if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
       const allHeadingWords = words.length >= 2 && words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
-      if (!hasHonorific && !isDirectSalutation && (allHeadingWords || (trail === ':' && words.some(w => NOT_HEADING_NAME.has(w.toLowerCase()))))) return m;
+      const singleNoticeHeading = words.length === 1 && /^[!:]$/.test(trail) && SINGLE_WORD_HEADING.has(words[0].toLowerCase());
+      if (!hasHonorific && !isDirectSalutation && (allHeadingWords || singleNoticeHeading || (trail === ':' && words.some(w => NOT_HEADING_NAME.has(w.toLowerCase()))))) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
     // Also catch a trailing wrapped surname after an already-redacted [NAME] (e.g. "Dear [NAME]\nAhmed,")
