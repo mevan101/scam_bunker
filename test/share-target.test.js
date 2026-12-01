@@ -48,6 +48,8 @@ function worker(cachesApi) {
   return { self, net, fetchEvent, share: self.ScamBunkerShare };
 }
 
+// A top-level navigation, as the share sheet and form posts send it (Node's Request can't be built with mode 'navigate').
+const nav = (url, init) => Object.defineProperty(new Request(url, init), 'mode', { value: 'navigate' });
 const idFrom = (res) => { const loc = new URL(res.headers.get('location')); assert.strictEqual(loc.origin + loc.pathname, BASE); const m = loc.hash.match(/^#shared=(.+)$/); assert.ok(m, loc.hash); return m[1]; };
 const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])], 'Screenshot_20261130.png', { type: 'image/png' });
 
@@ -95,7 +97,7 @@ const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
     const fd = new FormData();
     fd.append('title', ''); fd.append('text', 'Your parcel is held. Pay the fee: https://parcel-fee.example/pay');
     fd.append('url', ''); fd.append('media', png());
-    const res = await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd }));
+    const res = await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd }));
     assert.ok(res, 'service worker must answer the share');
     assert.strictEqual(res.status, 303);
     assert.deepStrictEqual(w.net, [], 'nothing was sent to the network');
@@ -129,39 +131,62 @@ const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
 
   await test('empty, unreadable and oversized shares: clear outcomes, never a stuck page', async () => {
     const c = fakeCaches(), w = worker(c.api);
-    const empty = await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: new FormData() }));
+    const empty = await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: new FormData() }));
     assert.strictEqual(new URL(empty.headers.get('location')).hash, '#shared=empty');
-    const bad = await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=x' }, body: 'not multipart' }));
+    const bad = await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', headers: { 'content-type': 'multipart/form-data; boundary=x' }, body: 'not multipart' }));
     assert.strictEqual(new URL(bad.headers.get('location')).hash, '#shared=empty');
     const fd = new FormData(); fd.append('text', 'x'.repeat(50000));
     for (let i = 0; i < 6; i++) fd.append('media', png());
     fd.append('media', new File([], 'empty.png', { type: 'image/png' }));
-    const big = await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd }));
+    const big = await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd }));
     const got = await ST.takeShare(c.api, idFrom(big), BASE);
     assert.strictEqual(got.text.length, 20000);
     assert.strictEqual(got.files.length, 4, 'at most four files, empty ones dropped');
     const broken = worker({ open: async () => { throw new Error('QuotaExceededError'); } });
     const fd2 = new FormData(); fd2.append('text', 'hello');
-    const failed2 = await broken.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd2 }));
+    const failed2 = await broken.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd2 }));
     assert.strictEqual(new URL(failed2.headers.get('location')).hash, '#shared=failed');
   });
 
   await test('a form posted to ./share-target/ by another site only fills the box; same-origin POST still runs', async () => {
     const c = fakeCaches(), w = worker(c.api);
-    const post = async (referrer) => { const fd = new FormData(); fd.append('text', 'Claim your prize'); return ST.takeShare(c.api, idFrom(await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd, referrer }))), BASE); };
+    const post = async (referrer) => { const fd = new FormData(); fd.append('text', 'Claim your prize'); return ST.takeShare(c.api, idFrom(await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd, referrer }))), BASE); };
     assert.strictEqual((await post('https://evil.test/page')).auto, false);
     assert.strictEqual((await post(BASE)).auto, true);
+  });
+
+  await test('a fetch() POST (not a navigation) never runs the check by itself; autoRun also needs the installed app window', async () => {
+    const c = fakeCaches(), w = worker(c.api);
+    const fd = new FormData(); fd.append('text', 'Claim your prize');
+    const got = await ST.takeShare(c.api, idFrom(await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd }))), BASE);
+    assert.strictEqual(got.auto, false);
+    assert.strictEqual(ST.autoRun({ auto: true, standalone: true }), true);
+    for (const v of [{ auto: true, standalone: false }, { auto: false, standalone: true }, { auto: 'true', standalone: true }, { auto: 1, standalone: 1 }, {}]) assert.strictEqual(ST.autoRun(v), false, JSON.stringify(v));
+  });
+
+  await test('shared data stays plain data: non-media files are dropped, odd meta fields become empty strings', async () => {
+    const c = fakeCaches(), w = worker(c.api);
+    const fd = new FormData(); fd.append('text', 'see attached');
+    fd.append('media', new File(['<script>alert(1)</script>'], 'page.html', { type: 'text/html' }));
+    fd.append('media', new File(['MZ'], 'setup.exe', { type: 'application/octet-stream' }));
+    fd.append('media', png());
+    const got = await ST.takeShare(c.api, idFrom(await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd }))), BASE);
+    assert.deepStrictEqual(got.files.map((f) => f.type), ['image/png']);
+    const inbox = await c.api.open(ST.INBOX), dir = BASE + 'share-inbox/odd/';
+    await inbox.put(dir + 'meta', new Response(JSON.stringify({ title: { toString: 1 }, text: ['a'], url: 42, at: Date.now(), auto: 'yes', files: [] })));
+    const odd = await ST.takeShare(c.api, 'odd', BASE);
+    assert.deepStrictEqual([odd.title, odd.text, odd.url, odd.auto], ['', '', '', false]);
   });
 
   await test('page side: an expired share is refused and deleted even if no newer share pruned it; pruneInbox clears leftovers', async () => {
     const c = fakeCaches(), w = worker(c.api);
     const fd = new FormData(); fd.append('text', 'left behind'); fd.append('media', png());
-    const id = idFrom(await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd })));
+    const id = idFrom(await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd })));
     const later = Date.now() + ST.MAX_AGE_MS + 1000;
     assert.strictEqual(await ST.takeShare(c.api, id, BASE, later), null);
     assert.strictEqual(c.caches.get(ST.INBOX).size, 0, 'meta and file deleted');
     const fd2 = new FormData(); fd2.append('text', 'also left'); fd2.append('media', png());
-    await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd2 }));
+    await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd2 }));
     assert.strictEqual(await ST.pruneInbox(c.api, Date.now()), 0, 'fresh shares are kept');
     assert.strictEqual(await ST.pruneInbox(c.api, later), 2);
     assert.strictEqual(c.caches.get(ST.INBOX).size, 0);
@@ -170,12 +195,12 @@ const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
   await test('stashes nobody opened are dropped after MAX_AGE_MS', async () => {
     const c = fakeCaches(), w = worker(c.api);
     const fd = new FormData(); fd.append('text', 'old');
-    const old = idFrom(await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd })));
+    const old = idFrom(await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd })));
     const realNow = Date.now;
     try {
       Date.now = () => realNow() + w.share.MAX_AGE_MS + 1000;
       const fd2 = new FormData(); fd2.append('text', 'new');
-      const fresh = idFrom(await w.fetchEvent(new Request(BASE + 'share-target/', { method: 'POST', body: fd2 })));
+      const fresh = idFrom(await w.fetchEvent(nav(BASE + 'share-target/', { method: 'POST', body: fd2 })));
       assert.strictEqual(await ST.takeShare(c.api, old, BASE), null);
       assert.strictEqual((await ST.takeShare(c.api, fresh, BASE)).text, 'new');
     } finally { Date.now = realNow; }

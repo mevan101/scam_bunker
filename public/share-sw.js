@@ -10,6 +10,8 @@
   const MAX_FILES = 4;
   const scopeUrl = () => new URL(self.registration ? self.registration.scope : './', self.location.href);
   const field = (v) => (typeof v === 'string' ? v : '').slice(0, 20000);
+  // Pictures and videos only: anything else shared with the app is dropped here, never stored.
+  const MEDIA = (f) => /^(image|video)\//.test(f.type || '') || (!f.type && /\.(jpe?g|png|gif|webp|heic|mp4|mov|m4v|webm|mkv)$/i.test(f.name || ''));
 
   function match(request) {
     if (request.method !== 'POST' && request.method !== 'GET') return false;
@@ -26,7 +28,7 @@
     }
     let form;
     try { form = await request.formData(); } catch (e) { return { title: '', text: '', url: '', files: [] }; }
-    const files = form.getAll('media').filter((f) => f && typeof f === 'object' && f.size > 0).slice(0, MAX_FILES);
+    const files = form.getAll('media').filter((f) => f && typeof f === 'object' && f.size > 0 && MEDIA(f)).slice(0, MAX_FILES);
     return { title: field(form.get('title')), text: field(form.get('text')), url: field(form.get('url')), files };
   }
 
@@ -52,10 +54,11 @@
       for (let i = 0; i < files.length; i++) {
         await cache.put(files[i].key, new Response(got.files[i], { headers: { 'content-type': files[i].type || 'application/octet-stream', 'x-shared-at': String(now) } }));
       }
-      // Only a POST that no other site sent (the Android share sheet sends no referrer) runs the check by itself.
+      // `auto` is a hint, not trust: only a top-level POST that no other site sent (the Android share sheet sends no
+      // referrer) may run the check by itself, and share-target.js also requires the installed app window.
       // A GET link or a form posted from another site only fills the box: anyone can make one of those.
       const ref = String(request.referrer || '');
-      const auto = request.method === 'POST' && !(/^https?:/i.test(ref) && new URL(ref).origin !== scope.origin);
+      const auto = request.method === 'POST' && request.mode === 'navigate' && !(/^https?:/i.test(ref) && new URL(ref).origin !== scope.origin);
       const meta = { title: got.title, text: got.text, url: got.url, files: files.map(({ key, name, type }) => ({ key, name, type })), at: now, auto };
       await cache.put(base + 'meta', new Response(JSON.stringify(meta), { headers: { 'content-type': 'application/json', 'x-shared-at': String(now) } }));
       return home('#shared=' + id);

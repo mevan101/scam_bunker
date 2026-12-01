@@ -52,8 +52,14 @@
     }
     await cache.delete(dir + 'meta');
     if (expired) return null;
-    return { title: meta.title || '', text: meta.text || '', url: meta.url || '', files, auto: meta.auto === true };
+    const str = (v) => (typeof v === 'string' ? v.slice(0, 20000) : '');
+    return { title: str(meta.title), text: str(meta.text), url: str(meta.url), files, auto: meta.auto === true };
   }
+
+  // A share runs the check by itself only when it came from the share sheet (`auto` from share-sw.js) AND opened the
+  // installed app window. A web page can post to ./share-target/ too, but it lands in a browser tab: there the shared
+  // words only fill the box, as plain text, and nothing is checked or saved until the person presses Check it.
+  const autoRun = ({ auto, standalone }) => auto === true && standalone === true;
 
   // Drop every share nobody opened in time (the app was closed mid-share), so nothing lingers on the device.
   async function pruneInbox(cachesApi, now = Date.now()) {
@@ -73,7 +79,7 @@
     return !!isStatic && !standalone && /Android/i.test(ua) && !/Firefox|FxiOS|; wv\)/i.test(ua);
   }
 
-  const api = { INBOX, MAX_AGE_MS, composeText, parseHash, takeShare, pruneInbox, shareHintWanted };
+  const api = { INBOX, MAX_AGE_MS, composeText, parseHash, takeShare, pruneInbox, autoRun, shareHintWanted };
   root.ScamBunkerShareTarget = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document === 'undefined' || !document.getElementById || !document.getElementById('s-form')) return;
@@ -93,6 +99,8 @@
     if (file && fi) { const dt = new DataTransfer(); dt.items.add(file); fi.files = dt.files; fi.dispatchEvent(new Event('change', { bubbles: true })); }
   }
 
+  const isStandalone = () => !!((root.matchMedia && ['standalone', 'fullscreen', 'minimal-ui'].some((m) => root.matchMedia(`(display-mode: ${m})`).matches)) || navigator.standalone);
+
   async function openShared(id) {
     if (id === 'empty' || id === 'failed') {
       fill('', null); $('#s-text').focus();
@@ -105,7 +113,7 @@
     const media = got.files.filter((f) => /^(image|video)\//.test(f.type) || /\.(jpe?g|png|gif|webp|heic|mp4|mov|m4v|webm|mkv)$/i.test(f.name));
     fill(composeText(got), media[0] || null);
     if (media.length > 1) toast(tx('share.one-picture', 'Only the first picture is checked. Share the others one at a time.'));
-    if (got.auto) $('#s-form').requestSubmit();
+    if (autoRun({ auto: got.auto, standalone: isStandalone() })) $('#s-form').requestSubmit();
     else { const go = $('#s-go'); go && go.focus(); }
   }
 
