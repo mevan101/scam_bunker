@@ -133,3 +133,16 @@ console.log('✓ decimal amounts and coordinate pairs kept; one-dot phone still 
 for (const leak of ['Call 1.2025550123 now', 'Call 020.7946012, 020.7946013']) assert(!/7946012|2025550123/.test(X.redactText(leak)), `dotted phone removed: ${X.redactText(leak)}`);
 assert.strictEqual(X.redactText('Send 0.01234567 BTC to -33.868820, 151.209290 now'), 'Send 0.01234567 BTC to -33.868820, 151.209290 now');
 console.log('✓ dotted country-code and comma-separated dotted phones removed');
+
+// Every remote AI path (public/ai.js, app.js, video.js) asks through this same dialog; only on-device providers skip it.
+assert.strictEqual(X.isRemote({ kind: 'local' }), false);
+assert.strictEqual(X.isRemote({ kind: 'cloud' }), true);
+assert.strictEqual(X.isRemote(null), true, 'an unknown provider counts as remote');
+assert(X.COPY['consent.title'].includes('{to}') && X.COPY['consent.body'].includes('Nothing is sent until you press Send'));
+const sentCase = {}; X.markSent(sentCase, 'Test Cloud'); assert.strictEqual(sentCase.sentTo, 'Test Cloud');
+console.log('✓ remote providers need consent; the dialog names who receives the case');
+
+for (const s of ['Phone:+44 7700 900123', 'Phone:07700900123', 'tel.:01712345678', 'WhatsApp: +8801712345678']) assert(!/\d{4}/.test(X.redactText(s)), `labelled phone removed: ${X.redactText(s)}`);
+assert.strictEqual(X.redactText('Meet at 9:41 or 10:30'), 'Meet at 9:41 or 10:30', 'times kept');
+assert(X.whatIsSent({ forensics: {} }, { photo: true }).includes(X.COPY['handoff.item.photoSent']), 'the dialog says when the photo itself is sent');
+console.log('✓ Phone:/Tel: labelled numbers removed; times kept; photo sending is listed');
