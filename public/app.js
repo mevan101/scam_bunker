@@ -200,7 +200,7 @@ How I want you to work:
       if (!old.length) continue;
       const hosts = new Set(old.map(i => String(i.key).slice(7))), seen = new Set();
       const urls = [p.url, ...(String(p.text || '').match(/https?:\/\/[^\s<>"']+/gi) || [])].filter(Boolean).map(u => u.replace(/[.,;:!?)\]]+$/, ''));
-      const pages = urls.map(pageKey).filter(k => k && hosts.has(k.split(/[/?]/)[0]) && !seen.has(k) && seen.add(k)).map(k => ({ type: 'page', key: `page:${k}`, label: `Page ${k}` }));
+      const pages = urls.map(pageKey).filter(k => k && hosts.has(k.split(/[/?]/)[0].replace(/^www\./, '')) && !seen.has(k) && seen.add(k)).map(k => ({ type: 'page', key: `page:${k}`, label: `Page ${k}` }));
       p.indicators = [...p.indicators.filter(i => !old.includes(i)), ...pages.filter(n => !p.indicators.some(i => i.key === n.key))];
       changed = true;
     }

@@ -161,7 +161,9 @@ test('cases saved before page keys are re-filed on their exact page', async ({ p
   await page.evaluate(() => localStorage.setItem('scambunker.cases', JSON.stringify([{ id: 'legacy1', at: '2026-01-01T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
     text: 'Photos: https://www.dropbox.com/s/old111/pics.zip.', indicators: [{ type: 'domain', key: 'domain:dropbox.com', label: 'dropbox.com' }] },
     { id: 'legacy2', at: '2026-01-02T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
-    text: 'Read this: https://www.archive.org/details/invented-x', indicators: [{ type: 'domain', key: 'domain:archive.org', label: 'archive.org' }] }])));
+    text: 'Read this: https://www.archive.org/details/invented-x', indicators: [{ type: 'domain', key: 'domain:archive.org', label: 'archive.org' }] },
+    { id: 'legacy3', at: '2026-01-03T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
+    text: 'Invoice: https://www.s3.amazonaws.com/invented-bucket/bill.html', indicators: [{ type: 'domain', key: 'domain:s3.amazonaws.com', label: 's3.amazonaws.com' }] }])));
   const off = page.locator('#panel-deduction .offender');
   await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/new222/other.zip');
   await expect(off).toHaveCount(0);
@@ -174,6 +176,9 @@ test('cases saved before page keys are re-filed on their exact page', async ({ p
   await expect(off.locator('.linkcard', { hasText: 'archive.org/details/invented-x' })).toContainText('1× before');
   await runText(page, 'Another one: https://www.archive.org/details/invented-y');
   await expect(off).toHaveCount(0);
+  // Older keys dropped www. even on bucket hosts; the saved bucket link is still re-filed on its exact object.
+  await runText(page, 'Invoice again: https://www.s3.amazonaws.com/invented-bucket/bill.html');
+  await expect(off.locator('.linkcard', { hasText: 'www.s3.amazonaws.com/invented-bucket/bill.html' })).toContainText('1× before');
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
