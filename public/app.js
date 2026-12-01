@@ -144,7 +144,7 @@ How I want you to work:
   }
 
   // The case file for the server agent team (/api/agent, /api/lead); imageData is the photo for the forensics agent.
-  const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: (() => { try { return c.forensics && c.forensics.segments ? DeduceForensics.summarize(c.forensics) : null; } catch { return null; } })(), page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
+  const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: (() => { if (!c.forensics) return null; if (!c.forensics.segments) { const { elaUrl, reverse, ...saved } = c.forensics; return saved; } try { return DeduceForensics.summarize(c.forensics); } catch { return null; } })(), page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
   async function serverTeam(c, caseData) {
     const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
     roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
