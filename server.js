@@ -104,7 +104,7 @@ function readBody(req, limit = 12 * 1024 * 1024) {
 
 function reqSignal(req, res) {
   const ac = new AbortController();
-  req.on('close', () => { if (!res.writableEnded) ac.abort(); });
+  res.on('close', () => { if (!res.writableEnded) ac.abort(); });
   return ac.signal;
 }
 
