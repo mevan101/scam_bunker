@@ -275,7 +275,8 @@
       redact = o.redact;
       needAsk.forEach(p => { if (p.needsConsent && typeof p.setConsented === 'function') p.setConsented(true); });
     }
-    const toSend = p => !remote(p) ? text : redact ? X?.redactText?.(text) : text;
+    const redactedIds = new Set(manual && redact ? needAsk.map(p => p.id) : []);
+    const toSend = p => (remote(p) || redactedIds.has(p.id)) ? (redact ? X?.redactText?.(text) : text) : text;
     if (classifyCtrl) { try { classifyCtrl.abort(); } catch { } }
     const ctrl = new AbortController();
     classifyCtrl = ctrl;
