@@ -398,7 +398,9 @@
         foot.appendChild(rst);
       }
       const a = c.ai;
-      if (a && a.running) {
+      if (SB.serverTeamRunning?.()) {
+        rst.innerHTML = `The agent team is working… <button type="button" class="link" data-server-team-cancel>Cancel</button>`;
+      } else if (a && a.running) {
         rst.innerHTML = `AI check: asking ${esc(a.asking || 'AI')}… <button type="button" class="link" data-ai-cancel>Cancel</button>`;
       } else if (a && a.cancelled) {
         rst.innerHTML = `AI check cancelled. Your result above is from the built-in checks. <button type="button" class="link" data-ai-classify>Try again</button>`;
@@ -429,6 +431,7 @@
   document.addEventListener('sb:lang', () => { syncSimplePrivacy(); });
   document.addEventListener('sb:handoff', () => { syncSimplePrivacy(); });
   document.addEventListener('sb:case-complete', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:team-change', () => { syncSimplePrivacy(); });
   document.addEventListener('sb:case', e => { showLayers(e.detail); syncSimplePrivacy(); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
   document.addEventListener('sb:case-open', () => { showLayers(SB.current || {}); syncSimplePrivacy(); });
 

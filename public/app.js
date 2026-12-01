@@ -163,6 +163,7 @@ How I want you to work:
     const ownCtrl = opts.signal ? null : new AbortController();
     const signal = opts.signal || ownCtrl.signal;
     if (ownCtrl) activeTeamCtrl = ownCtrl;
+    document.dispatchEvent(new CustomEvent('sb:team-change'));
     const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
     roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
     renderVerdict(c); renderAgents(c); $('#agents-count').textContent = '…';
@@ -185,6 +186,7 @@ How I want you to work:
       renderAll(c);
     } finally {
       if (ownCtrl && activeTeamCtrl === ownCtrl) activeTeamCtrl = null;
+      document.dispatchEvent(new CustomEvent('sb:team-change'));
     }
   }
 
@@ -526,7 +528,7 @@ How I want you to work:
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 
   // Public API for feature modules (public/*.js) — see CONTRIBUTING.md
-  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, server: () => server, isStatic: () => !!server.static };
+  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, serverTeamRunning: () => !!activeTeamCtrl, server: () => server, isStatic: () => !!server.static };
 
   init();
 })();

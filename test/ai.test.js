@@ -266,4 +266,13 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
     e => e.code === 'timeout' && /took too long/.test(e.message)
   );
   console.log('✓ Item 3: client chat() supports cancellation and plain timeout message');
+
+  // Regression: Simple mode shows a Cancel button when the automatic local agent team is running
+  const appSrc = fs.readFileSync(path.join(__dirname, '..', 'public/app.js'), 'utf8');
+  const aiSrc = fs.readFileSync(path.join(__dirname, '..', 'public/ai.js'), 'utf8');
+  assert.match(appSrc, /serverTeamRunning:\s*\(\)\s*=>\s*!!activeTeamCtrl/, 'app.js exposes serverTeamRunning');
+  assert.match(appSrc, /new CustomEvent\('sb:team-change'\)/, 'app.js notifies on serverTeam start/finish');
+  assert.match(aiSrc, /SB\.serverTeamRunning\?\.\(\)/, 'ai.js checks serverTeamRunning in Simple mode');
+  assert.match(aiSrc, /data-server-team-cancel/, 'ai.js renders Cancel button in Simple mode while serverTeam is running');
+  console.log('✓ Simple mode exposes Cancel for automatic local agent teams');
 })().catch(e => { console.error(e); process.exit(1); });
