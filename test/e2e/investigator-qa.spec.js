@@ -158,3 +158,24 @@ test('I-3 an identical image re-run keeps its provenance trace in the report, th
   const r = await page.evaluate(() => { const c = window.ScamBunker.current, row = window.ScamBunker.store.get('scambunker.cases', []).find(x => x.id === c.id); return { lines: (c.provenance?.reportLines || []).join('\n'), saved: !!row?.provenance, n: window.ScamBunker.store.get('scambunker.cases', []).length }; });
   expect(r.n).toBe(1); expect(r.saved).toBe(true); expect(r.lines).toContain('IMAGE PROVENANCE');
 });
+
+test('I-3 a carried-over trace also reaches the agent team verdict that replaces the local one', async ({ page }) => {
+  await openApp(page);
+  const file = { name: 'flood.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) };
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  await page.evaluate(() => {
+    const c = window.ScamBunker.current, list = window.ScamBunker.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
+    row.provenance = { items: [], claimed: { date: '2026-11-30', precision: 'day', basis: 'invented' }, verdict: { summary: 'Invented trace', contradictions: [], earliest: null } };
+    window.ScamBunker.store.set('scambunker.cases', list);
+  });
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  // Stand-in for the lead agent's verdict, which never saw the trace.
+  const r = await page.evaluate(() => {
+    const SB = window.ScamBunker, c = SB.current;
+    c.final = { ...c.local, observations: (c.local.observations || []).filter(o => !o.provenance), image_dating: null };
+    document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+    const row = SB.store.get('scambunker.cases', []).find(x => x.id === c.id);
+    return { live: (c.final.observations || []).filter(o => o.provenance).length, local: (c.local.observations || []).filter(o => o.provenance).length, dated: !!c.final.image_dating, saved: (row.final?.observations || []).filter(o => o.provenance).length, savedDated: !!row.final?.image_dating };
+  });
+  expect(r.live).toBe(r.local); expect(r.dated).toBe(true); expect(r.savedDated).toBe(true); expect(r.saved).toBe(r.live);
+});

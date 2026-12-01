@@ -513,7 +513,7 @@
   function persist(c) {
     const list = SB.store.get('scambunker.cases', []);
     const row = list.find(x => x.id === c.id); if (!row) return;
-    row.provenance = c.provenance; if (row.local && c.local) row.local = c.local;
+    row.provenance = c.provenance; if (row.local && c.local) row.local = c.local; if (c.final) row.final = c.final;
     SB.store.set('scambunker.cases', list);
   }
 
@@ -657,6 +657,8 @@
     addReasons(c, [{ key: 'reason.recycled', vars: { date: fmtDate(v.earliest.date).slice(0, 10), claimed: claimed.date }, text: `This picture was already online on ${fmtDate(v.earliest.date).slice(0, 10)}, before the event the post says it shows (${claimed.date}). It is probably an old photo being reused.`, weight: recycled.weight, source: v.earliest.source }]);
   }
   document.addEventListener('sb:case', e => sync(e.detail));
+  // The agent team's verdict replaces the local one after the trace was applied: feed the trace into it too.
+  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (c && c.final && c.provenance && c.provenance.verdict && SB.current === c) finish(c); });
   document.addEventListener('sb:mode', () => sync(SB.current));
   document.addEventListener('sb:provenance', e => simpleReasons(e.detail));
   document.addEventListener('click', e => {
