@@ -400,17 +400,17 @@
       plainBn: 'আপনি কোনো প্রতিযোগিতায় অংশ না নিলেও বলা হচ্ছে আপনি পুরস্কার জিতেছেন, আর তা পেতে কল, মেসেজ বা ক্লিক করতে হবে।',
       advice: 'dont_pay' }],
     ['Phishing', 35, /\b(share|send|forward|tell|give|read( out)?|reply with|text)\b( me| us)?[^.!?\n]{0,25}\b(otp|one[- ]time (pass)?code|verification code|security code|\d[- ]?digit (otp |verification |security )?(code|pin)|(the |that )?code (you|u) (just )?(received|got))\b|\b(sent|send|texted)( you)? (a|the|my) (code|otp|verification code)[^.!?\n]{0,30}\bby (mistake|accident)\b/i, 'Asks you to pass on a one-time code (OTP) sent to your phone', {
-      id: 'rw-share-code', signature: true, ask: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text)\b/i,
+      id: 'rw-share-code', signature: true, ask: true, rescan: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text)\b/i,
       plain: 'It asks you to pass on a one-time code sent to your phone. Anyone with that code can take over your account.',
       plainBn: 'আপনার ফোনে আসা ওটিপি বা কোড কাউকে দিতে বলা হচ্ছে। এই কোড পেলে যে কেউ আপনার অ্যাকাউন্ট দখল করতে পারে।',
       advice: 'dont_share_code' }],
-    ['Phishing', 35, /\b(send|share|forward|tell|give|text|reply with)\b( me| us)?[^.!?\n]{0,15}\b(your|ur|the)\s+(\d[- ]?digit\s+)?(m?pin( number| code)?|password|passcode)\b(?!\s*(reset|change|manager|hint|strength|policy))/i, 'Asks you to send your PIN or password', {
-      id: 'rw-share-pin', signature: true, ask: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i,
+    ['Phishing', 35, /\b(send|share|forward|tell|give|text|reply with)\b( me| us)?[^.!?\n]{0,15}\b(your|ur|the)\s+(\d[- ]?digit\s+)?(m?pin( number| code)?|password|passcode)\b(?![- ]*(protected|reset|change|manager|hint|strength|policy))/i, 'Asks you to send your PIN or password', {
+      id: 'rw-share-pin', signature: true, ask: true, rescan: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i,
       plain: 'It asks you to send your PIN or password. No real bank, wallet or company ever asks for it.',
       plainBn: 'আপনার পিন বা পাসওয়ার্ড পাঠাতে বলা হচ্ছে। কোনো আসল ব্যাংক, ওয়ালেট বা প্রতিষ্ঠান কখনো এটি চায় না।',
       advice: 'dont_share_code' }],
-    ['Advance-fee', 30, /\b(pay|send|transfer|deposit|wire)\b[^.!?\n]{0,40}\b(to|before (you|we|u) can|so (that )?(you|we|u) can|in order to)\s+(unlock|release|claim|receive|collect|redeem|get)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b|\b(to|before you can) (unlock|release|claim|receive|collect|redeem)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b[^.!?\n]{0,25}\b(pay|send|transfer|deposit|wire)\b[^.!?\n]{0,30}(\b(fee|charge|tax)\b|\d)/i, 'Asks you to pay first to unlock a prize, gift or funds', {
-      id: 'rw-fee-release', signature: true, ask: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
+    ['Advance-fee', 30, /(\bpay\b|\b(send|transfer|deposit|wire)\b[^.!?\n]{0,25}(\d|\b(money|fees?|charges?|tax|usd|usdt|dollars?|taka|tk|cash|payment)\b))[^.!?\n]{0,40}\b(to|before (you|we|u) can|so (that )?(you|we|u) can|in order to)\s+(unlock|release|claim|receive|collect|redeem|get)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b|\b(to|before you can) (unlock|release|claim|receive|collect|redeem)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b[^.!?\n]{0,25}\b(pay|send|transfer|deposit|wire)\b[^.!?\n]{0,30}(\b(fee|charge|tax)\b|\d)/i, 'Asks you to pay first to unlock a prize, gift or funds', {
+      id: 'rw-fee-release', signature: true, ask: true, rescan: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
       plain: 'It asks you to pay money first to unlock a prize, gift or funds. Real prizes and payouts never cost money to collect.',
       plainBn: 'পুরস্কার, উপহার বা টাকা পেতে আগে টাকা দিতে বলা হচ্ছে। আসল পুরস্কার পেতে কখনো টাকা লাগে না।',
       advice: 'dont_pay' }],
@@ -761,12 +761,20 @@
   const isBanglaOrBanglish = s => /[\u0980-\u09FF]/.test(s) || BANGLISH_WORD.test(s);
   const riskyLinkIn = s => (String(s).match(/\bhttps?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+/gi) || []).some(u => analyzeUrl(/^www\./i.test(u) ? 'http://' + u : u).risk > 0);
 
+  // First match whose `unless` guard does not apply; with `rescan`, a guarded match ("never share your PIN") does not hide a later real ask.
+  const ruleMatch = (re, o, s) => {
+    const blocked = x => o.unless && o.unless.test(sentenceAt(s, x.index, x[0].length, o.unlessScope));
+    let m = re.exec(s);
+    if (m && o.rescan && blocked(m)) { const g = new RegExp(re.source, re.flags.replace('g', '') + 'g'); let n, k = 0; g.lastIndex = m.index + 1; m = null; while (k++ < 20 && (n = g.exec(s))) { if (!blocked(n)) { m = n; break; } g.lastIndex = n.index + 1; } }
+    return m && !blocked(m) ? m : null;
+  };
+
   function analyze({ text = '', url = '' }) {
     const full = `${text}\n${url}`.normalize('NFC');
     const hits = [];
     for (const [cat, w, re, label, o = {}] of RULES) {
-      const m = re.exec(full);
-      if (!m || (o.unless && o.unless.test(sentenceAt(full, m.index, m[0].length, o.unlessScope))) || (o.unlessMessage && o.unlessMessage.test(full)) || (o.skipIf && hits.some(h => o.skipIf.includes(h.id)))) continue;
+      const m = ruleMatch(re, o, full);
+      if (!m || (o.unlessMessage && o.unlessMessage.test(full)) || (o.skipIf && hits.some(h => o.skipIf.includes(h.id)))) continue;
       const i = Math.max(0, m.index - 40);
       hits.push({ id: o.id, category: cat, weight: w, label: o.lang === 'bn' && !isBanglaOrBanglish(m[0]) ? label.replace(/ \(Bangla \/ Banglish\)$/, '').replace(/, Bangla \/ Banglish\)$/, ')') : label, excerpt: (i > 0 ? '…' : '') + full.slice(i, m.index + m[0].length + 40).replace(/\s+/g, ' ').trim() + '…', match: m[0], signature: !!o.signature, scheme: o.scheme, rail: !!o.rail, lang: o.lang, plain: o.plain, plainBn: o.plainBn, advice: o.advice });
     }
@@ -847,6 +855,6 @@
     return { reasons, actions, report };
   }
 
-  const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, plainBn: o.plainBn, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); const m = re.exec(t); return !!m && !(o.unless && o.unless.test(sentenceAt(t, m.index, m[0].length, o.unlessScope))) && !(o.unlessMessage && o.unlessMessage.test(t)); } }));
+  const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, plainBn: o.plainBn, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); return !!ruleMatch(re, o, t) && !(o.unlessMessage && o.unlessMessage.test(t)); } }));
   window.DeduceHeuristics = { analyze, analyzeUrl, SHORT_INPUT_WORDS, wordCount, PLATFORM_PLAYBOOK, RULES: RULE_INDEX, ADVICE, REPORTING, adviceFor, normalizePhone, walletCheck, eip55 };
 })();
