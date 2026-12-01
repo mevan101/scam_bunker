@@ -133,3 +133,28 @@ test('I-5 a reopened photo-only case re-runs on its saved findings; a new link d
   await completeCase(page, () => page.click('#go'));
   expect(await page.evaluate(() => window.ScamBunker.current.forensics || null)).toBeNull();
 });
+
+test('I-3 only identical content is merged: a different link path or a different long text is a new case', async ({ page }) => {
+  await openApp(page);
+  const run = async (text, url) => { await page.fill('#text', text); await page.fill('#url', url); await completeCase(page, () => page.click('#go')); };
+  await run('Invented notice: confirm your parcel.', 'https://example.test/Track?ID=AB12');
+  await run('Invented notice: confirm your parcel.', 'https://example.test/track?id=ab12');
+  const long = 'Invented long notice. '.repeat(200);
+  await run(long + 'Ending one.', ''); await run(long + 'Ending two.', '');
+  expect(await page.evaluate(() => window.ScamBunker.store.get('scambunker.cases', []).length)).toBe(4);
+});
+
+test('I-3 an identical image re-run keeps its provenance trace in the report, the verdict and the saved case', async ({ page }) => {
+  await openApp(page);
+  const file = { name: 'flood.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) };
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  // Stand-in for a finished trace: the verdict says the picture was online before the claimed date.
+  await page.evaluate(() => {
+    const c = window.ScamBunker.current, list = window.ScamBunker.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
+    row.provenance = { items: [], claimed: null, verdict: { summary: 'Invented trace summary', contradictions: [{ text: 'Recycled: online in 2019 (invented)', weight: 'moderate' }], earliest: null }, reportLines: ['', 'IMAGE PROVENANCE', 'Invented trace summary'] };
+    window.ScamBunker.store.set('scambunker.cases', list);
+  });
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  const r = await page.evaluate(() => { const c = window.ScamBunker.current, row = window.ScamBunker.store.get('scambunker.cases', []).find(x => x.id === c.id); return { lines: (c.provenance?.reportLines || []).join('\n'), saved: !!row?.provenance, n: window.ScamBunker.store.get('scambunker.cases', []).length }; });
+  expect(r.n).toBe(1); expect(r.saved).toBe(true); expect(r.lines).toContain('IMAGE PROVENANCE');
+});
