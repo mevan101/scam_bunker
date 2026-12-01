@@ -151,26 +151,41 @@ How I want you to work:
 
   // The case file for the server agent team (/api/agent, /api/lead); imageData is the photo for the forensics agent.
   const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: (() => { if (!c.forensics) return null; if (!c.forensics.segments) { const { elaUrl, reverse, ...saved } = c.forensics; return saved; } try { return DeduceForensics.summarize(c.forensics); } catch { return null; } })(), page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
+  let activeTeamCtrl = null;
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-server-team-cancel]') && activeTeamCtrl) {
+      e.preventDefault();
+      try { activeTeamCtrl.abort(); } catch { }
+      toast('Agent team cancelled. Your result above is from the built-in checks.');
+    }
+  });
   async function serverTeam(c, caseData, opts = {}) {
-    const signal = opts.signal;
+    const ownCtrl = opts.signal ? null : new AbortController();
+    const signal = opts.signal || ownCtrl.signal;
+    if (ownCtrl) activeTeamCtrl = ownCtrl;
     const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
     roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
-    renderAgents(c); $('#agents-count').textContent = '…';
-    const reports = await Promise.all(roster.map(async a => {
-      try { const r = await post('/api/agent', { agent: a, case: caseData }, { timeoutMs: 95000, signal }); c.agents[a] = { status: 'done', report: String(r.report ?? '') }; renderAgents(c); return r; }
-      catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
-    }));
-    if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; renderAll(c); return; }
-    c.agents.lead = { status: 'run' }; renderAgents(c);
+    renderVerdict(c); renderAgents(c); $('#agents-count').textContent = '…';
     try {
-      const { imageData, ...leanCase } = caseData;
-      const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) }, { timeoutMs: 95000, signal });
-      // Model output is untrusted: only a real verdict replaces the saved one, kept as plain data (ScamBunkerAI.leadVerdict).
-      const v = window.ScamBunkerAI?.leadVerdict(r.verdict, (c.local || {}).risk);
-      if (v) { c.final = v; c.agents.lead = { status: 'done', report: String(v.deduction ?? '') }; }
-      else c.agents.lead = { status: 'done', report: String(r.raw ?? '') };
-    } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
-    renderAll(c);
+      const reports = await Promise.all(roster.map(async a => {
+        try { const r = await post('/api/agent', { agent: a, case: caseData }, { timeoutMs: 95000, signal }); c.agents[a] = { status: 'done', report: String(r.report ?? '') }; renderAgents(c); return r; }
+        catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
+      }));
+      if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; renderAll(c); return; }
+      c.agents.lead = { status: 'run' }; renderAgents(c);
+      try {
+        const { imageData, ...leanCase } = caseData;
+        const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) }, { timeoutMs: 95000, signal });
+        if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; renderAll(c); return; }
+        // Model output is untrusted: only a real verdict replaces the saved one, kept as plain data (ScamBunkerAI.leadVerdict).
+        const v = window.ScamBunkerAI?.leadVerdict(r.verdict, (c.local || {}).risk);
+        if (v) { c.final = v; c.agents.lead = { status: 'done', report: String(v.deduction ?? '') }; }
+        else c.agents.lead = { status: 'done', report: String(r.raw ?? '') };
+      } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
+      renderAll(c);
+    } finally {
+      if (ownCtrl && activeTeamCtrl === ownCtrl) activeTeamCtrl = null;
+    }
   }
 
   async function post(path, body, opts = {}) {
@@ -357,7 +372,9 @@ How I want you to work:
     $('#v-title').textContent = v.verdict || 'Analysing…';
     $('#v-headline').textContent = v.headline || '';
     const agentsRunning = Object.entries(c.agents || {}).some(([k, a]) => k !== 'heuristics' && k !== 'metadata' && a && a.status === 'run');
-    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : agentsRunning ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
+    if (c.final) $('#v-source').textContent = `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports`;
+    else if (agentsRunning) $('#v-source').innerHTML = `Preliminary · local engines, agents deliberating…${activeTeamCtrl ? ' <button type="button" class="link" data-server-team-cancel>Cancel</button>' : ''}`;
+    else $('#v-source').textContent = 'Local engines · press “Investigate with Claude” for the agent team';
     const tags = [v.estimative, v.category, !v.estimative && v.confidence != null && `signal strength ${v.confidence}%`, c.platform, c.forensics && `AI: ${(v.ai_involvement || {}).assessment || c.forensics.ai.verdict}`].filter(Boolean);
     $('#v-tags').innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const risk = +v.risk || 0; $('#g-val').textContent = risk; $('#g-fg').style.strokeDashoffset = 314 - 314 * risk / 100;
