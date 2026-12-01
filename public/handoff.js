@@ -197,10 +197,10 @@
         const p = prompt;
         let copied = false; try { await navigator.clipboard.writeText(p); copied = true; } catch { }
         window.open(claudeUrl(p), '_blank', 'noopener');
-        markSent(kase);
         const img = !!kase?.forensics, short = p.length < URL_LIMIT;
+        if (short) markSent(kase);
         root.ScamBunker?.toast?.(t(short ? (img ? 'handoff.sentToastImage' : 'handoff.sentToast') : copied ? (img ? 'handoff.copiedToastImage' : 'handoff.copiedToast') : 'handoff.blockedToast'));
-        document.dispatchEvent(new CustomEvent('sb:handoff', { detail: { case: kase, to: 'claude.ai' } }));
+        document.dispatchEvent(new CustomEvent('sb:handoff', { detail: { case: kase, to: 'claude.ai', sent: short } }));
         done(true);
       };
       const onCancel = () => done(false);

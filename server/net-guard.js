@@ -6,17 +6,91 @@ const http = require('http');
 const https = require('https');
 const zlib = require('zlib');
 
-function isPrivateIp(ip) {
-  if (net.isIPv4(ip)) {
-    const [a, b] = ip.split('.').map(Number);
-    return a === 0 || a === 10 || a === 127 || (a === 100 && b >= 64 && b <= 127) || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 198 && (b === 18 || b === 19)) || a >= 224;
+function parseIPv6(ip) {
+  let s = String(ip || '').trim().toLowerCase();
+  if (s.startsWith('[') && s.endsWith(']')) s = s.slice(1, -1);
+  const pct = s.indexOf('%');
+  if (pct !== -1) s = s.slice(0, pct);
+  if (!net.isIPv6(s)) return null;
+  // Convert trailing embedded IPv4 (e.g. ::ffff:127.0.0.1, ::127.0.0.1, 64:ff9b::192.0.2.1) into two 16-bit hex groups.
+  const lastColon = s.lastIndexOf(':');
+  if (lastColon !== -1 && s.includes('.')) {
+    const v4 = s.slice(lastColon + 1);
+    if (!net.isIPv4(v4)) return null;
+    const [a, b, c, d] = v4.split('.').map(Number);
+    s = `${s.slice(0, lastColon)}:${((a << 8) | b).toString(16)}:${((c << 8) | d).toString(16)}`;
   }
-  const v = ip.toLowerCase();
-  const mapped = /^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(v); // ::ffff:7f00:1 is how URL() normalises ::ffff:127.0.0.1
-  if (mapped) { const hi = parseInt(mapped[1], 16), lo = parseInt(mapped[2], 16); return isPrivateIp(`${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`); }
-  if (v.startsWith('::ffff:')) return isPrivateIp(v.slice(7));
-  return v === '::' || v === '::1' || v.startsWith('fc') || v.startsWith('fd') || v.startsWith('fe80');
+  const halves = s.split('::');
+  if (halves.length > 2) return null;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const fill = halves.length === 2 ? 8 - left.length - right.length : 0;
+  if (fill < 0 || (halves.length === 1 && left.length !== 8)) return null;
+  const parts = [...left, ...Array(fill).fill('0'), ...right];
+  if (parts.length !== 8) return null;
+  const groups = parts.map(h => parseInt(h, 16));
+  return groups.every(n => Number.isInteger(n) && n >= 0 && n <= 0xffff) ? groups : null;
+}
+
+const v4FromGroups = (hi, lo) => `${hi >> 8}.${hi & 255}.${lo >> 8}.${lo & 255}`;
+
+// Blocks all IANA Special-Purpose Address Registry ranges (IPv4 RFC 6890 + updates, IPv6 RFC 6890 + updates),
+// plus embedded private/reserved IPv4 inside IPv4-mapped (::ffff:0:0/96), NAT64 (64:ff9b::/96), and 6to4 (2002::/16).
+function isPrivateIp(ip) {
+  const raw = String(ip || '').trim().replace(/^\[|\]$/g, '');
+  if (net.isIPv4(raw)) {
+    const [a, b, c] = raw.split('.').map(Number);
+    return (
+      a === 0 ||                                // 0.0.0.0/8       "This network"
+      a === 10 ||                               // 10.0.0.0/8      Private-Use
+      (a === 100 && b >= 64 && b <= 127) ||     // 100.64.0.0/10   Shared Address Space (CGNAT)
+      a === 127 ||                              // 127.0.0.0/8     Loopback
+      (a === 169 && b === 254) ||               // 169.254.0.0/16  Link-Local / cloud metadata
+      (a === 172 && b >= 16 && b <= 31) ||      // 172.16.0.0/12   Private-Use
+      (a === 192 && b === 0 && c === 0) ||      // 192.0.0.0/24    IETF Protocol Assignments
+      (a === 192 && b === 0 && c === 2) ||      // 192.0.2.0/24    Documentation (TEST-NET-1)
+      (a === 192 && b === 88 && c === 99) ||    // 192.88.99.0/24  Deprecated 6to4 Relay Anycast
+      (a === 192 && b === 168) ||               // 192.168.0.0/16  Private-Use
+      (a === 198 && (b === 18 || b === 19)) ||  // 198.18.0.0/15   Benchmarking
+      (a === 198 && b === 51 && c === 100) ||   // 198.51.100.0/24 Documentation (TEST-NET-2)
+      (a === 203 && b === 0 && c === 113) ||    // 203.0.113.0/24  Documentation (TEST-NET-3)
+      a >= 224                                  // 224.0.0.0/4 Multicast + 240.0.0.0/4 Reserved + 255.255.255.255 Broadcast
+    );
+  }
+  const g = parseIPv6(raw);
+  if (!g) return true; // fail closed on unparseable address
+  const [g0, g1, g2, g3, g4, g5, g6, g7] = g;
+  // ::/96 — Unspecified (::), Loopback (::1), and deprecated IPv4-compatible (::a.b.c.d / ::7f00:1)
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return true;
+  // ::ffff:0:0/96 — IPv4-mapped IPv6: check embedded IPv4
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0xffff) return isPrivateIp(v4FromGroups(g6, g7));
+  // ::ffff:0:0:0/96 — IPv4-translated (RFC 2765)
+  if (g0 === 0 && g1 === 0 && g2 === 0 && g3 === 0 && g4 === 0xffff && g5 === 0) return true;
+  // 64:ff9b::/96 — NAT64 Well-Known Prefix: check embedded IPv4
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0 && g3 === 0 && g4 === 0 && g5 === 0) return isPrivateIp(v4FromGroups(g6, g7));
+  // 64:ff9b:1::/48 — NAT64 Local-Use (RFC 8215)
+  if (g0 === 0x0064 && g1 === 0xff9b && g2 === 0x0001) return true;
+  // 100::/64 — Discard-Only (RFC 6666)
+  if (g0 === 0x0100 && g1 === 0 && g2 === 0 && g3 === 0) return true;
+  // 2001::/23 — IETF Protocol Assignments (Teredo 2001::/32, Benchmarking 2001:2::/48, ORCHID/ORCHIDv2, etc.)
+  if (g0 === 0x2001 && (g1 & 0xfe00) === 0) return true;
+  // 2001:db8::/32 — Documentation (RFC 3849)
+  if (g0 === 0x2001 && g1 === 0x0db8) return true;
+  // 2002::/16 — 6to4 (RFC 3056): check embedded IPv4 in g1:g2
+  if (g0 === 0x2002) return isPrivateIp(v4FromGroups(g1, g2));
+  // 3fff::/20 — Documentation (RFC 9637)
+  if (g0 === 0x3fff && g1 < 0x1000) return true;
+  // 5f00::/16 — SRv6 SIDs (RFC 9602)
+  if (g0 === 0x5f00) return true;
+  // fc00::/7 — Unique-Local (ULA, RFC 4193)
+  if ((g0 & 0xfe00) === 0xfc00) return true;
+  // fe80::/10 — Link-Local Unicast (RFC 4291)
+  if ((g0 & 0xffc0) === 0xfe80) return true;
+  // fec0::/10 — Deprecated Site-Local (RFC 3879)
+  if ((g0 & 0xffc0) === 0xfec0) return true;
+  // ff00::/8 — Multicast (RFC 4291)
+  if ((g0 & 0xff00) === 0xff00) return true;
+  return false;
 }
 
 function httpError(status, message, code) { const e = new Error(message); e.status = status; if (code) e.code = code; return e; }
