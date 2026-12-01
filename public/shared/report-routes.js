@@ -107,7 +107,7 @@
   // TRX after a non-taka amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID: #9AB12CD", "Trx: _9AB12CD_"; a bare "- Ref123456" is not a label). An ID has a
   // letter right before a digit, so "100USD", "no risk" and "#1 offer" do not count as one.
   const TRX = /\d\s*:?\s*trx(?![a-z])(?!\s*(?:id\b|no\b|#|:)[\s:#.\-]*(?:(?:id|no)\b[\s:#.\-]*)?[_*`]*(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}(?![a-z0-9]))/gi;
-  const TAKA_BEFORE = /(?:\btk|৳|\bbdt|\btaka)\.?[ \t]*[\d,.]*$/i;
+  const TAKA_BEFORE = /(?:\btk|৳|\bbdt|\btaka)\.?[^\S\r\n]*[\d,.]*$/i;
   function trxCoin(t) {
     for (const m of t.matchAll(TRX)) if (!TAKA_BEFORE.test(t.slice(Math.max(0, m.index - 24), m.index + 1))) return true;
     return false;
