@@ -121,6 +121,9 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     assert.strictEqual(K.savedIndicators({}, ind, [page], false).indicators.length, 2, 'kept when feeds did not raise the verdict');
     const wwwOnly = K.savedIndicators({}, [{ type: 'domain', key: 'domain:parcel-fee.example', label: 'parcel-fee.example' }], [{ host: 'parcel-fee.example', level: 'page' }, { host: 'www.parcel-fee.example', level: 'domain' }], true);
     assert.strictEqual(wwwOnly.indicators.length, 0, 'a www-only listing does not cover a page-only hit on the bare domain');
+    const sub = K.savedIndicators({}, [{ type: 'domain', key: 'domain:login.parcel-fee.example' }, { type: 'domain', key: 'domain:parcel-fee.example' }],
+      [{ host: 'parcel-fee.example', level: 'domain' }, { host: 'login.parcel-fee.example', level: 'page' }], true);
+    assert.deepStrictEqual(sub.indicators.map(i => i.key), ['domain:parcel-fee.example'], 'a parent listing does not cover a page-only hit on a subdomain');
   });
 
   await t('page-level and domain-level listings are graded and worded separately', () => {
