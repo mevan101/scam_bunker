@@ -64,11 +64,12 @@
 
   // Identity of a case's content: the same normalised text, link and attachment hash is the same case, run again (I-3).
   // Saved cases carry `fp`; older saves are fingerprinted from what they kept (text excerpt, link, image hash).
+  // Only the scheme and host are case-insensitive; path and query keep their case.
+  const normUrl = u => { u = String(u || '').trim(); try { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname.replace(/\/+$/, '')}${x.search}`; } catch { return u.replace(/\/+$/, ''); } };
   function fingerprint(c) {
     if (!c) return '';
     if (c.fp) return c.fp;
-    const s = [String(c.text || '').slice(0, 4000).normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(),
-      String(c.url || '').trim().toLowerCase().replace(/\/+$/, ''), (c.forensics && c.forensics.sha256) || (c.video && c.video.sha256) || ''].join('\u0001');
+    const s = [String(c.text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(), normUrl(c.url), (c.forensics && c.forensics.sha256) || (c.video && c.video.sha256) || ''].join('\u0001');
     return s.replace(/\u0001/g, '') ? fnv1a(s).toString(16) + '-' + s.length.toString(16) : '';
   }
   const sameContent = (a, b) => { const x = fingerprint(a); return !!x && x === fingerprint(b); };

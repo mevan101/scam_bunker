@@ -55,6 +55,10 @@ t('I-3: identical content has one fingerprint; a re-run is never "similar" to it
   const c = { id: 'c', at: '2026-01-03T00:00:00Z', text: body + ' Reply STOP to opt out.' };
   assert.strictEqual(S.findSimilar(c, [a, b]).length, 2, 'a different message with the same script still matches');
   assert(!S.sameContent({ text: body, forensics: { sha256: 'aa' } }, { text: body, forensics: { sha256: 'bb' } }), 'different attachments are different cases');
+  assert(!S.sameContent({ url: 'https://example.test/Pay?ID=A' }, { url: 'https://example.test/pay?id=a' }), 'path and query keep their case');
+  assert(S.sameContent({ url: 'HTTPS://Example.TEST/pay/' }, { url: 'https://example.test/pay' }), 'scheme, host and a trailing slash do not');
+  const long = 'x'.repeat(4000);
+  assert(!S.sameContent({ text: long + ' first ending' }, { text: long + ' other ending' }), 'text after 4,000 characters still counts');
 });
 
 // ---------- I-4 Bangla / Banglish claims, I-13 not-claims ----------
