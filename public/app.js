@@ -185,7 +185,8 @@ How I want you to work:
   const ITEM_PARAM = /^(id|.*id|v|p|sourcedoc)$/i;
   function pageKey(raw) {
     try {
-      const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), host = u.hostname.toLowerCase().replace(/^www\./, ''), p = u.pathname.replace(/\/+$/, '');
+      // On bucket hosts www. names a bucket (www.s3.amazonaws.com), not an alias, so it stays.
+      const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), h0 = u.hostname.toLowerCase(), host = /\.(amazonaws|googleapis)\.com$/.test(h0) ? h0 : h0.replace(/^www\./, ''), p = u.pathname.replace(/\/+$/, '');
       const keep = k => !NOT_PAGE_PARAM.test(k) && !(k === 'app' && /(^|\.)youtube\.com$/.test(host));
       const q = new URLSearchParams([...u.searchParams].filter(([k]) => keep(k)).sort()).toString();
       return p || [...new URLSearchParams(q).keys()].some(k => ITEM_PARAM.test(k)) ? host + p + (q ? '?' + q : '') : '';

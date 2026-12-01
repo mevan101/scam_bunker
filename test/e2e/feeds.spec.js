@@ -149,6 +149,10 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   await runText(page, 'The form: https://script.google.com/macros/s/INVENTED/exec?app=pay');
   await runText(page, 'The form: https://script.google.com/macros/s/INVENTED/exec?app=news');
   await expect(off).toHaveCount(0);
+  // www.s3.amazonaws.com is the bucket "www", so it is not the same object as the path-style URL with the same path.
+  await runText(page, 'Invoice: https://s3.amazonaws.com/invented-bucket/invoice.html');
+  await runText(page, 'Invoice: https://www.s3.amazonaws.com/invented-bucket/invoice.html');
+  await expect(off).toHaveCount(0);
 });
 
 test('cases saved before page keys are re-filed on their exact page', async ({ page }, info) => {
