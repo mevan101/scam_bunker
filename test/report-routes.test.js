@@ -151,6 +151,8 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     'Open a Binance account and send 2000 tk via bKash to activate.',
     'বিকাশ গ্রাহক: ক্রিপ্টো বিনিয়োগে দৈনিক লাভ, বিকাশে ফি পাঠান।',
     'Rocket users, buy 0.01BTC now',
+    'বিকাশ গ্রাহক: আজই বিটক\u09dfেন কিনুন',
+    'বিকাশ গ্রাহক: আজই বিটক\u09af\u09bcেন কিনুন',
   ];
   for (const text of pitches) {
     const c = { text, heuristics: none };
@@ -169,7 +171,7 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
   const wallet = { text: 'Send 2000 tk to 01700000000', heuristics: { hits: [], entities: { wallets: [{ chain: 'TRON' }] } } };
   assert.strictEqual(R.railOf(wallet), 'crypto', 'a wallet address in the text is a crypto payment');
   assert.strictEqual(R.railOf({ text: 'Send the fee by Rocket\nToken number: 4821', heuristics: none }), 'mobile-money', 'no crypto word: Rocket is still the wallet');
-  for (const text of ['Your bKash PIN expires today, send it to keep your account', 'Pay the 500 tk fee by Nagad to get the job', 'Get a free bKash bonus on Ethernet bills']) assert.strictEqual(R.railOf({ text, heuristics: none }), 'mobile-money', 'not crypto: ' + text);
+  for (const text of ['Your bKash PIN expires today, send it to keep your account', 'Pay the 500 tk fee by Nagad to get the job', 'Get a free bKash bonus on Ethernet bills', 'You received Tk 5000 from bKash. Trx # 8F3K2LQ9. Send it back to 01700000000', 'bKash TRX ID: 9AB12CD']) assert.strictEqual(R.railOf({ text, heuristics: none }), 'mobile-money', 'not crypto: ' + text);
 });
 
 for (const [s, n, e] of results) console.log(`${s} ${n}${e ? '\n    ' + e.message : ''}`);
