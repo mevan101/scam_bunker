@@ -43,7 +43,7 @@ async function detectProvider() {
       const models = ((await r.json()).models || []).map(x => x.name);
       if (models.length) {
         const pref = process.env.OLLAMA_MODEL || models.find(n => /vision|llava|gemma3|qwen2\.5vl|minicpm-v|llama4/i.test(n)) || models[0];
-        Object.assign(provider, { kind: 'openai', label: `Ollama (${pref})`, base: `${OLLAMA_URL}/v1`, key: 'ollama',
+        Object.assign(provider, { kind: 'openai', label: `Ollama (${pref})`, base: `${OLLAMA_URL}/v1`, key: 'ollama', local: /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(OLLAMA_URL).hostname),
           leadModel: pref, agentModel: pref, vision: /vision|llava|gemma3|vl|minicpm-v|llama4/i.test(pref) });
       }
     } catch { /* no local Ollama */ }
@@ -230,7 +230,7 @@ const server = http.createServer(async (req, res) => {
       devClients.add(res); req.on('close', () => devClients.delete(res));
       return;
     }
-    if (u.pathname === '/api/status') return send(res, 200, { ai: provider.kind !== 'none', provider: provider.label, vision: provider.vision, firecrawl: !!FIRECRAWL_KEY, reverseSearch: provenance.reverseAvailable(), leadModel: provider.leadModel, agentModel: provider.agentModel, agents: Object.entries(AGENTS).map(([id, a]) => ({ id, name: a.name })) });
+    if (u.pathname === '/api/status') return send(res, 200, { ai: provider.kind !== 'none', local: !!provider.local, provider: provider.label, vision: provider.vision, firecrawl: !!FIRECRAWL_KEY, reverseSearch: provenance.reverseAvailable(), leadModel: provider.leadModel, agentModel: provider.agentModel, agents: Object.entries(AGENTS).map(([id, a]) => ({ id, name: a.name })) });
     if (req.method === 'POST' && u.pathname === '/api/agent') return await handleAgent(req, res);
     if (req.method === 'POST' && u.pathname === '/api/lead') return await handleLead(req, res);
     if (req.method === 'POST' && u.pathname === '/api/prompt') return await handlePrompt(req, res);
@@ -260,4 +260,5 @@ detectProvider().then(() => server.listen(PORT, HOST, () => {
   console.log(`  Agent team: ${provider.kind === 'none' ? 'off: install Ollama, or set ANTHROPIC_API_KEY / LLM_BASE_URL (claude.ai handoff still works)' : provider.label + (provider.vision ? ' · vision' : '')}`);
   if (DEV) console.log('  Dev mode: live reload on — edit files under public/ and the page refreshes itself');
   console.log(`  Firecrawl: ${FIRECRAWL_KEY ? 'ON' : 'off (optional)'}`);
+  if (process.env.TELEGRAM_BOT_TOKEN) require('./bots/telegram').start(); // optional Telegram checker (outbound long polling only)
 }));

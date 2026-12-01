@@ -89,6 +89,24 @@ Open **Investigator profile** and describe who you are, what you investigate and
 
 Images are parsed **in your browser**. Nothing leaves your machine unless you choose to. With Ollama, nothing ever leaves it. With a cloud provider or the claude.ai handoff, the extracted findings (and, for vision models, a downscaled copy of the image) go to that provider. Case history lives in your browser's localStorage.
 
+## Run your own Telegram checker
+
+People can forward a suspicious message (or paste its text or link) to a Telegram bot and get the same plain answer as the website: the verdict, the top three reasons, what to do now and where to report it in their country, in English or Bangla. The bot lives in `bots/telegram/`, has no dependencies and runs the site's own engine (`public/scam.js` and the Simple-mode wording in `public/shared/plain-words.js`).
+
+1. In Telegram, open **@BotFather**, send `/newbot` and copy the token it gives you.
+2. Put it in `.env` (never commit it): `TELEGRAM_BOT_TOKEN=123456:ABC...`
+3. Run `npm start` (the app and the bot together) or `npm run telegram` (the bot alone). The log says `Telegram checker: on as @your_bot`.
+
+Optional settings in `.env`: `SB_PUBLIC_URL` (the app link in replies, default the GitHub Pages site) and `TELEGRAM_DEFAULT_COUNTRY` (`BD`, `IN`, `UK`, `US` or `EU`: reporting routes when a user's Telegram language doesn't say the country).
+
+- **No webhook, no open port.** The bot uses long polling (`getUpdates`): it only makes outbound HTTPS requests to `api.telegram.org`, so it works behind a home router and the local server keeps refusing outside requests.
+- **Privacy.** Messages are checked in memory and forgotten. Nothing is written to disk, nothing is sent anywhere except the reply to Telegram, links in messages are never opened, and the logs contain counts only, never text, names or chat ids. Telegram and the computer running the bot can see what people send; `/start` says so and asks people never to send PINs, OTPs or passwords. Photos and files are not downloaded: the bot points to the app, which checks them on the phone.
+- **Language.** Bangla when the user's Telegram language is Bangla, or when they write in Bangla; English otherwise.
+- **Commands.** `/start` and `/privacy` (privacy notice), `/help`, `/report [country]` (official reporting routes), `/check` (in groups, as a reply to the message to check; mentioning the bot in a reply works too).
+- **Rate limit.** 20 messages a minute per chat (per person in groups), 600 replies a minute in total. Extra messages get one "please wait" and are then ignored.
+
+To keep it running, use any always-on computer: a Raspberry Pi, a small VM, or `systemd`/`pm2` on a server. Run only one copy per token; Telegram allows one long-poll at a time.
+
 ## Architecture
 
 ```

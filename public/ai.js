@@ -96,7 +96,27 @@
   const autoAllowed = c => !!c && (!c.intake || AUTO_INTAKES.includes(c.intake.adapter));
   const caseText = c => [c?.text || '', c?.url ? `Link: ${c.url}` : ''].filter(Boolean).join('\n').trim();
 
-  root.ScamBunkerAI = { createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
+  // A lead model's reply is untrusted (a fetched page can steer it), so it is kept as plain JSON data only: strings,
+  // numbers, booleans, arrays and plain objects without prototype keys; risk and confidence become numbers 0-100.
+  function plainData(x, depth = 0) {
+    if (typeof x === 'string') return x.slice(0, 4000);
+    if (typeof x === 'number') return Number.isFinite(x) ? x : null;
+    if (typeof x === 'boolean' || x === null) return x;
+    if (depth > 4 || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return x.slice(0, 50).map(v => plainData(v, depth + 1));
+    const o = {};
+    for (const [k, v] of Object.entries(x).slice(0, 60)) if (!['__proto__', 'constructor', 'prototype'].includes(k)) o[k] = plainData(v, depth + 1);
+    return o;
+  }
+  const pct = (x, d) => { const n = typeof x === 'number' || (typeof x === 'string' && x.trim()) ? Number(x) : NaN; return Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : d; };
+  function leadVerdict(raw, fallbackRisk) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw) || typeof raw.verdict !== 'string' || !raw.verdict.trim()) return null;
+    const v = plainData(raw);
+    return { ...v, verdict: v.verdict.trim().slice(0, 80), risk: pct(raw.risk, pct(fallbackRisk, 0)), confidence: pct(raw.confidence, undefined),
+      observations: Array.isArray(v.observations) ? v.observations.filter(o => o && typeof o === 'object' && !Array.isArray(o)) : [] };
+  }
+
+  root.ScamBunkerAI = { leadVerdict, createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
   const SB = root.ScamBunker;
   if (typeof document === 'undefined' || !SB) return; // tests / no app
 
@@ -109,14 +129,33 @@
   const register = p => { const id = reg.register(p); document.dispatchEvent(new CustomEvent('sb:ai-change')); return id; };
   const unregister = id => { const r = reg.unregister(id); document.dispatchEvent(new CustomEvent('sb:ai-change')); return r; };
 
+  // ---------- Consent before case content goes to a remote provider ----------
+  // The same dialog and redaction as the claude.ai handoff (public/handoff.js). Only on-device / this-computer
+  // providers (kind 'local') skip it. Without the dialog nothing is sent.
+  const remote = p => !p || (typeof p.isLocal === 'function' ? !p.isLocal() : p.kind !== 'local');
+  const HO = () => root.ScamBunkerHandoff;
+  async function askToSend(c, p, build, extra, photo) {
+    if (!remote(p)) return { redact: false };
+    const X = HO(); if (!X || !X.consent) throw new Error('Could not open the send dialog, so nothing was sent.');
+    const o = await X.consent({ case: c, to: p.label, build, extra, photo });
+    if (!o) throw new Error(X.COPY['consent.cancelled']);
+    return o;
+  }
+
   // ---------- Classify a case ----------
+  // Automatic checks go only to providers the person turned on in AI settings (which says what is sent), and remote
+  // ones get the text with phone numbers, emails and names removed. "Check it with AI" asks first.
   async function classifyCase(c, { manual = false } = {}) {
     const text = caseText(c); if (!text) return null;
     if (!manual && !autoAllowed(c)) { c.ai = { ...(c.ai || {}), held: true, layers: [], errors: [] }; showLayers(c); return null; }
     const ps = (await reg.available('classify')).slice(0, 3); if (!ps.length) return null;
     await weightsReady;
+    const X = HO(), far = ps.filter(remote);
+    let redact = true;
+    if (manual && far.length) redact = (await askToSend(c, { label: far.map(p => p.label).join(', ') }, async o => o.redact ? X.redactText(text) : text)).redact;
+    const toSend = p => !remote(p) ? text : redact ? X?.redactText?.(text) : text;
     c.ai = { running: true, held: false, layers: [], errors: [] }; showLayers(c);
-    const res = await Promise.allSettled(ps.map(p => p.classify(text, { lang: c.heuristics?.lang })));
+    const res = await Promise.allSettled(ps.map(p => { const t = toSend(p); return t ? p.classify(t, { lang: c.heuristics?.lang }) : Promise.reject(new Error('Not sent: the privacy filter did not load.')); }));
     const layers = [], errors = [];
     res.forEach((r, i) => {
       const p = ps[i], model = typeof p.model === 'function' ? p.model() : p.model || r.value?.model || '';
@@ -149,7 +188,7 @@
     const rows = [`Rules: ${a.rules}/100`, ...a.layers.map(l => { const b = band(l, weights); return `${esc(who(l))} (${esc(where(l))}): ${b.band === 'none' ? 'no clear signs' : `${b.band} signs`} (${b.calibrated ? 'calibrated band' : `uncalibrated model score ${l.scam.toFixed(2)}`})`; })];
     box.innerHTML = `<b>AI check</b> · ${rows.join(' · ')} · ${a.method === 'ensemble' ? `combined risk ${a.risk}/100 (benchmark weights)` : 'risk is the rule score (no benchmark weights yet)'}${a.errors.length ? `<br>${a.errors.map(e => `${esc(e.label)}: ${esc(e.message)}`).join('<br>')}` : ''}`;
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }); });
+  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }).catch(err => SB.toast(err.message)); });
   document.addEventListener('sb:case', e => { showLayers(e.detail); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
   document.addEventListener('sb:case-open', () => showLayers(SB.current || {}));
 
@@ -158,7 +197,9 @@
     const P = root.ScamBunkerAIPrompt, p = provider || await reg.best('explain'); if (!p || !c) return null;
     const v = c.final || c.local || {};
     const findings = (v.observations || []).slice(0, 8).map(o => `- ${o.fact}: ${o.inference} (${o.weight})`).join('\n');
-    return p.generate(`MESSAGE\n"""${caseText(c).slice(0, P.MAX_TEXT)}"""\n\nRULE ENGINE VERDICT: ${v.verdict} (risk ${v.risk}/100)\nFINDINGS\n${findings || '- none'}`, { system: P.EXPLAIN_SYSTEM, maxTokens: 500 });
+    const prompt = r => { const m = `MESSAGE\n"""${caseText(c).slice(0, P.MAX_TEXT)}"""\n\nRULE ENGINE VERDICT: ${v.verdict} (risk ${v.risk}/100)\nFINDINGS\n${findings || '- none'}`; return r ? HO().redactText(m) : m; };
+    const { redact } = await askToSend(c, p, async o => prompt(o.redact));
+    return p.generate(prompt(redact), { system: P.EXPLAIN_SYSTEM, maxTokens: 500 });
   }
 
   let teamBusy = false;
@@ -168,12 +209,32 @@
     if (teamBusy) throw new Error('The agent team is already working on a case.');
     teamBusy = true;
     const step = m => { try { onStep && onStep(m); } catch { } };
+    const finish = fresh => {
+      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
+        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
+        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
+      } catch { }
+      return fresh;
+    };
     try {
+      // The local app's own team (/api/agent, /api/lead: its lead model, the fetched page, the video, the photo).
+      if (p.via === 'server' && SB.serverTeam && SB.teamCase) {
+        const all = SB.teamCase(c), { imageData, ...rest } = all, X = HO();
+        const { redact } = await askToSend(c, p, async o => JSON.stringify(o.redact ? X.redactDeep(rest) : rest, null, 2), [], !!imageData);
+        const prev = c.final;
+        step(`The agent team is working (${p.label})…`);
+        // Contacts visible in a photo can't be removed from its pixels, so with removal on the photo is not sent.
+        await SB.serverTeam(c, redact ? X.redactDeep(rest) : all);
+        return finish(c.final !== prev ? c.final : null);
+      }
       const F = root.DeduceForensics, h = c.heuristics || {};
       const caseData = { persona: c.persona, platform: c.platform, url: c.url, text: c.text,
         heuristics: { score: h.score, verdict: h.verdict, category: h.category, hits: (h.hits || []).map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform },
         forensics: (() => { try { return c.forensics && F?.summarize && c.forensics.exif && c.forensics.segments ? F.summarize(c.forensics) : null; } catch { return null; } })(), corroboration: c.corroboration, ...(c.caseExtras || {}) };
-      const file = PR.caseFileText(caseData, root.ScamBunkerClaims?.caseFileSections);
+      const fileOf = r => PR.caseFileText(r ? HO().redactDeep(caseData) : caseData, root.ScamBunkerClaims?.caseFileSections);
+      const { redact } = await askToSend(c, p, async o => fileOf(o.redact));
+      const file = fileOf(redact);
       const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
       roster.forEach(a => { c.agents[a] = { status: 'wait' }; }); c.agents.lead = { status: 'wait' }; SB.renderAll();
       const reports = [];
@@ -192,16 +253,12 @@
       try {
         const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
-        if (parsed && typeof parsed.verdict === 'string' && parsed.verdict.trim()) { fresh = { ...parsed, observations: Array.isArray(parsed.observations) ? parsed.observations.filter(o => o && typeof o === 'object') : [], risk: Number.isFinite(+parsed.risk) ? +parsed.risk : (c.local || {}).risk, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: parsed.deduction || '' }; }
+        const lv = leadVerdict(parsed, (c.local || {}).risk);
+        if (lv) { fresh = { ...lv, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: String(lv.deduction ?? '') }; }
         else c.agents.lead = { status: 'done', report: raw };
       } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
       SB.renderAll();
-      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-      try { // update this case's saved entry in place so reopening it shows the new reports (and verdict, if any)
-        const list = SB.store.get('scambunker.cases', []), i = list.findIndex(x => x.id === c.id);
-        if (i >= 0) { list[i] = { ...list[i], agents: c.agents, ...(fresh ? { final: fresh, verdict: fresh.verdict, risk: fresh.risk, headline: fresh.headline || list[i].headline } : {}) }; SB.store.set('scambunker.cases', list); }
-      } catch { }
-      return fresh;
+      return finish(fresh);
     } finally { teamBusy = false; }
   }
 

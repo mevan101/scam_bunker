@@ -17,6 +17,7 @@
     'handoff.item.contactsRemoved': 'Phone numbers, emails and names: removed',
     'handoff.item.page': 'Text from the web page the link opens',
     'handoff.item.photo': 'Details read from the photo (such as its date and camera). The photo itself is not sent.',
+    'handoff.item.photoSent': 'The photo itself, and details read from it (such as its date and camera)',
     'handoff.item.video': 'Details read from the video. The video itself is not sent.',
     'handoff.item.results': 'Scam Bunker’s own findings about it',
     'handoff.long': 'This case is too long for a link, so it will be copied and you paste it into the new Claude chat yourself.',
@@ -31,14 +32,18 @@
     'handoff.copiedToastImage': 'Case copied. Paste it into the new Claude chat (⌘V), then attach the image',
     'handoff.blockedToast': 'Clipboard blocked. Use Copy summary instead',
     'handoff.buildFailed': 'Could not build the prompt: ',
+    'consent.title': 'Send this case to {to}?',
+    'consent.body': 'This sends the message text, links and any numbers in it to {to}. What happens to it there depends on {to}’s own policy. Nothing is sent until you press Send.',
+    'consent.previewLabel': 'Text that will be sent to {to}',
+    'consent.cancelled': 'Nothing was sent.',
   };
-  const t = k => root.ScamBunkerI18n?.tx ? root.ScamBunkerI18n.tx(k, COPY[k]) : COPY[k];
+  const t = (k, vars) => root.ScamBunkerI18n?.tx ? root.ScamBunkerI18n.tx(k, COPY[k], vars) : vars ? COPY[k].replace(/\{(\w+)\}/g, (m, v) => v in vars ? vars[v] : m) : COPY[k];
 
   // ---------- Redaction ----------
   const PH = { phone: '[phone number removed]', email: '[email removed]', name: '[name removed]' };
   const EMAIL = /[\w.+-]+(?:@|%40)[\w-]+\.[\w.-]*\w/gi;
   // Same shape as the phone extractor in public/scam.js, plus Bangla digits; at least 7 digits; dates are kept.
-  const PHONE = /(?:(?<![\w+.:/]|[\w.=/&?#]-)|(?<=-)(?=\+))\+?\(?[\d০-৯][\d০-৯ \t\u00a0\u2007\u2009\u202f().-]{5,}[\d০-৯](?!\w|[-.][\d০-৯])/g;
+  const PHONE = /(?:(?<![\w+.:/]|[\w.=/&?#]-)|(?<=-)(?=\+)|(?<=\b(?:phone|tel|telephone|mobile|mob|cell|call|whatsapp|viber|contact|number|no|fax|sms|hotline)\.?[ \t]*:-?[ \t]*))\+?\(?[\d০-৯][\d০-৯ \t\u00a0\u2007\u2009\u202f().-]{5,}[\d০-৯](?!\w|[-.][\d০-৯])/gi;
   const DATE = /^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?![-./]?\d)/;
   // Only a labelled reference ("Order #20241126103", "Tracking number #…") is kept; "my new number #07700900123" is not.
   const ID_HASH = /\b(?:order|ref|reference|tracking|invoice|booking|confirmation|conf|reservation|delivery|shipping|waybill|awb|pnr|policy|application|request|incident|ticket|case|claim|account|acct|customer|member|voucher|parcel|package|shipment|consignment|transaction|txn|receipt|item)(?:\s+(?:no|number|id|code))?\.?:?\s*#$/i;
@@ -95,13 +100,13 @@
   }
 
   // Plain list of what a case would send.
-  function whatIsSent(kase, { redact } = {}) {
+  function whatIsSent(kase, { redact, photo } = {}) {
     const c = kase || {}, e = c.heuristics?.entities || {}, items = [];
     if (String(c.text || '').trim()) items.push(t('handoff.item.text'));
     if (c.url || (e.urls || []).length) items.push(t('handoff.item.links'));
     if ((e.phones || []).length || (e.emails || []).length || redact) items.push(t(redact ? 'handoff.item.contactsRemoved' : 'handoff.item.contacts'));
     if (c.page) items.push(t('handoff.item.page'));
-    if (c.forensics) items.push(t('handoff.item.photo'));
+    if (c.forensics) items.push(t(photo ? 'handoff.item.photoSent' : 'handoff.item.photo'));
     if (c.video) items.push(t('handoff.item.video'));
     items.push(t('handoff.item.results'));
     return items;
@@ -114,12 +119,14 @@
   const SENT_KEY = 'scambunker.sent';
   const sentIds = () => { try { return JSON.parse(localStorage.getItem(SENT_KEY) || '[]'); } catch { return []; } };
   const wasSent = c => !!c && (!!c.sentTo || (!!c.id && sentIds().includes(c.id)));
-  function markSent(c) {
-    if (!c) return; c.sentTo = 'claude.ai';
+  function markSent(c, to = 'claude.ai') {
+    if (!c) return; c.sentTo = to;
     if (c.id) try { localStorage.setItem(SENT_KEY, JSON.stringify([c.id, ...sentIds().filter(x => x !== c.id)].slice(0, 500))); } catch { }
   }
 
-  const api = { COPY, PH, URL_LIMIT, namesIn, redactText, redactDeep, whatIsSent, claudeUrl, wasSent, markSent };
+  // Anything that is not on this device or this computer is remote, and needs consent first (ScamBunker.ai providers).
+  const isRemote = p => !p || (typeof p.isLocal === 'function' ? !p.isLocal() : p.kind !== 'local');
+  const api = { COPY, PH, URL_LIMIT, namesIn, redactText, redactDeep, whatIsSent, claudeUrl, wasSent, markSent, isRemote };
   root.ScamBunkerHandoff = api;
   if (typeof document === 'undefined') return;
 
@@ -154,19 +161,25 @@
   }
 
   // opts: { case, build({ redact }) -> Promise<string> }. Resolves true once sent, false if cancelled.
-  function confirm({ case: kase, build }) {
+  // to: a provider label for the AI paths (public/ai.js, app.js, video.js); default claude.ai opens a new chat.
+  // extra: more "What will be sent" lines (e.g. a video frame). Resolves true once sent, false if cancelled;
+  // with onSend, Send calls onSend({ redact }) instead of opening claude.ai.
+  function confirm({ case: kase, build, to, extra = [], photo = false, onSend: deliver }) {
     const d = ensureDialog(), opener = document.activeElement;
+    d.querySelector('#handoff-h').textContent = to ? t('consent.title', { to }) : t('handoff.title');
+    d.querySelector('#handoff-body').textContent = to ? t('consent.body', { to }) : t('handoff.body');
+    d.querySelector('label[for="handoff-preview"]').textContent = to ? t('consent.previewLabel', { to }) : t('handoff.previewLabel');
     const box = d.querySelector('#handoff-redact'), send = d.querySelector('[data-handoff-send]'), cancel = d.querySelector('[data-handoff-cancel]');
     const items = d.querySelector('#handoff-items'), preview = d.querySelector('#handoff-preview'), long = d.querySelector('#handoff-long');
     box.checked = true;
     let prompt = null, seq = 0;
     const refresh = async () => {
       const my = ++seq; prompt = null; send.disabled = true; send.textContent = t('handoff.building');
-      items.innerHTML = whatIsSent(kase, { redact: box.checked }).map(x => `<li>${esc(x)}</li>`).join('');
+      items.innerHTML = [...extra, ...whatIsSent(kase, { redact: box.checked, photo: photo && !box.checked })].map(x => `<li>${esc(x)}</li>`).join('');
       try {
         const p = await build({ redact: box.checked });
         if (my !== seq) return;
-        prompt = p; preview.value = p; long.hidden = p.length < URL_LIMIT;
+        prompt = p; preview.value = p; long.hidden = !!to || p.length < URL_LIMIT;
         send.disabled = false; send.textContent = t('handoff.send');
       } catch (err) { if (my === seq) { root.ScamBunker?.toast?.(t('handoff.buildFailed') + err.message); d.close('cancel'); } }
     };
@@ -180,6 +193,7 @@
       };
       const onSend = async () => {
         if (!prompt) return;
+        if (deliver) { const redact = box.checked; done(true); deliver({ redact }); return; }
         const p = prompt;
         let copied = false; try { await navigator.clipboard.writeText(p); copied = true; } catch { }
         window.open(claudeUrl(p), '_blank', 'noopener');
@@ -199,4 +213,8 @@
     });
   }
   api.confirm = confirm;
+  // For the AI paths: resolves { redact } once the person presses Send, or null if they cancel. Nothing is sent before.
+  api.consent = ({ case: kase, to, build, extra, photo }) => new Promise(resolve => {
+    confirm({ case: kase, to, extra, photo, build, onSend: o => resolve(o) }).then(ok => { if (!ok) resolve(null); });
+  });
 })();

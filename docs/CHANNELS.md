@@ -194,6 +194,8 @@ About one to two days. Nothing leaves the device. This is the most private chann
 
 ## 7. Implementation sketch 2: Telegram bot
 
+> Implemented in `bots/telegram/` (README, "Run your own Telegram checker"). The wording is shared with the site through `public/shared/plain-words.js`.
+
 Goal: a free `@<ScamBunker>_bot` that answers any forwarded or pasted message with a plain verdict, up to three reasons and what to do next, in Bangla or English, and links to the app for screenshots and deeper checks.
 
 ### Architecture

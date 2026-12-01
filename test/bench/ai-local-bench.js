@@ -12,7 +12,8 @@
 //            fraud vs legitimate only (ads labelled `spam` are excluded). Downloaded to test/bench/.cache/, SHA-256 checked.
 // Combined result (what public/ai.js may do; the AI can never create a flag on its own):
 //   flagged = rules flagged (Suspicious or worse)  OR  (AI band >= COMBINE_BAND  AND  the rules found at least one signal)
-const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os'), crypto = require('crypto');
+const fs = require('fs'), path = require('path'), vm = require('vm'), os = require('os');
+const ds = require('./datasets.js');
 const root = path.join(__dirname, '..', '..');
 const ctx = { console }; ctx.globalThis = ctx; ctx.window = ctx; vm.createContext(ctx);
 for (const f of ['public/scam.js', 'public/ai-local.js']) vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx);
@@ -21,15 +22,12 @@ const COMBINE_BAND = 'moderate';
 const RANK = { none: 0, weak: 1, moderate: 2, strong: 3 };
 
 const BULWARK = { url: 'https://huggingface.co/datasets/SavienWalker/bulwark-bench-tr/resolve/main/data/real_sms.jsonl', sha256: 'dbe4882e1f592f0139accdaddec9ce6732da83022b1eb196993ad5982c27425d' };
+// Same guarded download as test/bench/datasets.js: https on an allowlisted host at every redirect hop, size cap,
+// timeout, and the SHA-256 is checked before the file is stored or parsed.
 async function bulwark(split) {
-  const file = path.join(__dirname, '.cache', 'bulwark-real_sms.jsonl');
-  if (!fs.existsSync(file)) {
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    try { const r = await fetch(BULWARK.url); if (!r.ok) throw new Error(r.status); fs.writeFileSync(file, Buffer.from(await r.arrayBuffer())); }
-    catch (e) { console.log(`(bulwark-bench-tr not downloaded: ${e.message}; skipping)`); return []; }
-  }
-  const buf = fs.readFileSync(file);
-  if (crypto.createHash('sha256').update(buf).digest('hex') !== BULWARK.sha256) { console.log('(bulwark-bench-tr checksum mismatch; skipping)'); return []; }
+  let buf;
+  try { buf = await ds.download(BULWARK.url, 'bulwark-real_sms.jsonl', { sha: BULWARK.sha256 }); }
+  catch (e) { console.log(`(bulwark-bench-tr not used: ${e.message}; skipping)`); return []; }
   return buf.toString('utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))
     .filter(r => r.eval_split === split && (r.label === 'fraud' || r.label === 'legitimate')).map(r => [r.label === 'fraud' ? 1 : 0, r.text]);
 }
@@ -46,7 +44,8 @@ const rulesFlag = r => !['No strong red flags', 'Insufficient evidence'].include
 const aiAt = b => r => RANK[L.band(r.s)] >= RANK[b];
 const combined = r => rulesFlag(r) || (aiAt(COMBINE_BAND)(r) && (r.rules.hits || []).length > 0);
 
-(async () => {
+module.exports = { bulwark, BULWARK };
+if (require.main === module) (async () => {
   const dir = process.env.TRANSFORMERS;
   if (!dir) { console.error('Set TRANSFORMERS to an installed @huggingface/transformers@4.3.2 (see header).'); process.exit(2); }
   const { pipeline, env } = await import(require.resolve(path.resolve(dir.replace(/^~/, os.homedir()))));

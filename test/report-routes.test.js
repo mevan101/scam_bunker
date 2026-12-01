@@ -3,7 +3,7 @@
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const root = path.join(__dirname, '..'), read = f => fs.readFileSync(path.join(root, f), 'utf8');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
-for (const f of ['public/scam.js', 'public/shared/report-routes.js', 'public/simple.js']) vm.runInContext(read(f), ctx);
+for (const f of ['public/scam.js', 'public/shared/report-routes.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(read(f), ctx);
 const H = ctx.window.DeduceHeuristics, R = ctx.window.ScamBunkerReportRoutes, S = ctx.window.ScamBunkerSimple;
 const C = require('../public/corroborate.js');
 const results = [];
@@ -146,6 +146,11 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     'Earn 10% a day in USDT. Pay the 500 tk joining fee by bKash to 01700000000.',
     'Join the Rocket\nToken presale today. Send 50 USDT to our wallet.',
     'বিকাশ গ্রাহকদের জন্য বিশেষ অফার: আজই bitcoin কিনুন, Nagad দিয়ে নয়।',
+    'Dear bKash customer, deposit 50USDT today and get 10% daily profit. Pay by bKash 01700000000.',
+    'bKash users: earn from cryptocurrency trading, send the fee by Nagad.',
+    'Open a Binance account and send 2000 tk via bKash to activate.',
+    'বিকাশ গ্রাহক: ক্রিপ্টো বিনিয়োগে দৈনিক লাভ, বিকাশে ফি পাঠান।',
+    'Rocket users, buy 0.01BTC now',
   ];
   for (const text of pitches) {
     const c = { text, heuristics: none };
@@ -164,6 +169,7 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
   const wallet = { text: 'Send 2000 tk to 01700000000', heuristics: { hits: [], entities: { wallets: [{ chain: 'TRON' }] } } };
   assert.strictEqual(R.railOf(wallet), 'crypto', 'a wallet address in the text is a crypto payment');
   assert.strictEqual(R.railOf({ text: 'Send the fee by Rocket\nToken number: 4821', heuristics: none }), 'mobile-money', 'no crypto word: Rocket is still the wallet');
+  for (const text of ['Your bKash PIN expires today, send it to keep your account', 'Pay the 500 tk fee by Nagad to get the job', 'Get a free bKash bonus on Ethernet bills']) assert.strictEqual(R.railOf({ text, heuristics: none }), 'mobile-money', 'not crypto: ' + text);
 });
 
 for (const [s, n, e] of results) console.log(`${s} ${n}${e ? '\n    ' + e.message : ''}`);

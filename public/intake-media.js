@@ -478,8 +478,13 @@
   // ---------- The shared pipeline (QR first, then OCR if the image looks like a screenshot) ----------
   const results = new WeakMap();
   let active = null, last = null;
+  // Images whose pixels stay on this device: screenshots and QR images (and any image still being read). Keyed by byte
+  // size, which the forensics report and every copy of the file share (the Investigator form's copy has a shortened
+  // name), so reopened cases and later checks of the same file are covered too.
+  const keyOf = f => f && String(f.size), readable = new Set(), reading = new Map();
   function process(file, opts = {}) {
     if (results.has(file)) return results.get(file);
+    reading.set(keyOf(file), (reading.get(keyOf(file)) || 0) + 1);
     if (active && active.file !== file) active.ctrl.abort();
     const ctrl = new AbortController();
     const ui = makeUi(() => ctrl.abort());
@@ -492,6 +497,7 @@
         const small = canvasOf(bmp, 360), px = pixelFeatures(small.getContext('2d').getImageData(0, 0, small.width, small.height));
         r.screenshot = screenshotScore({ width: bmp.width || bmp.naturalWidth, height: bmp.height || bmp.naturalHeight, format: formatOf(u8), name: file.name, pixels: px, ...exifCamera(u8) });
         try { const q = await decodeQr(bmp); r.qr = q.values; r.qrBoxes = q.boxes; } catch (e) { r.qrFailed = true; r.notes.push(NO_QR); console.debug('intake-media: QR decoding failed', e); }
+        if (r.screenshot.isScreenshot || r.qr.length) readable.add(keyOf(file));
         r.qr.forEach(q => { const a = analyzeQr(q, { context: (opts.text || '') }); r.notes.push(a.reasons[a.reasons.length - 1].text); });
         // An image that is almost all QR code (a saved code, a cropped photo of one) has no message text to read.
         const imgArea = (bmp.width || bmp.naturalWidth) * (bmp.height || bmp.naturalHeight);
@@ -513,6 +519,7 @@
       last = r;
       return r;
     })();
+    const done = () => reading.set(keyOf(file), reading.get(keyOf(file)) - 1); p.then(done, done);
     results.set(file, p); active = { file, ctrl, p };
     return p;
   }
@@ -688,13 +695,18 @@
     if (c.local) { row.verdict = c.local.verdict; row.risk = c.local.risk; row.headline = c.local.headline; }
     row.mediaIntake = c.mediaIntake; sb.store.set('scambunker.cases', list);
   }
+  // A screenshot or QR image is readable private content: keep its pixels out of every AI agent's case (imageData),
+  // on every check of that file, whatever happened to the reading.
+  const keepPixels = c => {
+    const k = c && c.forensics && c.forensics.visionData && keyOf(c.forensics);
+    if (k && (readable.has(k) || reading.get(k))) delete c.forensics.visionData;
+  };
   document.addEventListener('sb:case', e => {
     const c = e.detail, r = last;
+    keepPixels(c);
     if (!c || !r || c._intakeMediaObs) return;
     // Simple mode reads the file again for every check; the Investigator form reuses one reading per attached image.
     if (r.via === 'adapter' ? r.consumed : !(c.imagePreview && c.imagePreview === r.previewSrc)) return;
-    // A screenshot or QR image is readable private content: keep its pixels out of the AI agents' case (imageData).
-    if (c.forensics && c.forensics.visionData && ((r.screenshot && r.screenshot.isScreenshot) || r.qr.length)) delete c.forensics.visionData;
     // Check again replaces this case, even when the corrected text was cleared and there is nothing to add.
     r.case = c;
     if (!(r.qr.length || (r.ocr && r.ocr.text))) return;
