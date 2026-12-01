@@ -154,6 +154,7 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     const acts = R.localActions(c, 'BD'), all = acts.map(a => a.text).join('\n');
     assert.ok(!/16247|16216|helpline/.test(all), 'mobile-money helpline for a crypto loss: ' + all);
     assert.ok(acts[0].first && /exchange/.test(acts[0].text) && /police/.test(acts[0].text), acts[0].text);
+    assert.ok(acts[0].text.indexOf('police') < acts[0].text.indexOf('exchange') && /If you sent it from an exchange/.test(acts[0].text), 'personal-wallet victims are not told to call an exchange they never used: ' + acts[0].text);
     assert.ok(/CID Cyber Police Centre/.test(all), all);
     const p = R.paidSteps('BD', undefined, c), steps = p.steps.map(x => x.text).join('\n');
     assert.strictEqual(p.rail, 'crypto');
