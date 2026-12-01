@@ -181,8 +181,9 @@ How I want you to work:
     (h.entities.emails || []).forEach(x => add('email', x.toLowerCase()));
     // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
     const FC = window.ScamBunkerFeedsCore;
-    // The query stays in the key: on many platforms it names the page (youtube.com/watch?v=…).
-    const pageKey = raw => { try { const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), p = u.pathname.replace(/\/+$/, ''); return p || u.search ? u.hostname.toLowerCase().replace(/^www\./, '') + p + u.search : ''; } catch { return ''; } };
+    // A homepage is not a page of its own; of the query, only parameters that name the page are kept (youtube.com/watch?v=…).
+    const PAGE_PARAMS = ['v', 'id', 'fbid', 'story_fbid', 'list', 'p'];
+    const pageKey = raw => { try { const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), p = u.pathname.replace(/\/+$/, ''); if (!p) return ''; const q = new URLSearchParams([...u.searchParams].filter(([k]) => PAGE_PARAMS.includes(k)).sort()).toString(); return u.hostname.toLowerCase().replace(/^www\./, '') + p + (q ? '?' + q : ''); } catch { return ''; } };
     (h.links || []).forEach(l => {
       if (!l.host) return;
       if (SHARED_HOST_PARENT.test(l.host) || (FC && FC.isShared(FC.normHost(l.host) || ''))) { const k = pageKey(l.url || l.host); if (k) add('page', k, `Page ${k}`); return; }

@@ -126,7 +126,7 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   expect(await keys()).toEqual(['page:dropbox.com/s/aaa111/photos.zip']);
   await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/bbb222/other.zip');
   await expect(off).toHaveCount(0);
-  await runText(page, 'Hi again, same photos: https://dropbox.com/s/aaa111/photos.zip');
+  await runText(page, 'Hi again, same photos: https://dropbox.com/s/aaa111/photos.zip?dl=0');
   await expect(off.locator('.linkcard', { hasText: 'dropbox.com/s/aaa111/photos.zip' })).toContainText('1× before');
   // The query names the page on some platforms: two different videos are two different pages.
   await runText(page, 'Watch this: https://www.youtube.com/watch?v=invented01');
@@ -134,6 +134,9 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   await expect(off).toHaveCount(0);
   await runText(page, 'Watch this again: https://youtube.com/watch?v=invented01');
   await expect(off.locator('.linkcard', { hasText: 'youtube.com/watch?v=invented01' })).toContainText('1× before');
+  // A homepage is not a page of its own, whatever settings its query carries.
+  await runText(page, 'Search it yourself: https://www.google.com/?hl=en');
+  expect(await keys()).toEqual([]);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {

@@ -15,6 +15,7 @@
     phone: { name: 'Phone', glyph: 'P', color: 'var(--amber)' },
     email: { name: 'Email', glyph: 'E', color: 'var(--green)' },
     domain: { name: 'Domain', glyph: 'D', color: 'var(--ink)' },
+    page: { name: 'Page on a shared host', glyph: 'U', color: 'var(--ink)' },
     image: { name: 'Image', glyph: 'I', color: 'var(--ink-2)' },
     camera: { name: 'Camera', glyph: 'C', color: 'var(--muted)' },
   };
