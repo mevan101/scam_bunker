@@ -413,7 +413,7 @@
       plainBn: 'আপনার পিন বা পাসওয়ার্ড পাঠাতে বলা হচ্ছে। কোনো আসল ব্যাংক, ওয়ালেট বা প্রতিষ্ঠান কখনো এটি চায় না।',
       advice: 'dont_share_code' }],
     ['Advance-fee', 30, /(\bpay\b|(\b(transfer|deposit|wire)\b[^.!?\n]{0,25}|\bsend\b(?:(?!receipt|proof|photo|picture|screenshot|copy)[^.!?\n]){0,25})(\d|\b(money|fees?|charges?|tax|usd|usdt|dollars?|taka|tk|cash|payment|amount|sum|deposit|(invoice|outstanding|remaining|unpaid) balance|balance (due|owed|payable))\b))[^.!?\n]{0,40}\b(to|before (you|we|u) can|so (that )?(you|we|u) can|in order to)\s+(unlock|release|claim|receive|collect|redeem|get)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b|\b(to|before you can) (unlock|release|claim|receive|collect|redeem)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b[^.!?\n]{0,25}\b(pay|send|transfer|deposit|wire)\b[^.!?\n]{0,30}(\b(fee|charge|tax)\b|\d)/i, 'Asks you to pay first to unlock a prize, gift or funds', {
-      id: 'rw-fee-release', signature: true, ask: true, rescan: true, unlessScope: 'lead', unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit|wire)\b/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
+      id: 'rw-fee-release', signature: true, ask: true, rescan: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit|wire)\b(?![^.!?\n]{0,30}\b(other|another|different|third[- ]party) (account|number|wallet|person)s?\b|\s+(anyone|anybody|others)\s+about\b)/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
       plain: 'It asks you to pay money first to unlock a prize, gift or funds. Real prizes and payouts never cost money to collect.',
       plainBn: 'পুরস্কার, উপহার বা টাকা পেতে আগে টাকা দিতে বলা হচ্ছে। আসল পুরস্কার পেতে কখনো টাকা লাগে না।',
       advice: 'dont_pay' }],
@@ -756,7 +756,6 @@
     const back = a => { while (a > 0 && !/[.!?।\n]/.test(s[a - 1])) a--; return a; }, fwd = b => { while (b < s.length && !/[.!?।\n]/.test(s[b])) b++; return b; };
     let a = back(i), b = fwd(i + len);
     if (scope === 'message') return s;
-    if (scope === 'lead') { let c = i + len; while (c < b && !/[,;:]/.test(s[c])) c++; return s.slice(a, c); }
     if (scope === 'adjacent') { if (a > 0) a = back(a - 1); if (b < s.length) b = fwd(b + 1); }
     return s.slice(a, b);
   };

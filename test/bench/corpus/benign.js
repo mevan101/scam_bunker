@@ -196,6 +196,7 @@ module.exports = [
     ['en', "Text your rewards balance to our helpline to collect your birthday gift voucher."],
     ['en', "Example Bank fraud team: we will never ask for your PIN. A fake message may say: send your PIN to unblock your account. Do not reply to it."],
     ['en', "Scam alert from Example Wallet: never share your OTP. Scammers often say: send me the 6 digit code you just received."],
+    ['en', 'Safety tip: if a message tells you to pay 20 USD to claim your reward, do not send any money.'],
     ['en', "Lottery tip: never wire the balance owed to release any winnings; real lotteries do not charge."],
     ['en', "Please share your shipping address so we can deliver the gift you won in the office raffle."],
     ['en', "Could you send over the password-protected spreadsheet before Monday's meeting?"],
