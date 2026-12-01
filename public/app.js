@@ -179,7 +179,13 @@ How I want you to work:
     (h.entities.handles || []).forEach(x => add('handle', x.replace(/^@/, '').toLowerCase(), x));
     (h.entities.phones || []).forEach(x => { const d = x.replace(/\D/g, ''); if (d.length >= 9) add('phone', x.startsWith('+') ? d : d.slice(-10), x); });
     (h.entities.emails || []).forEach(x => add('email', x.toLowerCase()));
-    (h.links || []).forEach(l => { if (l.host && !NOT_IDENTIFYING.test(l.host) && !SHARED_HOST_PARENT.test(l.host)) add('domain', l.host.replace(/^www\./, '')); });
+    // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
+    const FC = window.ScamBunkerFeedsCore;
+    (h.links || []).forEach(l => {
+      if (!l.host) return;
+      if (SHARED_HOST_PARENT.test(l.host) || (FC && FC.isShared(FC.normHost(l.host) || ''))) { const k = FC && FC.urlKey(l.url || l.host)?.replace(/^www\./, ''); if (k && k.includes('/')) add('page', k, `Page ${k}`); return; }
+      if (!NOT_IDENTIFYING.test(l.host)) add('domain', l.host.replace(/^www\./, ''));
+    });
     if (f?.sha256) add('image', f.sha256, `Identical image (SHA-256 ${f.sha256.slice(0, 12)}…)`);
     if (f?.exif?.BodySerialNumber) add('camera', f.exif.BodySerialNumber, `Camera serial ${f.exif.BodySerialNumber}`);
     const seen = new Set(); return out.filter(i => !seen.has(i.key) && seen.add(i.key));

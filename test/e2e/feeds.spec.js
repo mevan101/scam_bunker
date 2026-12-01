@@ -117,6 +117,19 @@ test('web version: a list browsers cannot download is left out, not shown as nee
   await expect(lists(page)).not.toContainText(/local app|npm start/i);
 });
 
+test('repeat offenders on shared hosting are linked on the exact page, never the bare host', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  const off = page.locator('#panel-deduction .offender');
+  await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/aaa111/photos.zip');
+  const keys = () => page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases'))[0].indicators.map(i => i.key));
+  expect(await keys()).toEqual(['page:dropbox.com/s/aaa111/photos.zip']);
+  await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/bbb222/other.zip');
+  await expect(off).toHaveCount(0);
+  await runText(page, 'Hi again, same photos: https://www.dropbox.com/s/aaa111/photos.zip?dl=0');
+  await expect(off.locator('.linkcard', { hasText: 'dropbox.com/s/aaa111/photos.zip' })).toContainText('1× before');
+});
+
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
   await serveLists(page, info.project.name === 'static');
   await openApp(page);
