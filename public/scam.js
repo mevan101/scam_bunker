@@ -646,6 +646,9 @@
     const free = FREE_HOST.test(host) || (/(^|\.)ipfs\b/.test(host)) || /^\/ipfs\//i.test(u.pathname);
     if (free) { out.flags.push('Free website-builder or file-hosting address: anyone can make one in minutes, and throwaway phishing pages use them'); out.risk += 25; }
     const ownName = free ? sub : label;
+    const gib = n => n.split(/[.-]/).some(w => w.length >= 6 && (/[a-z]\d|\d[a-z]/.test(w) && (w.match(/\d/g) || []).length >= 2 || /[bcdfghjklmnpqrstvwxz]{5,}/.test(w) || (w.match(/[aeiou]/g) || []).length / w.length < 0.2));
+    if (ownName && gib(ownName)) { out.flags.push('Random-looking letters and numbers in the site name: typical of throwaway phishing addresses'); out.risk += free ? 20 : 12; }
+    if (/(^|[./])(bafy[a-z2-7]{20,}|Qm[1-9A-HJ-NP-Za-km-z]{40,})/.test(host + u.pathname)) { out.flags.push('IPFS content link: a page nobody can take down, popular for phishing kits'); out.risk += 20; }
     if (ownName && PHISH_HOST_WORD.test(ownName) && !BRANDS.some(b => reg.startsWith(b + '.'))) { out.flags.push('Security / login words in the site name (e.g. secure-verify-account): real companies use their own name'); out.risk += 20; }
     if (free && BRANDS.some(b => ownName.includes(b))) { out.flags.push('A brand name on a free hosting address: the real company does not host its login there'); out.risk += 20; }
     if (PHISH_PATH.test(u.pathname)) { out.flags.push('Login / verification page in the link path'); out.risk += /\.(php|aspx?|html?)$|\/wp-(content|includes|admin)\//i.test(u.pathname) ? 20 : 12; }
