@@ -104,9 +104,9 @@
   // No \b: amounts are often glued to the coin ("50USDT") and "cryptocurrency" must count too. য় may be precomposed
   // (U+09DF) or য + nukta. bKash calls its transaction ID "Trx", so TRX has its own rule below.
   const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটক(?:য়|য়)েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth)(?![a-z])|\btron\b/i;
-  // TRX after an amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID", "Trx: #9AB12CD", "Trx: 9AB12CD"; an ID has a letter
-  // right before a digit, so "100USD" is an amount, not an ID).
-  const TRX = /\d\s*:?\s*trx(?![a-z])(?!\s*:?\s*(?:id\b|no\b|#|(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}\b))/i;
+  // TRX after an amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID 9AB12CD", "Trx: #9AB12CD", "_9AB12CD_"). An ID has a
+  // letter right before a digit, so "100USD", "no risk" and "#1 offer" do not count as one.
+  const TRX = /\d\s*:?\s*trx(?![a-z])(?!\s*:?\s*(?:(?:id|no)\.?\s*:?\s*|#\s*)?[_*`]*(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}(?![a-z0-9]))/i;
   const caseText = c => [c && c.text, c && c.url].filter(Boolean).join('\n');
   const hitCats = c => ((c && c.heuristics && c.heuristics.hits) || []).map(x => x.category || '');
   function providersIn(c) { const t = caseText(c); return ROUTES.providers.filter(p => p.match.test(t)); }
