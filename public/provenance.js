@@ -486,7 +486,8 @@
   }
 
   // Recompute the verdict, store it on the case, feed it into the main report, re-render.
-  function finish(c, partial) {
+  // keepDating: the verdict already has its own image dating (the agent team's); leave it and the file's dating alone.
+  function finish(c, partial, keepDating) {
     const p = c.provenance; if (!p) return;
     const items = [caseItem(c), ...p.items.filter(i => !i.isCase && !i.error && !i.localOnly)];
     p.verdict = synthesize(items, p.claimed);
@@ -500,9 +501,9 @@
       v.observations = (v.observations || []).filter(o => !o.provenance);
       p.verdict.contradictions.filter(x => x.weight !== 'weak').forEach(x => v.observations.unshift({ fact: 'Image provenance trace', inference: x.text, weight: x.weight, provenance: true }));
       const e = p.verdict.earliest;
-      if (v.image_dating && !p.fileDating) p.fileDating = { ...v.image_dating }; // what the file alone said, before the trace
+      if (v.image_dating && !p.fileDating && !keepDating) p.fileDating = { ...v.image_dating }; // what the file alone said, before the trace
       const fd = p.fileDating;
-      if (fd) v.image_dating = e && (!fd.earliest || e.date.slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
+      if (fd && !keepDating) v.image_dating = e && (!fd.earliest || e.date.slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
       SB.renderAll();
       persist(c);
       document.dispatchEvent(new CustomEvent('sb:provenance', { detail: c }));
@@ -659,7 +660,7 @@
   }
   document.addEventListener('sb:case', e => sync(e.detail));
   // The agent team's verdict replaces the local one after the trace was applied: feed the trace into it too.
-  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (!(c && c.final && c.provenance && c.provenance.verdict && SB.current === c)) return; if (c.final.image_dating) c.provenance.fileDating = { ...c.final.image_dating }; finish(c); });
+  document.addEventListener('sb:case-complete', e => { const c = e.detail; if (!(c && c.final && c.provenance && c.provenance.verdict && SB.current === c)) return; finish(c, false, !!c.final.image_dating); });
   document.addEventListener('sb:mode', () => sync(SB.current));
   document.addEventListener('sb:provenance', e => simpleReasons(e.detail));
   document.addEventListener('click', e => {

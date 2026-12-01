@@ -190,13 +190,19 @@ test('I-3 a carried-over trace keeps the agent team image date when it found not
     window.ScamBunker.store.set('scambunker.cases', list);
   });
   await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
-  const basis = await page.evaluate(() => {
-    const c = window.ScamBunker.current;
-    c.final = { ...c.local, image_dating: { earliest: '2018-03-04', basis: 'Invented agent dating' } };
-    document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
-    return c.final.image_dating.basis;
-  });
-  expect(basis).toBe('Invented agent dating');
+  // Agent dates are free text (or even numbers): kept as given, never compared with the trace's dates.
+  for (const earliest of ['December 30, 2018', 2018]) {
+    const r = await page.evaluate(earliest => {
+      const c = window.ScamBunker.current;
+      c.final = { ...c.local, image_dating: { earliest, basis: 'Invented agent dating' } };
+      document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
+      return { basis: c.final.image_dating.basis, earliest: c.final.image_dating.earliest, file: c.provenance.fileDating && c.provenance.fileDating.basis };
+    }, earliest);
+    expect(r).toEqual({ basis: 'Invented agent dating', earliest, file: expect.stringMatching(/GPS|EXIF/) });
+  }
+  // A later local re-run (no agents) dates the image from the file again, not from the agents.
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  expect(await page.evaluate(() => window.ScamBunker.current.local.image_dating.basis)).toMatch(/GPS|EXIF/);
 });
 
 test('I-3 a trace still running for an older identical run never overwrites the re-run', async ({ page }, info) => {
