@@ -1,0 +1,136 @@
+/* Scam Bunker — visual layer ("evidence desk"). Loaded after app.css; documented in docs/DESIGN.md.
+   The world lends four things only: an ink-teal shell, a warm paper ground, a display face for headings, and one
+   signature move: the highlighter. The person's own message is shown back with each suspicious phrase marked and
+   numbered like the reason it supports. Yellow marks a warning sign, coral a strong sign. Controls stay standard. */
+
+:root {
+  --shell: #0f2329; --shell-2: #17343c; --shell-line: #2a4a53;
+  --on-shell: #f4f1ea; --on-shell-2: #b9c8c5;
+  --bg: #f4f1ea; --surface: #fffdf9; --subtle: #ede8de; --subtle-2: #e2dccf; --line: #e1dacb; --line-2: #c7bfae;
+  --ink: #14201f; --ink-2: #364341; --muted: #56615f;
+  --accent: #1d4fbf; --accent-hover: #173f99; --accent-soft: #e8eefb; --focus: #1d4fbf;
+  --hl: #ffd23f; --hl-hover: #ffdc66; --on-hl: #14201f;
+  --mark-warn: #ffe58a; --mark-strong: #ffc4b5; --on-mark: #14201f;
+  --display: 'Bricolage Grotesque', 'Noto Sans Bengali', var(--sans);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shell: #091619; --shell-2: #102328; --shell-line: #23404a; --on-shell: #eef0ec; --on-shell-2: #a9bbb8;
+    --bg: #0e1a1c; --surface: #142326; --subtle: #1a2c30; --subtle-2: #22383d; --line: #24393e; --line-2: #375258;
+    --ink: #e8eeec; --ink-2: #bccac7; --muted: #94a5a2;
+    --accent: #8fb1ff; --accent-hover: #adc6ff; --accent-soft: rgba(143, 177, 255, .12); --focus: #8fb1ff;
+    --mark-warn: #f5d76e; --mark-strong: #ffb3a1;
+  }
+}
+:root[data-theme="dark"] {
+  --shell: #091619; --shell-2: #102328; --shell-line: #23404a; --on-shell: #eef0ec; --on-shell-2: #a9bbb8;
+  --bg: #0e1a1c; --surface: #142326; --subtle: #1a2c30; --subtle-2: #22383d; --line: #24393e; --line-2: #375258;
+  --ink: #e8eeec; --ink-2: #bccac7; --muted: #94a5a2;
+  --accent: #8fb1ff; --accent-hover: #adc6ff; --accent-soft: rgba(143, 177, 255, .12); --focus: #8fb1ff;
+  --mark-warn: #f5d76e; --mark-strong: #ffb3a1;
+}
+
+/* ---------- Shell: the top bar is the ink band in both modes ---------- */
+.topbar { background: var(--shell); border-bottom-color: var(--shell-line); color: var(--on-shell); }
+.topbar .mark { color: var(--hl); }
+.topbar .brand-name { color: var(--on-shell); font-family: var(--display); font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+.topbar .brand-sub { color: var(--on-shell-2); border-left-color: var(--shell-line); }
+.topbar .top-link { color: var(--on-shell-2); }
+.topbar .top-link:hover { background: var(--shell-2); color: var(--on-shell); }
+.topbar .top-link[aria-expanded="true"], .topbar .top-link.on { color: var(--on-shell); }
+.topbar .mode-switch { background: var(--shell-2); border-color: var(--shell-line); }
+.topbar .mode-switch button { color: var(--on-shell-2); }
+.topbar .mode-switch button:hover { color: var(--on-shell); }
+.topbar .mode-switch button[aria-pressed="true"] { background: var(--on-shell); color: var(--shell); box-shadow: none; }
+.topbar-row .ghost { background: var(--shell-2); border-color: var(--shell-line); color: var(--on-shell); }
+.topbar-row .ghost:hover { background: var(--shell-line); }
+.topbar .theme-toggle { background: var(--shell-2); border-color: var(--shell-line); }
+.topbar .theme-toggle button { color: var(--on-shell-2); }
+.topbar .theme-toggle button:hover { color: var(--on-shell); }
+.topbar .theme-toggle button[aria-pressed="true"] { background: var(--on-shell); color: var(--shell); }
+/* Investigator's tools row stays on the paper ground, in ordinary ink. */
+.topbar .inv-bar { color: var(--ink); background: var(--subtle); border-top-color: var(--shell-line); }
+.topbar-row :focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
+
+/* ---------- Simple home: the hero is the shell continued, full-bleed ---------- */
+.simple { max-width: 1120px; padding-top: 0; }
+.s-home { position: relative; max-width: 760px; margin: 0 auto; padding: 56px 0 48px; color: var(--on-shell);
+  /* full-bleed band without horizontal scroll */
+  box-shadow: 0 0 0 100vmax var(--shell); clip-path: inset(0 -100vmax); background: var(--shell); }
+.s-home h1 { font-family: var(--display); font-size: clamp(38px, 6vw, 60px); line-height: 1.02; font-weight: 800; letter-spacing: -.03em; color: var(--on-shell); margin-bottom: var(--s4); }
+.s-home h1::after { content: ''; display: block; width: 72px; height: 6px; margin-top: 18px; border-radius: 3px; background: var(--hl); }
+.s-lede { color: var(--on-shell-2); font-size: 18px; }
+.s-box { background: var(--surface); border: 0; border-radius: 14px; box-shadow: 0 1px 0 rgba(0, 0, 0, .2), 0 24px 48px -24px rgba(0, 0, 0, .55); }
+.s-box:focus-within { box-shadow: 0 0 0 3px var(--hl), 0 24px 48px -24px rgba(0, 0, 0, .55); }
+.s-box textarea { font-size: 17px; color: var(--ink); }
+.s-box textarea:focus-visible { outline: none; }
+.s-box-bar { border-top-color: var(--line); }
+.primary.s-go { background: var(--hl); color: var(--on-hl); border-radius: 10px; font-weight: 700; font-size: 17px; padding: 0 30px; }
+.primary.s-go:hover { background: var(--hl-hover); }
+.primary.s-go:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.s-privacy { color: var(--on-shell-2); }
+.s-examples > span { color: var(--on-shell-2); }
+.s-chip { background: transparent; border-color: var(--shell-line); color: var(--on-shell); }
+.s-chip:hover { background: var(--shell-2); border-color: var(--on-shell-2); }
+.s-chip:focus-visible { outline: 2px solid var(--hl); outline-offset: 2px; }
+
+/* ---------- What you can check ---------- */
+.s-cover { max-width: 1120px; margin: 56px auto 0; }
+.s-cover h2 { font-family: var(--display); font-size: 28px; font-weight: 750; letter-spacing: -.02em; margin: 0 0 var(--s4); }
+.s-cover-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; list-style: none; margin: 0; padding: 0; }
+.s-kind { display: flex; flex-direction: column; gap: 6px; width: 100%; height: 100%; min-height: 112px; padding: 18px 20px; text-align: left; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; transition: border-color .12s, transform .12s; }
+.s-kind:hover { border-color: var(--ink-2); transform: translateY(-1px); }
+.s-kind:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.s-kind b { font-family: var(--display); font-size: 18px; font-weight: 700; color: var(--ink); }
+.s-kind b::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 10px; border-radius: 2px; background: var(--hl); vertical-align: 1px; }
+.s-kind span { font-size: 15px; line-height: 1.45; color: var(--ink-2); }
+.s-how { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--line-2); }
+.s-how p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--ink-2); }
+.s-how b { display: block; margin-bottom: 4px; color: var(--ink); font-size: 16px; }
+html:has(#s-result:not([hidden])) .s-cover { display: none; }
+
+/* ---------- Result ---------- */
+.s-result { max-width: 1120px; margin: 40px auto 0; }
+.s-card { background: var(--surface); border-color: var(--line); border-radius: 14px; }
+.s-sec h3 { font-family: var(--display); font-size: 20px; font-weight: 700; letter-spacing: -.01em; }
+.s-verdict { border-width: 0; border-left: 8px solid var(--tone); border-radius: 14px; padding: 28px 28px 24px; }
+.s-verdict h2 { font-family: var(--display); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
+.s-v-sub { font-size: 17px; max-width: 70ch; }
+
+.s-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
+.s-main, .s-side { display: grid; gap: 16px; min-width: 0; }
+.s-side { position: sticky; top: calc(var(--topbar-h) + 16px); }
+@media (max-width: 960px) {
+  .s-cols { grid-template-columns: minmax(0, 1fr); }
+  .s-side { position: static; }
+}
+
+/* The signature move: the message, marked up. */
+.s-evidence { background: var(--surface); }
+.s-ev-text { margin: 12px 0 10px; padding: 18px 20px; border-radius: 10px; background: var(--subtle); font-size: 17px; line-height: 1.9; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
+.s-mark { position: relative; padding: 2px 4px 2px 3px; margin: 0 1px; border-radius: 4px; background: var(--mark-warn); color: var(--on-mark); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+.s-mark.m-strong, .s-mark.m-proof { background: var(--mark-strong); }
+.s-mark-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 4px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: var(--surface); font: 700 11px/1 var(--sans); vertical-align: 2px; }
+.s-reasons > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
+.s-r-n { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 13px; background: var(--ink); color: var(--surface); font: 700 13px/1 var(--sans); }
+.s-reasons > li.w-info .s-r-n, .s-reasons > li.w-ok .s-r-n { background: var(--subtle-2); color: var(--ink-2); }
+
+/* What to do: short by default */
+.s-do { border-top: 6px solid var(--hl); }
+.s-actions.is-clipped:not(.is-open) > li.s-more { display: none; }
+.s-more-btn { margin-top: 10px; font-weight: 600; }
+.s-foot { margin-top: 0; }
+.s-foot .s-foot-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
+.s-foot .s-btn { width: 100%; justify-content: center; min-height: 44px; }
+
+/* Phone */
+@media (max-width: 640px) {
+  .s-home { padding: 32px 0 32px; }
+  .s-lede { font-size: 16px; }
+  .s-cover-grid, .s-how { grid-template-columns: minmax(0, 1fr); }
+  .s-cover { margin-top: 36px; }
+  .s-verdict { padding: 22px 18px 18px; border-left-width: 6px; }
+  .s-ev-text { padding: 14px; font-size: 16px; }
+}
+@media (min-width: 641px) and (max-width: 960px) { .s-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (prefers-reduced-motion: reduce) { .s-kind { transition: none; } .s-kind:hover { transform: none; } }
