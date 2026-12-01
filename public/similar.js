@@ -78,8 +78,16 @@
   ]);
   const isDateOrIpOrMoney = raw => {
     const s = bnDigitsToAscii(String(raw || '').replace(/-[ \t]*\r?\n[ \t]*/g, '-')).trim();
-    if (/^\d{4}[-/.]\d{1,2}[-/.]\d{1,2}(?:\s+\d{1,2}(?::\d{2})?)?$/.test(s)) return true;
-    if (/^\d{1,2}[-/.]\d{1,2}[-/.]\d{2,4}(?:\s+\d{1,2}(?::\d{2})?)?$/.test(s)) return true;
+    let m = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})(?:\s+(\d{1,2})(?::(\d{2}))?)?$/);
+    if (m) {
+      const mo = +m[2], da = +m[3], hr = m[4] === undefined ? 0 : +m[4], mi = m[5] === undefined ? 0 : +m[5];
+      if (mo >= 1 && mo <= 12 && da >= 1 && da <= 31 && hr <= 23 && mi <= 59) return true;
+    }
+    m = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})(?:\s+(\d{1,2})(?::(\d{2}))?)?$/);
+    if (m) {
+      const a = +m[1], b = +m[2], hr = m[4] === undefined ? 0 : +m[4], mi = m[5] === undefined ? 0 : +m[5];
+      if (a >= 1 && b >= 1 && ((a <= 31 && b <= 12) || (a <= 12 && b <= 31)) && hr <= 23 && mi <= 59) return true;
+    }
     if (/^\d{1,3}(?:\.\d{1,3}){3}$/.test(s)) return true;
     if (/^\d{1,3}(?:,\d{3})+(?:\.\d+)?$/.test(s)) return true;
     return false;
