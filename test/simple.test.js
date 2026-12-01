@@ -3,7 +3,7 @@ const fs = require('fs'), path = require('path'), vm = require('vm'), assert = r
 const ctx = { window: {}, URL }; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(__dirname, '..', 'public/i18n.js'), 'utf8'), ctx);
 ctx.window.ScamBunkerI18n.add('en', JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'public/locales/en.json'), 'utf8')));
-for (const f of ['public/scam.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
 const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple;
 assert(S, 'simple.js exports window.ScamBunkerSimple');
 

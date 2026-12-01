@@ -5,7 +5,7 @@ const ROOT = path.join(__dirname, '..');
 const ctx = { window: {}, URL }; vm.createContext(ctx);
 vm.runInContext(fs.readFileSync(path.join(ROOT, 'public/i18n.js'), 'utf8'), ctx);
 ctx.window.ScamBunkerI18n.add('en', JSON.parse(fs.readFileSync(path.join(ROOT, 'public/locales/en.json'), 'utf8')));
-for (const f of ['public/scam.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
+for (const f of ['public/scam.js', 'public/shared/plain-words.js', 'public/simple.js']) vm.runInContext(fs.readFileSync(path.join(ROOT, f), 'utf8'), ctx);
 const H = ctx.window.DeduceHeuristics, S = ctx.window.ScamBunkerSimple;
 const app = fs.readFileSync(path.join(ROOT, 'public/app.js'), 'utf8');
 const at = app.indexOf('const SAMPLES = {');
@@ -27,6 +27,12 @@ assert.strictEqual(parcel.vc.tone, 'warn'); assert.strictEqual(parcel.vc.toneWor
 assert(['Medium', 'High', 'Very high'].includes(parcel.vc.riskWord), `parcel: risk at least Medium (${parcel.vc.riskWord})`);
 console.log('✓ item 1: parcel-QR text → warning title, risk', parcel.vc.riskWord);
 
+const weakOnly = check('Type AMEN if you believe, and share this with everyone you love today.');
+assert.strictEqual(weakOnly.v.verdict, 'No strong red flags', 'weak-only: engine verdict unchanged');
+assert(weakOnly.reasons.length && weakOnly.reasons.every(r => r.weight === 'weak'), `weak-only: only weak reasons (${weakOnly.reasons.map(r => r.weight)})`);
+assert.strictEqual(weakOnly.vc.title, 'We found a warning sign, but not enough to call it a scam', 'weak-only: a weak rule match is still a warning sign');
+console.log('✓ item 1: a weak-only rule match → warning title');
+
 const benign = check('Hey, are we still on for lunch on Thursday at the usual place?');
 assert.strictEqual(benign.vc.title, REASSURING, 'reassuring title kept when every reason is ok/info');
 assert(benign.reasons.every(r => ['ok', 'info'].includes(r.weight)));
@@ -41,7 +47,7 @@ assert(!/Looks OK|No warning signs found/.test(fs.readFileSync(path.join(ROOT, '
 console.log('✓ no-match result: neutral tone, “doesn’t mean it’s safe” sub-line');
 
 // verdictCopy + plainReasons together never pair the reassuring title with a moderate/strong/proof reason.
-const ALARM = ['moderate', 'strong', 'proof'];
+const ALARM = ['moderate', 'strong', 'proof', 'weak'];
 const pairs = [];
 const corpus = [...Object.values(SAMPLES).map(s => [s.text || '', s.url || '']), ...[
   'Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.',
@@ -59,10 +65,10 @@ let alarmed = 0;
 for (const [c, v] of pairs) {
   const title = S.verdictCopy(v, c).title, rs = S.plainReasons(c);
   if (rs.some(r => ALARM.includes(r.weight))) { alarmed++; assert.notStrictEqual(title, REASSURING, `"${REASSURING}" shown beside a ${rs.map(r => r.weight)} reason (${String(c.text).slice(0, 40)})`); }
-  if (title === REASSURING) assert(rs.every(r => ['ok', 'info', 'weak'].includes(r.weight)));
+  if (title === REASSURING) assert(rs.every(r => ['ok', 'info'].includes(r.weight)));
 }
 assert(alarmed >= 5, 'property test covered alarming reasons');
-console.log(`✓ item 1: ${pairs.length} verdict/reason pairs, never reassuring beside a moderate+ reason`);
+console.log(`✓ item 1: ${pairs.length} verdict/reason pairs, never reassuring beside a weak or stronger reason`);
 
 const EXPECTED = { crypto: 'Scam', job: 'Likely scam', phish: 'Scam', viral: 'Misleading / manipulated', bots: 'Coordinated / inauthentic' };
 assert.deepStrictEqual(Object.keys(SAMPLES).sort(), Object.keys(EXPECTED).sort(), 'five sample chips');

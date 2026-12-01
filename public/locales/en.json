@@ -553,5 +553,15 @@
   "osint.age.line.part.nodate": "{site} is part of {parent}, which has a public registration record, but it does not give a creation date",
   "osint.age.line.part.date": "{site} is part of {parent}, which was registered on {date}",
   "osint.age.line.part.days": "{site} is part of {parent}, which was registered on {date} ({n} days before this check)",
-  "tab.contact": "Sender check"
+  "tab.contact": "Sender check",
+  "factcheckbd.search": "Search Bangladeshi fact-checkers",
+  "factcheckbd.sr": "for this claim",
+  "factcheckbd.note": "Opens the fact-checker’s own search in a new tab. Nothing is sent until you click.",
+  "reason.c2pa.unavailable": "This file carries a digital label (Content Credentials) about where it came from, but we could not check it right now. Try again when you are online.",
+  "reason.c2pa.failed.tamper": "This file has a digital label (Content Credentials) saying who made it, but the check failed: the file was changed after it was signed. Don’t trust what the label says.",
+  "reason.c2pa.failed.signature": "This file has a digital label (Content Credentials) saying who made it, but the check failed: the signature could not be verified. Don’t trust what the label says.",
+  "reason.c2pa.failed.other": "This file has a digital label (Content Credentials) saying who made it, but the check failed: it did not pass the checks. Don’t trust what the label says.",
+  "reason.c2pa.generated": "This picture carries a valid digital label (Content Credentials) signed by {by}. It says the picture was made with AI.",
+  "reason.c2pa.edited": "This picture carries a valid digital label (Content Credentials) signed by {by}. It says AI was used to change it.",
+  "reason.c2pa.valid": "This picture carries a valid digital label (Content Credentials) signed by {by}, and it has not been changed since. It shows who signed it, not that the scene is real."
 }

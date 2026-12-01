@@ -133,30 +133,36 @@ How I want you to work:
 
       await Promise.allSettled(c.pending || []); // async module lookups (e.g. fact-checks) that feed the agents
 
-      // 3. Agent team
-      if (server.ai) {
-        const caseData = { persona: c.persona, platform: c.platform, url, text, heuristics: compactHeuristics(c.heuristics), forensics: c.forensics ? DeduceForensics.summarize(c.forensics) : null, page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras };
-        const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
-        roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
-        renderAgents(c); $('#agents-count').textContent = '…';
-        const reports = await Promise.all(roster.map(async a => {
-          try { const r = await post('/api/agent', { agent: a, case: caseData }); c.agents[a] = { status: 'done', report: r.report }; renderAgents(c); return r; }
-          catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
-        }));
-        c.agents.lead = { status: 'run' }; renderAgents(c);
-        try {
-          const { imageData, ...leanCase } = caseData;
-          const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
-          if (r.verdict) { c.final = r.verdict; c.agents.lead = { status: 'done', report: r.verdict.deduction }; }
-          else c.agents.lead = { status: 'done', report: r.raw };
-        } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
-        renderAll(c);
-      }
+      // 3. Agent team: runs by itself only on this computer (Ollama). A remote provider gets the case only after the
+      // consent dialog, from "Run agent team with …" (public/ai-cloud.js, which calls serverTeam).
+      if (server.ai && server.local) await serverTeam(c, teamCase(c));
       saveCase(c);
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
     } catch (e) {
       console.error(e); toast('Something went wrong: ' + e.message);
     } finally { go.disabled = false; go.firstElementChild.textContent = 'Open investigation'; }
+  }
+
+  // The case file for the server agent team (/api/agent, /api/lead); imageData is the photo for the forensics agent.
+  const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: (() => { if (!c.forensics) return null; if (!c.forensics.segments) { const { elaUrl, reverse, ...saved } = c.forensics; return saved; } try { return DeduceForensics.summarize(c.forensics); } catch { return null; } })(), page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
+  async function serverTeam(c, caseData) {
+    const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
+    roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
+    renderAgents(c); $('#agents-count').textContent = '…';
+    const reports = await Promise.all(roster.map(async a => {
+      try { const r = await post('/api/agent', { agent: a, case: caseData }); c.agents[a] = { status: 'done', report: String(r.report ?? '') }; renderAgents(c); return r; }
+      catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
+    }));
+    c.agents.lead = { status: 'run' }; renderAgents(c);
+    try {
+      const { imageData, ...leanCase } = caseData;
+      const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
+      // Model output is untrusted: only a real verdict replaces the saved one, kept as plain data (ScamBunkerAI.leadVerdict).
+      const v = window.ScamBunkerAI?.leadVerdict(r.verdict, (c.local || {}).risk);
+      if (v) { c.final = v; c.agents.lead = { status: 'done', report: String(v.deduction ?? '') }; }
+      else c.agents.lead = { status: 'done', report: String(r.raw ?? '') };
+    } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
+    renderAll(c);
   }
 
   async function post(path, body) {
@@ -216,9 +222,10 @@ How I want you to work:
     h.entities.wallets.forEach(w => obs.push({ fact: `${w.chain} wallet ${w.addr.slice(0, 10)}…`, inference: 'Payment demanded to an irreversible crypto address', weight: 'strong' }));
     h.coordination.forEach(s => obs.push({ fact: 'Text pattern', inference: s, weight: 'moderate' }));
     if (f) {
-      f.ai.signals.forEach(s => obs.push({ fact: 'Image metadata', inference: s.label, weight: s.strength === 'proof' ? 'strong' : s.strength }));
+      f.ai.signals.forEach(s => obs.push({ fact: 'Image metadata', inference: s.label, weight: s.strength === 'proof' && !s.c2pa ? 'strong' : s.strength }));
       f.ai.weak.forEach(s => obs.push({ fact: 'Image pixels / dimensions', inference: s, weight: 'weak' }));
       if (f.editors.length) obs.push({ fact: `Software: ${f.editors.join(', ')}`, inference: 'Image was processed in an editor after capture', weight: 'moderate' });
+      (f.c2paCheck?.observations || []).forEach(o => obs.push(o));
       if (['confirmed', 'likely'].includes(f.ai.verdict)) {
         risk = Math.max(risk, f.ai.verdict === 'confirmed' ? 72 : 58);
         if (!['Scam', 'Likely scam'].includes(verdict)) { verdict = 'AI-generated content'; category = f.ai.generators[0] || 'Synthetic image'; }
@@ -311,7 +318,7 @@ How I want you to work:
     return l.join('\n');
   }
   function metadataReport(f) {
-    const l = [`${f.format} · ${f.width || '?'}×${f.height || '?'} · ${(f.size / 1024).toFixed(0)} KB${f.jpegQuality ? ' · JPEG q≈' + f.jpegQuality : ''}`, `AI involvement: ${f.ai.verdict}${f.ai.generators.length ? ' (' + f.ai.generators.join(', ') + ')' : ''}`, `C2PA Content Credentials: ${f.c2pa ? 'present' : 'absent'}`, `Earliest firm timestamp: ${f.earliest ? f.earliest.when + ' via ' + f.earliest.src : 'none'}`];
+    const l = [`${f.format} · ${f.width || '?'}×${f.height || '?'} · ${(f.size / 1024).toFixed(0)} KB${f.jpegQuality ? ' · JPEG q≈' + f.jpegQuality : ''}`, `AI involvement: ${f.ai.verdict}${f.ai.generators.length ? ' (' + f.ai.generators.join(', ') + ')' : ''}`, `C2PA Content Credentials: ${f.c2paCheck?.line || (f.c2pa ? 'present' : 'absent')}`, `Earliest firm timestamp: ${f.earliest ? f.earliest.when + ' via ' + f.earliest.src : 'none'}`];
     if (f.editors.length) l.push(`Editing software: ${f.editors.join(', ')}`);
     if (f.platformMarks.length) l.push('', 'Platform fingerprints:', ...f.platformMarks.map(x => '• ' + x));
     if (f.hidden.length) l.push('', 'Exposed data:', ...f.hidden.map(x => '• ' + x));
@@ -328,7 +335,7 @@ How I want you to work:
     $('#verdict').style.setProperty('--v', color);
     $('#v-title').textContent = v.verdict || 'Analysing…';
     $('#v-headline').textContent = v.headline || '';
-    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : server.ai ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
+    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : server.ai && server.local ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
     const tags = [v.estimative, v.category, !v.estimative && v.confidence != null && `signal strength ${v.confidence}%`, c.platform, c.forensics && `AI: ${(v.ai_involvement || {}).assessment || c.forensics.ai.verdict}`].filter(Boolean);
     $('#v-tags').innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const risk = +v.risk || 0; $('#g-val').textContent = risk; $('#g-fg').style.strokeDashoffset = 314 - 314 * risk / 100;
@@ -366,7 +373,7 @@ How I want you to work:
   function renderImage(c) {
     const f = c.forensics;
     if (!f) { panel('image').innerHTML = '<p class="empty">No image in this case. Drop one into the intake panel to date it, detect AI use, and pull out its hidden metadata.</p>'; return; }
-    const rows = [['SHA-256', f.sha256], ['Format', `${f.format}${f.progressive ? ' (progressive)' : ''}`], ['Dimensions', `${f.width}×${f.height}`], ['JPEG quality', f.jpegQuality ? `≈ ${f.jpegQuality}` : '—'], ['C2PA credentials', f.c2pa ? `Present${f.c2paIssuers?.length ? ' · ' + f.c2paIssuers.join(', ') : ''}` : 'Absent'], ['ICC profile', f.icc || '—']];
+    const rows = [['SHA-256', f.sha256], ['Format', `${f.format}${f.progressive ? ' (progressive)' : ''}`], ['Dimensions', `${f.width}×${f.height}`], ['JPEG quality', f.jpegQuality ? `≈ ${f.jpegQuality}` : '—'], ['C2PA credentials', f.c2paCheck?.line || (f.c2pa ? `Present${f.c2paIssuers?.length ? ' · ' + f.c2paIssuers.join(', ') : ''}` : 'Absent')], ['ICC profile', f.icc || '—']];
     Object.entries(f.exif).forEach(([k, v]) => { if (k !== 'GPS') rows.push([k, typeof v === 'object' ? JSON.stringify(v) : v]); });
     Object.entries(f.xmpFields).forEach(([k, v]) => { if (k !== 'history') rows.push([k, v]); });
     Object.keys(f.textChunks).forEach(k => k !== 'parameters' && k !== 'prompt' && rows.push([`PNG:${k}`, String(f.textChunks[k]).slice(0, 240)]));
@@ -381,6 +388,7 @@ How I want you to work:
         <div class="box"><div class="k">Integrity suspicion</div><div class="big">${f.suspicion}/100</div><div class="meter" style="--v:${susColor}"><i style="width:${f.suspicion}%"></i></div><p style="margin-top:8px">Bright, blocky regions in the ELA that don't match their surroundings can mean pasted-in content. A uniform glow is normal. ELA is a lead, not proof.</p></div>
         <div class="box"><div class="k">AI verdict</div><div class="big">${esc(f.ai.verdict)}</div><p>${f.ai.generators.length ? 'Generator: ' + esc(f.ai.generators.join(', ')) : 'No named generator.'} ${f.pixels ? `Noise ${f.pixels.noiseLevel} · saturation ${f.pixels.meanSaturation}` : ''}</p></div>
       </section>
+      ${window.ScamBunkerC2pa ? window.ScamBunkerC2pa.details(f) : ''}
       ${f.ai.signals.length || f.ai.weak.length ? `<section><h3>AI signals</h3><div class="obs">${f.ai.signals.map(s => `<div class="ob"><div><p>${esc(s.label)}</p></div><div></div><span class="w ${s.strength}">${s.strength}</span></div>`).join('')}${f.ai.weak.map(s => `<div class="ob"><div><p>${esc(s)}</p></div><div></div><span class="w weak">weak</span></div>`).join('')}</div></section>` : ''}
       ${f.prompt ? `<section><h3>Embedded generation prompt</h3><div class="prompt">${esc(f.prompt)}</div></section>` : ''}
       ${f.platformMarks.length ? `<section><h3>Where it has been</h3><ul class="list">${f.platformMarks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
@@ -444,7 +452,7 @@ How I want you to work:
     const idx = {}; list.forEach(x => (x.indicators || []).forEach(i => { (idx[i.key] = idx[i.key] || { ...i, n: 0 }).n++; }));
     const repeat = Object.values(idx).filter(i => i.n > 1).sort((a, b) => b.n - a.n);
     $('#offender-index').innerHTML = repeat.length ? `<h4>Repeat offenders across your cases</h4><ul class="list red">${repeat.slice(0, 12).map(i => `<li><b>${esc(i.label)}</b> · ${esc(i.type)} · in ${i.n} cases</li>`).join('')}</ul>` : '';
-    $('#history-list').innerHTML = list.length ? list.map(x => `<button type="button" class="hist" data-id="${esc(x.id)}"><span class="d" style="background:${VERDICT_COLOR[x.verdict] || 'var(--muted)'}"></span><span class="t"><b>${esc(x.verdict)} · ${x.risk}</b><span>${esc(x.text || x.url || 'Image case')}</span></span><small class="muted">${new Date(x.at).toLocaleDateString()}</small></button>`).join('') : '<p class="empty">No saved cases yet.</p>';
+    $('#history-list').innerHTML = list.length ? list.map(x => `<button type="button" class="hist" data-id="${esc(x.id)}"><span class="d" style="background:${(Object.hasOwn(VERDICT_COLOR, x.verdict) && VERDICT_COLOR[x.verdict]) || 'var(--muted)'}"></span><span class="t"><b>${esc(x.verdict)} · ${esc(x.risk)}</b><span>${esc(x.text || x.url || 'Image case')}</span></span><small class="muted">${new Date(x.at).toLocaleDateString()}</small></button>`).join('') : '<p class="empty">No saved cases yet.</p>';
     $$('#history-list .hist').forEach(el => el.addEventListener('click', () => { if (openCase(el.dataset.id)) $('#dlg-history').close(); }));
     $('#dlg-history').showModal();
   });
@@ -479,7 +487,7 @@ How I want you to work:
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 
   // Public API for feature modules (public/*.js) — see CONTRIBUTING.md
-  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, server: () => server, isStatic: () => !!server.static };
+  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, server: () => server, isStatic: () => !!server.static };
 
   init();
 })();
