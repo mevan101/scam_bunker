@@ -141,9 +141,9 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   const bankAmt = S.stripPii('Please pay at the bank\n120000 taka before Friday.');
   assert(bankAmt.includes('120000 taka') && !bankAmt.includes('[ACCOUNT]'), bankAmt);
 
-  // Bare "Account" label followed by newline + 6-digit account number or date-like invalid-calendar account must be redacted
-  const bareAcctWrap = S.stripPii('Transfer to Account\n123456 or Account 98-76-5432 10 immediately.');
-  assert(!/123456|98-76-5432/.test(bareAcctWrap) && (bareAcctWrap.match(/\[ACCOUNT\]/g) || []).length >= 2, bareAcctWrap);
+  // Bare "Account" label followed by newline + 6-digit account number or date-like account/email must be redacted
+  const bareAcctWrap = S.stripPii('Transfer to Account\n123456 or Account 98-76-5432 10 or alice.01-02-2026@example.com immediately.');
+  assert(!/123456|98-76-5432|alice\.01-02-2026|example\.com/.test(bareAcctWrap) && (bareAcctWrap.match(/\[ACCOUNT\]/g) || []).length >= 2 && bareAcctWrap.includes('[EMAIL]'), bareAcctWrap);
 
   // Grouped card number followed by a hyphenated phone on the next line must redact both without eating the phone's area code
   const cardThenPhone = S.stripPii('Card 4532-0151-1283-0366\n415-555-2671');
