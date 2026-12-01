@@ -1,5 +1,8 @@
 // "Share to Scam Bunker" (Web Share Target), service-worker side. Loaded by sw.js with importScripts.
-// The installed app's manifest sends shares to ./share-target/ (POST multipart: title, text, url, media files).
+// The share option itself lives here, not in the static manifest.webmanifest: this worker adds `share_target` when it
+// serves the manifest, so the share option exists only on a phone where this on-device handler is installed, and
+// GitHub Pages never advertises a share address a browser without the worker would POST to.
+// The share option sends shares to ./share-target/ (POST multipart: title, text, url, media files).
 // A GET with ?title=&text=&url= is accepted too. Either way the material is kept on the device: it is stashed in
 // Cache Storage under a random id and the app is opened at ./#shared=<id>. The fragment never reaches a server,
 // and the request itself is answered here, so neither the shared words nor the picture are sent to GitHub Pages.
@@ -12,6 +15,30 @@
   const field = (v) => (typeof v === 'string' ? v : '').slice(0, 20000);
   // Pictures and videos only: anything else shared with the app is dropped here, never stored.
   const MEDIA = (f) => /^(image|video)\//.test(f.type || '') || (!f.type && /\.(jpe?g|png|gif|webp|heic|mp4|mov|m4v|webm|mkv)$/i.test(f.name || ''));
+
+  const SHARE_TARGET = {
+    action: './share-target/',
+    method: 'POST',
+    enctype: 'multipart/form-data',
+    params: { title: 'title', text: 'text', url: 'url', files: [{ name: 'media', accept: ['image/*', 'video/*'] }] },
+  };
+
+  function isManifest(request) {
+    if (request.method !== 'GET') return false;
+    const url = new URL(request.url), scope = scopeUrl();
+    return url.origin === scope.origin && url.pathname === scope.pathname + 'manifest.webmanifest';
+  }
+
+  // Takes the response for the static manifest (network or cache) and adds the share option to it.
+  async function withShareTarget(response) {
+    const res = await response;
+    if (!res || !res.ok) return res;
+    try {
+      const m = await res.clone().json();
+      m.share_target = SHARE_TARGET;
+      return new Response(JSON.stringify(m), { status: 200, headers: { 'content-type': 'application/manifest+json' } });
+    } catch (e) { return res; }
+  }
 
   function match(request) {
     if (request.method !== 'POST' && request.method !== 'GET') return false;
@@ -67,5 +94,5 @@
     }
   }
 
-  self.ScamBunkerShare = { INBOX, MAX_AGE_MS, match, respond };
+  self.ScamBunkerShare = { INBOX, MAX_AGE_MS, SHARE_TARGET, match, respond, isManifest, withShareTarget };
 })();

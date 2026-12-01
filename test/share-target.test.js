@@ -31,12 +31,12 @@ function fakeCaches() {
 }
 
 // The full worker (sw.js + share-sw.js via importScripts) with fetch recorded, so we can prove nothing hits the network.
-function worker(cachesApi) {
+function worker(cachesApi, network = () => new Response('network')) {
   const handlers = {}, net = [];
   const self = { location: new URL(BASE + 'sw.js'), registration: { scope: BASE }, clients: { claim: async () => {} }, skipWaiting: () => {}, addEventListener: (t, fn) => { handlers[t] = fn; }, crypto: globalThis.crypto };
   const ctx = {
     self, Request, Response, URL, Promise, console, Date, Math, JSON, String, caches: cachesApi,
-    fetch: async (r) => { net.push(r.url); return new Response('network'); },
+    fetch: async (r) => { net.push(r.url); return network(r); },
     importScripts: (...files) => { for (const f of files) vm.runInContext(fs.readFileSync(path.join(PUB, f), 'utf8'), ctx); },
   };
   vm.createContext(ctx); vm.runInContext(fs.readFileSync(path.join(PUB, 'sw.js'), 'utf8'), ctx);
@@ -54,20 +54,47 @@ const idFrom = (res) => { const loc = new URL(res.headers.get('location')); asse
 const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])], 'Screenshot_20261130.png', { type: 'image/png' });
 
 (async () => {
-  await test('manifest share_target: POST multipart to ./share-target/ inside scope, with title/text/url and an image accept list', () => {
+  await test('the static manifest advertises no share option, so a browser without the worker never POSTs a share to the host', () => {
     const m = JSON.parse(fs.readFileSync(path.join(PUB, 'manifest.webmanifest'), 'utf8'));
-    const st = m.share_target;
+    assert.strictEqual(m.share_target, undefined);
+  });
+
+  await test('the worker serves the manifest with share_target: POST multipart to ./share-target/ inside scope, title/text/url and an image accept list', async () => {
+    const raw = fs.readFileSync(path.join(PUB, 'manifest.webmanifest'), 'utf8');
+    const w = worker(fakeCaches().api, () => new Response(raw, { headers: { 'content-type': 'application/manifest+json' } }));
+    const res = await w.fetchEvent(new Request(BASE + 'manifest.webmanifest'));
+    assert.ok(res, 'the worker must answer the manifest request');
+    assert.match(res.headers.get('content-type'), /application\/manifest\+json/);
+    const m = await res.json(), st = m.share_target;
+    assert.deepStrictEqual({ ...m, share_target: undefined }, { ...JSON.parse(raw), share_target: undefined }, 'everything else is the static manifest');
     assert.ok(st, 'share_target missing');
     assert.strictEqual(st.method, 'POST');
     assert.strictEqual(st.enctype, 'multipart/form-data');
     const action = new URL(st.action, BASE + 'manifest.webmanifest'), scope = new URL(m.scope, BASE + 'manifest.webmanifest');
     assert.ok(action.href.startsWith(scope.href), 'action must be inside the app scope');
     assert.strictEqual(action.href, BASE + 'share-target/');
+    assert.ok(w.share.match(new Request(action.href, { method: 'POST' })), 'the worker answers the share address itself');
     assert.deepStrictEqual([st.params.title, st.params.text, st.params.url], ['title', 'text', 'url']);
     assert.ok(Array.isArray(st.params.files) && st.params.files.length === 1);
     assert.strictEqual(st.params.files[0].name, 'media');
     assert.ok(st.params.files[0].accept.includes('image/*'));
     assert.ok(st.params.files[0].accept.every((a) => /^[a-z]+\/(\*|[a-z0-9.+-]+)$/.test(a) || /^\.[a-z0-9]+$/.test(a)));
+  });
+
+  await test('isManifest(): only a same-origin GET of the scope manifest; a broken or missing manifest is passed through untouched', async () => {
+    const w = worker(fakeCaches().api, () => new Response('not json', { status: 200 }));
+    assert.ok(w.share.isManifest(new Request(BASE + 'manifest.webmanifest?v=2')));
+    for (const u of [ORIGIN + '/manifest.webmanifest', 'https://evil.test/scam_bunker/manifest.webmanifest', BASE + 'icons/manifest.webmanifest'])
+      assert.ok(!w.share.isManifest(new Request(u)), u);
+    assert.ok(!w.share.isManifest(new Request(BASE + 'manifest.webmanifest', { method: 'POST' })));
+    assert.strictEqual(await (await w.fetchEvent(new Request(BASE + 'manifest.webmanifest'))).text(), 'not json');
+    const gone = await w.share.withShareTarget(Promise.resolve(new Response('', { status: 404 })));
+    assert.strictEqual(gone.status, 404);
+  });
+
+  await test('share-target.js re-reads the manifest once the worker takes over a first visit', () => {
+    const src = fs.readFileSync(path.join(PUB, 'share-target.js'), 'utf8');
+    assert.match(src, /!sw\.controller[\s\S]{0,80}controllerchange[\s\S]{0,200}link\.replaceWith\(link\.cloneNode\(true\)\)/);
   });
 
   await test('a static ./share-target/ page exists for shares that arrive without the service worker', () => {

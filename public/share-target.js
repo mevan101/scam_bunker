@@ -132,6 +132,17 @@
   root.addEventListener('hashchange', fromHash);
   if (root.caches) pruneInbox(root.caches).catch(() => { });
 
+  // The share option comes from the service worker's copy of the manifest (share-sw.js). On a first visit the page
+  // read the plain manifest before the worker took over, so put the manifest link back once it has: the browser
+  // then reads the manifest again, through the worker, before offering to install.
+  const sw = root.navigator && navigator.serviceWorker;
+  if (sw && !sw.controller && sw.addEventListener) {
+    sw.addEventListener('controllerchange', () => {
+      const link = document.querySelector('link[rel="manifest"]');
+      if (link) link.replaceWith(link.cloneNode(true));
+    }, { once: true });
+  }
+
   // Android-only hint, with an Install button when the browser offers one.
   let installEvent = null;
   root.addEventListener && root.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; const b = $('#s-share-install'); if (b) b.hidden = false; });

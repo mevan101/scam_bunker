@@ -117,3 +117,29 @@ test('a share link (GET) only fills the box and keeps the words out of the addre
   await expect(page.locator('#s-result')).toBeHidden();
   expect(page.url()).not.toContain('redelivery');
 });
+
+// What the browser itself reads as the app's manifest (the copy it would install), via Chrome DevTools.
+async function browserManifest(page) {
+  const cdp = await page.context().newCDPSession(page);
+  const { data, errors } = await cdp.send('Page.getAppManifest');
+  await cdp.detach();
+  expect(errors, 'manifest errors').toEqual([]);
+  return JSON.parse(data);
+}
+
+test('the share option exists only where the service worker runs: the host\'s manifest has none, the worker\'s copy has it', async ({ page, browser, baseURL }) => {
+  const plain = await browser.newContext({ baseURL, serviceWorkers: 'block' });
+  const noWorker = await plain.newPage();
+  await noWorker.goto('./');
+  await noWorker.waitForFunction(() => !!window.ScamBunker);
+  expect((await browserManifest(noWorker)).share_target, 'without the worker the browser is never offered a share address').toBeUndefined();
+  await plain.close();
+
+  // A first visit: the page read the plain manifest before the worker took over, then reads it again through it.
+  await openApp(page, { mode: 'simple' });
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  await expect.poll(async () => (await browserManifest(page)).share_target?.action, { timeout: 10000 }).toBe('./share-target/');
+  const st = (await browserManifest(page)).share_target;
+  expect(st.method).toBe('POST');
+  expect(st.enctype).toBe('multipart/form-data');
+});

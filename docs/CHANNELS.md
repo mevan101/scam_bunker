@@ -79,7 +79,7 @@ Agent Reach GitHub search also found several small hobby "scam checker" Telegram
 
 ### 5.1 Web Share Target (Android "Share to Scam Bunker")
 
-- **Status: built.** `share_target` in `public/manifest.webmanifest`, `public/share-sw.js` (loaded by `sw.js`), `public/share-target.js` and the `public/share-target/` fallback page; tests in `test/share-target.test.js` and `test/e2e/share-target.spec.js` (the e2e test reads the network log to show a handled share never reaches the host). Only a top-level POST from the share sheet, opened in the installed app window, runs the check by itself; links and forms from other sites only fill the box, and only pictures and videos are kept. Static (hosted) app only: the local server registers no service worker.
+- **Status: built.** `share_target` is added by `public/share-sw.js` (loaded by `sw.js`) when the worker serves `public/manifest.webmanifest`; the static file has none, so GitHub Pages never offers a share address a browser without the worker would POST to. Also `public/share-target.js`, `public/share-target.js` and the `public/share-target/` fallback page; tests in `test/share-target.test.js` and `test/e2e/share-target.spec.js` (the e2e test reads the network log to show a handled share never reaches the host). Only a top-level POST from the share sheet, opened in the installed app window, runs the check by itself; links and forms from other sites only fill the box, and only pictures and videos are kept. Static (hosted) app only: the local server registers no service worker.
 - **Support** (MDN browser-compat-data via OpenPWA, verified 2026-10-20): Chrome Android 76+, Samsung Internet 12+, Chrome and Edge desktop 89+. **Not supported:** Safari (iOS and macOS), Firefox (Android and desktop), Android WebView. The app must be **installed** before it appears in the share sheet (Chrome docs).
 - **Where it helps:** sharing a link from a browser or Facebook, text from SMS apps, and screenshots or photos from the gallery (the most common case: "most scams arrive as screenshots", PRODUCT.md). Whether WhatsApp's own message menu offers *Share* for plain text varies by version; copy-paste remains the fallback [verify on devices].
 - **iOS fallback:** a "Paste from clipboard" button and the `#text=` deep link. An iOS Shortcut that opens the deep link is possible [verify].
@@ -179,7 +179,7 @@ Goal: on an installed Android PWA, the user taps **Share → Scam Bunker** on a 
 ### States
 
 - Not installed, or the browser is unsupported: nothing changes. The tour on Android Chrome adds one step: "Install the app to check things straight from the Share menu."
-- Service worker missing (evicted or updating) when a share arrives: the POST reaches GitHub Pages and fails. Add a static `public/share-target/index.html` that says "Open Scam Bunker and paste what you wanted to check", and test what GitHub Pages returns for a POST [verify: it is likely 405].
+- Service worker missing (evicted or updating) when a share arrives: the POST would reach GitHub Pages. Built: the static manifest has no `share_target`; only the worker's copy of the manifest has it, so the share option is only installed on a device that runs the worker. Add a static `public/share-target/index.html` that says "Open Scam Bunker and paste what you wanted to check", and test what GitHub Pages returns for a POST [verify: it is likely 405].
 - Server mode: no service worker is registered, so the share target is a static-mode feature. Say so in the docs.
 
 ### Tests
