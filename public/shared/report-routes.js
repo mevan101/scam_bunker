@@ -101,6 +101,8 @@
   }
 
   // ---------- Reading the case ----------
+  // No \b: amounts are often glued to the coin ("50USDT") and "cryptocurrency" must count too.
+  const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটকয়েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth|trx)(?![a-z])/i;
   const caseText = c => [c && c.text, c && c.url].filter(Boolean).join('\n');
   const hitCats = c => ((c && c.heuristics && c.heuristics.hits) || []).map(x => x.category || '');
   function providersIn(c) { const t = caseText(c); return ROUTES.providers.filter(p => p.match.test(t)); }
@@ -109,7 +111,7 @@
     if (!c) return null;
     const t = caseText(c), cats = hitCats(c).concat([(c.heuristics && c.heuristics.category) || '']);
     // Crypto anywhere in the text wins over a wallet name: crypto losses go to the exchange and the police, not bKash/Nagad.
-    if (((c.heuristics && c.heuristics.entities && c.heuristics.entities.wallets) || []).length || /\b(crypto|bitcoin|btc|usdt|tether|ethereum|wallet address|seed phrase)\b/i.test(t)) return 'crypto';
+    if (((c.heuristics && c.heuristics.entities && c.heuristics.entities.wallets) || []).length || CRYPTO.test(t)) return 'crypto';
     if (cats.some(x => /Mobile-money/.test(x)) || providersIn(c).length) return 'mobile-money';
     if (/gift ?cards?|steam card|itunes card|google play card/i.test(t)) return 'gift-card';
     if (/\b(card|bank|account number|iban|sort code|wire|transfer|paypal)\b/i.test(t) || cats.some(x => /Phishing/.test(x))) return 'bank';
