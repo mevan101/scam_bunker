@@ -180,7 +180,7 @@
     if (!it.length) L.push('No pattern matched. Absence of evidence is not evidence that the content is legitimate.');
     if (f && !Object.keys(f.exif || {}).length) L.push('The image metadata was stripped, so the file alone cannot establish when, where or on what device it was captured.');
     if (it.some(i => i.detector)) L.push('AI-image and error-level statistics are investigative leads, not calibrated probabilities.');
-    if (f && f.c2pa) L.push('Content Credentials were detected but their signatures were not validated.');
+    if (f && f.c2pa) L.push(f.c2paCheck?.limitation || 'Content Credentials were detected, but the validator did not run, so their signatures are unchecked.');
     if (c.url && !(c.page && !c.page.error)) L.push('The linked page was not fetched, so its content was not examined.');
     if ((h.links || []).length || (h.entities?.wallets || []).length) L.push('No external lookups (domain registration age, archive history, blockchain activity) were run as part of this verdict.');
     if ((c.offenders || []).length) L.push('Repeat-offender links compare only against your own saved cases on this device.');
@@ -214,7 +214,7 @@
     ev.length = 0;
     const prov = [];
     if (f && f.sha256) prov.push(`SHA-256 of the file as received: ${f.sha256.slice(0, 16)}…`);
-    if (f && f.c2pa) prov.push('Content Credentials present (not validated)');
+    if (f && f.c2pa) prov.push(f.c2paCheck?.line || 'Content Credentials present (validator not loaded)');
     if (c.provenance && c.provenance.verdict && c.provenance.verdict.summary) prov.push('Provenance trace: ' + c.provenance.verdict.summary);
     (c.offenders || []).forEach(o => prov.push(`${o.label} appeared in ${o.cases.length} earlier case${o.cases.length > 1 ? 's' : ''}`));
     if (h.coordination && h.coordination.length) prov.push('Templated text: ' + h.coordination[0]);
