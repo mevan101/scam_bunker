@@ -496,11 +496,15 @@
       c.agents.lead = { status: 'run' }; SB.renderAll(); step(`The lead investigator is writing the verdict (${p.label})…`);
       try {
         const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500, signal, timeoutMs: 90000 });
+        if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; SB.renderAll(); throw Object.assign(new Error('Agent team cancelled. Your result above is from the built-in checks.'), { code: 'cancelled' }); }
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
         const lv = leadVerdict(parsed, (c.local || {}).risk);
         if (lv) { fresh = { ...lv, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: String(lv.deduction ?? '') }; }
         else c.agents.lead = { status: 'done', report: raw };
-      } catch (e) { c.agents.lead = { status: 'err', report: e.message }; }
+      } catch (e) {
+        if (signal?.aborted || e?.code === 'cancelled') { c.agents.lead = { status: 'err', report: 'Cancelled.' }; SB.renderAll(); throw Object.assign(new Error('Agent team cancelled. Your result above is from the built-in checks.'), { code: 'cancelled' }); }
+        c.agents.lead = { status: 'err', report: e.message };
+      }
       SB.renderAll();
       return finish(fresh);
     } finally { teamBusy = false; }
