@@ -156,8 +156,8 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   // Adjacent phone numbers separated by space or em-space, and a wrapped phone beside another phone, must all be cleanly redacted
   const adjPhones = S.stripPii('Call 415-555-2671\u2003415-555-2672 or 415-555-2673 415-555-2674');
   assert(!/2671|2672|2673|2674/.test(adjPhones) && (adjPhones.match(/\[PHONE\]/g) || []).length >= 4, adjPhones);
-  const wrapBesidePhone = S.stripPii('Call +880 171-\n23456789 415-555-2671');
-  assert.strictEqual(wrapBesidePhone, 'Call [PHONE] [PHONE]', wrapBesidePhone);
+  const wrapBesidePhone = S.stripPii('Call +880 171-\n23456789 415-555-2671 or +1 415-\n555 2671');
+  assert.strictEqual(wrapBesidePhone, 'Call [PHONE] [PHONE] or [PHONE]', wrapBesidePhone);
 
   // Wrapped ISO deadline and day-first date+time (including with NBSP) must not be mistaken for phone numbers
   const wrapDate = S.stripPii('Deadline is 2026-\n03-15 or 15-03-2026\u00A014:30 for all claims.');
