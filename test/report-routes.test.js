@@ -156,6 +156,8 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     'Dear bKash customer, invest 500\nTRX today for 10% daily profit',
     'bKash users: deposit 1,000 TRX: send to our agent today',
     'bKash bonus: 500\nTRX: send it to our wallet now',
+    'Dear bKash customer, deposit 500 TRX\n100USD bonus today',
+    'bKash users: send 500 TRX 100USD bonus credited',
     'Send the fee in Tron to our agent, bKash customers welcome',
     'বিকাশ গ্রাহক: আজই বিটক\u09dfেন কিনুন',
     'বিকাশ গ্রাহক: আজই বিটক\u09af\u09bcেন কিনুন',
@@ -177,7 +179,7 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
   const wallet = { text: 'Send 2000 tk to 01700000000', heuristics: { hits: [], entities: { wallets: [{ chain: 'TRON' }] } } };
   assert.strictEqual(R.railOf(wallet), 'crypto', 'a wallet address in the text is a crypto payment');
   assert.strictEqual(R.railOf({ text: 'Send the fee by Rocket\nToken number: 4821', heuristics: none }), 'mobile-money', 'no crypto word: Rocket is still the wallet');
-  for (const text of ['Your bKash PIN expires today, send it to keep your account', 'Pay the 500 tk fee by Nagad to get the job', 'Get a free bKash bonus on Ethernet bills', 'You received Tk 5000 from bKash. Trx # 8F3K2LQ9. Send it back to 01700000000', 'bKash TRX ID: 9AB12CD', 'bKash: You received Tk 500\nTrx ID: 9AB12CD', 'bKash Cash In Tk 500 Trx ID 9AB12CD', 'bKash payment Tk 1200 TrxID 9AB12CD', 'bKash Tk 500 Trx: 9AB12CD', 'bKash Tk 500 Trx # 9AB12CD', 'bKash Tk 500 Trx No 9AB12CD', 'bKash: You received Tk 500\nTrx: 9AB12CD', 'bKash Tk 500\nTrx # 8F3K2LQ9', 'bKash Cash Out Tk 1,000 TrxID: 9AB12CD']) assert.strictEqual(R.railOf({ text, heuristics: none }), 'mobile-money', 'not crypto: ' + text);
+  for (const text of ['Your bKash PIN expires today, send it to keep your account', 'Pay the 500 tk fee by Nagad to get the job', 'Get a free bKash bonus on Ethernet bills', 'You received Tk 5000 from bKash. Trx # 8F3K2LQ9. Send it back to 01700000000', 'bKash TRX ID: 9AB12CD', 'bKash: You received Tk 500\nTrx ID: 9AB12CD', 'bKash Cash In Tk 500 Trx ID 9AB12CD', 'bKash payment Tk 1200 TrxID 9AB12CD', 'bKash Tk 500 Trx: 9AB12CD', 'bKash Tk 500 Trx # 9AB12CD', 'bKash Tk 500 Trx No 9AB12CD', 'bKash: You received Tk 500\nTrx: 9AB12CD', 'bKash Tk 500\nTrx # 8F3K2LQ9', 'bKash Cash Out Tk 1,000 TrxID: 9AB12CD', 'bKash Tk 500 Trx: #9AB12CD', 'bKash Tk 500 Trx: ID 9AB12CD', 'bKash Tk 500\nTrx: No. 9AB12CD']) assert.strictEqual(R.railOf({ text, heuristics: none }), 'mobile-money', 'not crypto: ' + text);
 });
 
 for (const [s, n, e] of results) console.log(`${s} ${n}${e ? '\n    ' + e.message : ''}`);
