@@ -155,7 +155,7 @@ test('adversarial exportPack: zero PII leaks across wrapped names, greetings, UR
       'Hi Tariq',
       'Hasan,',
       'Dear John ORDER,',
-      'Send funds to 4532-0151-1283-0366 or ৪৫৩২-০১৫১-১২৮৩-০৩৬৬ or Account No:',
+      'Send funds to 4532-0151-1283-0366 or ৪৫৩২-০১৫১-১২৮৩-০৩৬৬-১২৩ or Account No:',
       '9988776655',
       'অ্যাকাউন্ট',
       '১২৩৪৫৬৭৮৯০১২',
@@ -175,7 +175,7 @@ test('adversarial exportPack: zero PII leaks across wrapped names, greetings, UR
   const json = JSON.stringify(pack);
   for (const secret of [
     'Nadia', 'Sultana', 'Tariq', 'Hasan', 'Kamrul', 'Islam', 'John', 'ORDER',
-    '4532', '1283', '৪৫৩২', '১২৮৩', '9988776655', '১২৩৪৫৬৭৮৯০১২', '415-555-2671', '1712', '345678',
+    '4532', '1283', '৪৫৩২', '১২৮৩', '১২৩', '9988776655', '১২৩৪৫৬৭৮৯০১২', '415-555-2671', '1712', '345678',
     '০১৭১২', '৩৪৫৬৭৮', '01712345678', '01812345678', '1911223344', 'nadia.s@example.org',
     'victim.zero@example.org', 'ops.lead@example.net', 'admin@example.org',
     'token=secret', 'case-rahim',
