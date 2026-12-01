@@ -50,15 +50,16 @@
     // An AI-generated parent makes the whole picture AI-made; an AI-generated component placed into it is an AI edit.
     const inherited = (active.ingredients || []).filter(i => i.active_manifest && store.manifests[i.active_manifest])
       .flatMap(i => { const m = store.manifests[i.active_manifest], ms = m.signature_info || {};
-        return actionsOf(m).filter(a => a.ai).map(a => ({ ...a, ai: i.relationship === 'parentOf' ? a.ai : 'edited', signer: ms.common_name || ms.issuer || '', generator: generatorOf(m) })); });
+        return actionsOf(m).filter(a => a.ai).map(a => ({ ...a, ai: i.relationship === 'parentOf' ? a.ai : 'edited', signer: ms.common_name || ms.issuer || '' })); });
     const own = kind => actions.find(a => a.ai === kind), parent = kind => !deltas.length && inherited.find(a => a.ai === kind);
+    // The AI tool is the action's own softwareAgent; the claim generator is only the app that signed the manifest.
     const ai = own('generated') || parent('generated') || own('edited') || parent('edited') || null;
     return {
       state, ok, trusted: state === 'trusted', signerChecked: !failuresAll.includes(UNTRUSTED) && state === 'trusted',
       signer: sig.common_name || sig.issuer || '', issuer: sig.issuer || '', signedAt: sig.time || '', alg: sig.alg || '', serial: sig.cert_serial_number || '',
       generator: generatorOf(active), title: active.title || '', format: active.format || '',
       actions, inheritedAi: ai && !actions.includes(ai) ? ai : null,
-      ai: ai ? ai.ai : '', aiAgent: ai ? (ai.agent || (ai.generator ?? generatorOf(active))) : '', aiSigner: ai && ai.signer !== undefined ? ai.signer : (sig.common_name || sig.issuer || ''), aiSourceType: ai ? ai.sourceType : '',
+      ai: ai ? ai.ai : '', aiAgent: ai ? ai.agent : '', aiSigner: ai && ai.signer !== undefined ? ai.signer : (sig.common_name || sig.issuer || ''), aiSourceType: ai ? ai.sourceType : '',
       failures, tamper: failures.some(c => TAMPER.test(c)), ingredientFailures: [...new Set(deltas)],
       successes: codes(am.success), informational: codes(am.informational),
       ingredients: (active.ingredients || []).length, manifests: Object.keys(store.manifests).length,

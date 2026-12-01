@@ -143,4 +143,23 @@ test('c2pa: every Simple-mode result has an en.json key that matches its built-i
   for (const s of cases) { const r = C.describe(s).simple; assert(r.key in en, r.key); assert.strictEqual(fill(en[r.key], r.vars), r.text, r.key); }
 });
 
+test('c2pa: the AI tool named is the action softwareAgent, never the claim generator or an editor', () => {
+  const ai = S.generatedAi.manifests[S.generatedAi.active_manifest];
+  const bare = JSON.parse(JSON.stringify(ai));
+  bare.assertions.forEach(a => ((a.data && a.data.actions) || []).forEach(x => delete x.softwareAgent));
+  bare.claim_generator_info = [{ name: 'Invented Photo Editor' }];
+  const ok = { validation_state: 'Valid', validation_results: { activeManifest: { success: [], informational: [], failure: [] } } };
+  const own = C.summarise({ ...ok, active_manifest: 'urn:ai', manifests: { 'urn:ai': bare } });
+  assert.strictEqual(own.ai, 'generated'); assert.strictEqual(own.aiAgent, '');
+  assert(!C.describe(own).signal.label.includes('Invented Photo Editor'));
+  assert(C.describe(own).signal.label.includes('(trainedAlgorithmicMedia)'));
+  const edited = { ...ok, active_manifest: 'urn:photo', manifests: { 'urn:ai': bare, 'urn:photo': { claim_generator: 'Invented Editor', signature_info: { common_name: 'Invented Signer' },
+    assertions: [{ label: 'c2pa.actions', data: { actions: [{ action: 'c2pa.edited' }] } }], ingredients: [{ relationship: 'parentOf', active_manifest: 'urn:ai' }] } } };
+  const inh = C.summarise(edited);
+  assert.strictEqual(inh.ai, 'generated'); assert.strictEqual(inh.aiAgent, '');
+  const label = C.describe(inh).signal.label;
+  assert(!/Invented (Photo )?Editor|Invented Signer/.test(label), label);
+  assert.strictEqual(C.summarise(S.generatedAi).aiAgent, 'Invented Image Model');
+});
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
