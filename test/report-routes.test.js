@@ -151,6 +151,9 @@ t('crypto anywhere in the text routes to the exchange and the police, never a mo
     'Open a Binance account and send 2000 tk via bKash to activate.',
     'বিকাশ গ্রাহক: ক্রিপ্টো বিনিয়োগে দৈনিক লাভ, বিকাশে ফি পাঠান।',
     'Rocket users, buy 0.01BTC now',
+    'Dear bKash customer, send 500 TRX to claim your prize',
+    'bKash users: deposit 100TRX for daily profit',
+    'Send the fee in Tron to our agent, bKash customers welcome',
     'বিকাশ গ্রাহক: আজই বিটক\u09dfেন কিনুন',
     'বিকাশ গ্রাহক: আজই বিটক\u09af\u09bcেন কিনুন',
   ];
