@@ -155,7 +155,9 @@ test('cases saved before page keys are re-filed on their exact page', async ({ p
   await serveLists(page, info.project.name === 'static');
   await openApp(page);
   await page.evaluate(() => localStorage.setItem('scambunker.cases', JSON.stringify([{ id: 'legacy1', at: '2026-01-01T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
-    text: 'Photos: https://www.dropbox.com/s/old111/pics.zip.', indicators: [{ type: 'domain', key: 'domain:dropbox.com', label: 'dropbox.com' }] }])));
+    text: 'Photos: https://www.dropbox.com/s/old111/pics.zip.', indicators: [{ type: 'domain', key: 'domain:dropbox.com', label: 'dropbox.com' }] },
+    { id: 'legacy2', at: '2026-01-02T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
+    text: 'Read this: https://www.archive.org/details/invented-x', indicators: [{ type: 'domain', key: 'domain:archive.org', label: 'archive.org' }] }])));
   const off = page.locator('#panel-deduction .offender');
   await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/new222/other.zip');
   await expect(off).toHaveCount(0);
@@ -163,6 +165,11 @@ test('cases saved before page keys are re-filed on their exact page', async ({ p
   await expect(off.locator('.linkcard', { hasText: 'dropbox.com/s/old111/pics.zip' })).toContainText('1× before');
   const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases')).find(c => c.id === 'legacy1').indicators.map(i => i.key));
   expect(legacy).toEqual(['page:dropbox.com/s/old111/pics.zip']);
+  // A www alias of a shared host (www.archive.org) is keyed on the page too, so the same page links again.
+  await runText(page, 'Read this again: https://www.archive.org/details/invented-x');
+  await expect(off.locator('.linkcard', { hasText: 'archive.org/details/invented-x' })).toContainText('1× before');
+  await runText(page, 'Another one: https://www.archive.org/details/invented-y');
+  await expect(off).toHaveCount(0);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {

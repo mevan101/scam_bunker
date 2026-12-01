@@ -178,7 +178,7 @@ How I want you to work:
   const SHARED_HOST_PARENT = /^(www\.)?(github\.io|pages\.dev|vercel\.app|netlify\.app|web\.app|firebaseapp\.com|blogspot\.com|wixsite\.com|square\.site|carrd\.co|notion\.site|linktr\.ee|beacons\.ai|bio\.link)$/i; // the parent itself is shared; subdomains (scam-x.vercel.app) still identify
   const NOT_IDENTIFYING = /(^|\.)(facebook|instagram|linkedin|twitter|x|tiktok|youtube|google|whatsapp|telegram|reddit|threads|bsky|discord|snapchat|bit|t|lnkd|tinyurl|goo|ow|is|buff|rebrand|cutt|rb|linktr|wa)\.(com|net|org|ly|me|in|gl|gd|co|ee|app)$/i;
   // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
-  const sharedLink = h => { const FC = window.ScamBunkerFeedsCore; return SHARED_HOST_PARENT.test(h) || !!(FC && FC.isShared(FC.normHost(h) || '')); };
+  const sharedLink = h => { const FC = window.ScamBunkerFeedsCore, b = String(h).toLowerCase().replace(/^www\./, ''); return SHARED_HOST_PARENT.test(h) || !!(FC && [h, b].some(x => FC.isShared(FC.normHost(x) || ''))); };
   // The query often names the page (youtube.com/watch?v=…, onedrive.live.com/?id=…, script.google.com/…/exec?app=…), so it stays
   // in the key, without tracking and display settings. A homepage is not a page of its own unless its query names an item.
   const NOT_PAGE_PARAM = /^(utm_.*|hl|gl|lang|locale|dl|raw|si|feature|fbclid|gclid|igshid|mibextid|ref|ref_src|s|t|ab_channel|pp|persist_app)$/i;
