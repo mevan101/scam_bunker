@@ -64,3 +64,11 @@ test('a camera photo whose QR reader failed is never called safe', async ({ page
   await expect(page.locator('#s-result .s-reasons')).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('#s-verdict-h')).not.toHaveText(/didn’t find known scam patterns/);
 });
+
+test('a link written with Bangla digits keeps its link warnings next to a sender email', async ({ page }) => {
+  await page.fill('#s-text', 'Verify your account now. Email us at help@paypal7-billing.top or visit paypal৭-billing.top');
+  await page.click('#s-go');
+  await expect(page.locator('#s-result .s-actions li').first()).toBeVisible();
+  const acts = (await page.locator('#s-result .s-actions li').allTextContents()).join(' ');
+  expect(acts).toMatch(/Don’t open the link|Do not tap the link/);
+});

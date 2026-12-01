@@ -119,7 +119,8 @@
   // Links that appear as links, not only as the domain after an @ in an email address. `links` and
   // `entities.urls` are in the same order (scam.js analyzes urls.slice(0, 15)).
   function realLinks(c, h) {
-    const text = String(c.text || ''), urls = h.entities?.urls || [];
+    // Same digit normalisation as the extractor (scam.js BN_DIGITS), so a link written with Bangla digits is found.
+    const text = String(c.text || '').replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x09E6)), urls = h.entities?.urls || [];
     return (h.links || []).filter((l, i) => {
       const u = urls[i]; if (!u || (c.url && u === c.url)) return true;
       for (let k = text.indexOf(u); k >= 0; k = text.indexOf(u, k + 1)) if (text[k - 1] !== '@') return true;
