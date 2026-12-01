@@ -93,11 +93,19 @@ test('stripPii removes phones (EN/BD/Bangla), emails, account numbers and names 
   assert(h1.includes('PARCEL DELIVERED') && h2.includes('PARCEL UNDELIVERABLE'), `${h1} | ${h2}`);
   assert.notStrictEqual(S.normalize(h1), S.normalize(h2));
 
-  // Next-line Title-Case headings like "Payment Required:" / "Payment Received:" after "Hello,\n" must not be erased
+  // Next-line Title-Case headings like "Payment Required:" / "Payment Required!" and mixed-case "PAYMENT Required" must not be erased
   const payReq = S.stripPii('Hello,\nPayment Required:\nPlease check your invoice in the portal.');
   const payRec = S.stripPii('Hello,\nPayment Received:\nPlease check your invoice in the portal.');
   assert(payReq.includes('Payment Required:') && payRec.includes('Payment Received:'), `${payReq} | ${payRec}`);
   assert.notStrictEqual(S.normHash(payReq), S.normHash(payRec), 'distinct headings must not collapse to the same normalised hash');
+  const payReqBang = S.stripPii('Hello,\nPayment Required!\nPlease check your invoice in the portal.');
+  const payRecBang = S.stripPii('Hello,\nPayment Received!\nPlease check your invoice in the portal.');
+  assert(payReqBang.includes('Payment Required!') && payRecBang.includes('Payment Received!'), `${payReqBang} | ${payRecBang}`);
+  assert.notStrictEqual(S.normHash(payReqBang), S.normHash(payRecBang));
+  const mixedReq = S.stripPii('Hello, PAYMENT Required\nPlease check your invoice in the portal.');
+  const mixedRec = S.stripPii('Hello, PAYMENT Received\nPlease check your invoice in the portal.');
+  assert(mixedReq.includes('PAYMENT Required') && mixedRec.includes('PAYMENT Received'), `${mixedReq} | ${mixedRec}`);
+  assert.notStrictEqual(S.normHash(mixedReq), S.normHash(mixedRec));
 
   // Colon-terminated wrapped recipient names (with or without honorific) and names whose surname matches a heading word are still redacted
   const colonHonorific = S.stripPii('Hello,\nMr. Rahim Ahmed:\nPlease verify your details.');
@@ -146,10 +154,13 @@ test('adversarial exportPack: zero PII leaks across wrapped names, greetings, UR
       'Nadia Sultana,',
       'Hi Tariq',
       'Hasan,',
-      'Send funds to 4532015112830366 or Account No:',
+      'Dear John ORDER,',
+      'Send funds to 4532-0151-1283-0366 or ৪৫৩২-০১৫১-১২৮৩-০৩৬৬ or Account No:',
       '9988776655',
+      'অ্যাকাউন্ট',
+      '১২৩৪৫৬৭৮৯০১২',
       'Call +1 415-555-2671-',
-      '99999 or +880 1712-',
+      '99999 or +880 1712 345 678 or ০১৭১২-৩৪৫৬৭৮ or +880 1712-',
       '345678 or open https://claim.example/u?email=nadia.s@example.org&phone=+8801911223344',
       'Reply to mailto:ops.lead@example.net immediately before 2026-03-15.',
     ].join('\n'),
@@ -163,9 +174,9 @@ test('adversarial exportPack: zero PII leaks across wrapped names, greetings, UR
   assert.strictEqual(pack.entries.length, 1);
   const json = JSON.stringify(pack);
   for (const secret of [
-    'Nadia', 'Sultana', 'Tariq', 'Hasan', 'Kamrul', 'Islam',
-    '4532015112830366', '9988776655', '415-555-2671', '1712', '345678',
-    '01712345678', '01812345678', '1911223344', 'nadia.s@example.org',
+    'Nadia', 'Sultana', 'Tariq', 'Hasan', 'Kamrul', 'Islam', 'John', 'ORDER',
+    '4532', '1283', '৪৫৩২', '১২৮৩', '9988776655', '১২৩৪৫৬৭৮৯০১২', '415-555-2671', '1712', '345678',
+    '০১৭১২', '৩৪৫৬৭৮', '01712345678', '01812345678', '1911223344', 'nadia.s@example.org',
     'victim.zero@example.org', 'ops.lead@example.net', 'admin@example.org',
     'token=secret', 'case-rahim',
   ]) {

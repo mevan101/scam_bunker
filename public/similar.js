@@ -117,6 +117,7 @@
       counts.accounts++; return '[ACCOUNT]';
     });
     s = s.replace(/\b\d{4}[\s-]\d{4}[\s-]\d{4}[\s-]\d{4}\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
+    s = s.replace(/(^|[^\u09E6-\u09EF])[\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}[\s-][\u09E6-\u09EF]{4}(?![\u09E6-\u09EF])/g, (m, pre) => { counts.accounts++; return pre + '[ACCOUNT]'; });
     // Labeled account numbers: allow a newline after the label, keep horizontal separators inside the value,
     // and never redact payment amounts followed by a currency unit (e.g. "bank\n120000 taka").
     s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)(?:[ \t]*(?:no\.?|num(?:ber)?|#)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val, offset, full) => {
@@ -160,7 +161,11 @@
     s = s.replace(/(^|[\n.!?:;"'“‘(\s])((?:dear|hello|hi|hey|good[ \t]+(?:morning|afternoon|evening)|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b[,:]?(?:[ \t]+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?[ \t]+)([A-Z][A-Za-z]{1,20}(?:[ \t]+[A-Z][A-Za-z]{1,20}){0,2})(?=[,\s!.:;\n]|$)/gim, (m, lead, greet, cand, offset, full) => {
       const trail = full[offset + m.length] || '';
       const words = cand.split(/\s+/);
+      const hasHonorific = /\b(?:mr|mrs|ms|miss|dr|prof|md)\.?\s*$/i.test(greet);
+      const isDirectSalutation = /^\s*(?:dear|attn|attention)\b/i.test(greet);
       const allCapsOnly = words.every(w => /^[A-Z]{2,20}$/.test(w));
+      const allHeadingWords = words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
+      if (allHeadingWords && !hasHonorific && !isDirectSalutation) return m;
       const validWords = words.every(w => {
         const low = w.toLowerCase();
         if (GENERIC_EN.has(low)) return false;
@@ -173,7 +178,7 @@
     });
     // 4b. Wrapped Title-Case recipient names across a line break (e.g. "Dear\nRahim Ahmed," or "Hello,\nMr. Rahim Ahmed:")
     // Strictly Title Case so next-line ALL-CAPS headings ("Hello,\nPARCEL DELIVERED:") are never erased, and
-    // colon-terminated notice headings without an honorific ("Hello,\nPayment Required:") are preserved.
+    // notice headings without an honorific ("Hello,\nPayment Required:" or "Hello,\nPayment Required!") are preserved.
     s = s.replace(/(^|[\n.!?][ \t]*)((?:dear|hello|hi|hey|greetings|attn|attention|priyo|assalamu[ \t]*alaikum|salam)\b,?(?:\s+(?:mr|mrs|ms|miss|dr|prof|md)\.?)?\s+)([A-Z][a-z]{1,20}(?:\s+[A-Z][a-z]{1,20}){0,2})(?=[,!\n:;]|$)/gim, (m, lead, greet, cand, offset, full) => {
       if (!/\r?\n/.test(m)) return m;
       const trail = full[offset + m.length] || '';
@@ -181,7 +186,8 @@
       const isDirectSalutation = /^\s*(?:dear|attn|attention)\b/i.test(greet);
       const words = cand.split(/\s+/);
       if (!words.every(w => /^[A-Z][a-z]{1,20}$/.test(w) && !GENERIC_EN.has(w.toLowerCase()))) return m;
-      if (trail === ':' && !hasHonorific && !isDirectSalutation && words.some(w => NOT_HEADING_NAME.has(w.toLowerCase()))) return m;
+      const allHeadingWords = words.every(w => NOT_HEADING_NAME.has(w.toLowerCase()));
+      if (!hasHonorific && !isDirectSalutation && (allHeadingWords || (trail === ':' && words.some(w => NOT_HEADING_NAME.has(w.toLowerCase()))))) return m;
       counts.names++; return lead + greet + '[NAME]';
     });
     // Also catch a trailing wrapped surname after an already-redacted [NAME] (e.g. "Dear [NAME]\nAhmed,")
