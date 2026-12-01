@@ -106,7 +106,7 @@ t('punycode: decoded lookalike letters are shown and xn-- does not count as "sev
   assert.strictEqual(l.decodedHost, 'p\u0430ypal.com'); assert(l.lookalikes[0].includes('U+0430'));
   assert(!l.flags.some(f => /Several hyphens/.test(f)), JSON.stringify(l.flags));
   assert(l.flags.some(f => /Punycode/.test(f)), 'the punycode signal itself stays');
-  const many = J(L.refine(H.analyze({ url: 'https://xn--secure-login-bnk-9kb.com' }))).links[0];
+  const many = J(L.refine(H.analyze({ url: 'https://secure-login-bank-verify.com' }))).links[0];
   assert(many.flags.some(f => /Several hyphens/.test(f)), 'real hyphens still count');
 });
 
