@@ -116,7 +116,79 @@
       observations: Array.isArray(v.observations) ? v.observations.filter(o => o && typeof o === 'object' && !Array.isArray(o)) : [] };
   }
 
-  root.ScamBunkerAI = { leadVerdict, createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS };
+  // ---------- Consent & truthful privacy copy (pure, exported for tests) ----------
+  const CONSENT_KEY = 'scambunker.ai.consent';
+  function consentKey(s) {
+    if (!s || !s.ai || !s.provider) return '';
+    return `server:${s.provider}:${s.local ? 'local' : 'remote'}`;
+  }
+  function readConsentMap(storage) {
+    try { const raw = storage.getItem(CONSENT_KEY); const o = raw ? JSON.parse(raw) : {}; return o && typeof o === 'object' ? o : {}; } catch { return {}; }
+  }
+  function writeConsentMap(storage, map) {
+    try { storage.setItem(CONSENT_KEY, JSON.stringify(map)); return true; } catch { return false; }
+  }
+  function isConsentedIn(storage, key) { return !!key && !!readConsentMap(storage)[key]; }
+  function setConsentIn(storage, key, val) {
+    if (!key) return false;
+    const m = readConsentMap(storage);
+    if (val) m[key] = true; else delete m[key];
+    return writeConsentMap(storage, m);
+  }
+
+  // Truthful privacy wording and quiet status line for every state:
+  // 1. no provider  2. server provider available but not consented  3. consented local (device or this computer)  4. consented remote
+  function privacyCopy({ server, activeProviders = [], staticMode = false, serverConsented = false, agentsRan = false, handedOff = false } = {}) {
+    const active = (activeProviders || []).filter(Boolean);
+    const isLocalP = p => (typeof p.isLocal === 'function' ? p.isLocal() : p.kind === 'local');
+    const remotePs = active.filter(p => !isLocalP(p));
+    const serverLocalPs = active.filter(p => isLocalP(p) && p.via === 'server');
+    const devicePs = active.filter(p => isLocalP(p) && p.via !== 'server');
+    const handoffNote = handedOff ? ' You sent this case to claude.ai.' : '';
+    const unconsentedServer = !staticMode && !!(server && server.ai) && !serverConsented;
+
+    if (remotePs.length) {
+      const names = remotePs.map(p => p.shortLabel || p.label || p.id).join(', ');
+      return {
+        state: 'remote',
+        homePrivacy: `Free. Built-in checks run on your device. Because you turned on ${names}, message text (with contacts removed) leaves your device to ${names}.`,
+        aiStatus: `AI check: ${names} (leaves this device)`,
+        footerPrivacy: `Built-in checks ran on your device. Message text (with contacts removed) can leave your device to ${names}.${handoffNote}`,
+      };
+    }
+    if (serverLocalPs.length) {
+      return {
+        state: 'local-computer',
+        homePrivacy: 'Free and private. Checked on your device and with an AI model on this computer; nothing leaves your computer.',
+        aiStatus: 'AI check: an AI model on this computer',
+        footerPrivacy: `Checked on your device and with an AI model on this computer. Nothing left your computer.${agentsRan ? ' Agents on this computer reviewed it too.' : ''}${handoffNote}`,
+      };
+    }
+    if (devicePs.length) {
+      return {
+        state: 'on-device',
+        homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
+        aiStatus: 'AI check: on this device',
+        footerPrivacy: `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.${handoffNote}`,
+      };
+    }
+    if (unconsentedServer) {
+      return {
+        state: 'unconsented',
+        homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
+        aiStatus: 'AI check: off',
+        footerPrivacy: `Checked on your device. Nothing was uploaded. AI check is off until you approve it.${handoffNote}`,
+      };
+    }
+    return {
+      state: 'off',
+      homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
+      aiStatus: 'AI check: off',
+      footerPrivacy: `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.${handoffNote}`,
+    };
+  }
+
+  root.ScamBunkerAI = { leadVerdict, createRegistry, ensemble, guardVerdict, aiReasons, band, autoAllowed, caseText, logit, sigmoid, KINDS, CAPS, consentKey, isConsentedIn, setConsentIn, privacyCopy };
   const SB = root.ScamBunker;
   if (typeof document === 'undefined' || !SB) return; // tests / no app
 
@@ -129,51 +201,119 @@
   const register = p => { const id = reg.register(p); document.dispatchEvent(new CustomEvent('sb:ai-change')); return id; };
   const unregister = id => { const r = reg.unregister(id); document.dispatchEvent(new CustomEvent('sb:ai-change')); return r; };
 
-  // ---------- Consent before case content goes to a remote provider ----------
-  // The same dialog and redaction as the claude.ai handoff (public/handoff.js). Only on-device / this-computer
-  // providers (kind 'local') skip it. Without the dialog nothing is sent.
+  const isServerConsented = () => {
+    try { return isConsentedIn(localStorage, consentKey(SB.server())); } catch { return false; }
+  };
+  const setServerConsent = val => {
+    const k = consentKey(SB.server());
+    if (!k) return false;
+    try { setConsentIn(localStorage, k, !!val); } catch { }
+    document.dispatchEvent(new CustomEvent('sb:ai-change'));
+    return !!val;
+  };
+  root.ScamBunkerAI.isServerConsented = isServerConsented;
+  root.ScamBunkerAI.setServerConsent = setServerConsent;
+
+  // ---------- Consent before case content goes to a provider that needs approval ----------
+  // The same dialog and redaction as the claude.ai handoff (public/handoff.js).
+  // Remote providers always ask; server-configured providers (including localhost/127.0.0.1) ask on first use
+  // and remember consent per provider in localStorage.
   const remote = p => !p || (typeof p.isLocal === 'function' ? !p.isLocal() : p.kind !== 'local');
   const HO = () => root.ScamBunkerHandoff;
   async function askToSend(c, p, build, extra, photo) {
-    if (!remote(p)) return { redact: false };
+    const needsFirstConsent = !!(p && p.needsConsent && !p.consented?.());
+    if (!remote(p) && !needsFirstConsent) return { redact: false };
     const X = HO(); if (!X || !X.consent) throw new Error('Could not open the send dialog, so nothing was sent.');
-    const o = await X.consent({ case: c, to: p.label, build, extra, photo });
+    const notes = [...(extra || [])];
+    if (!remote(p) && needsFirstConsent) {
+      notes.push('Nothing leaves your computer. Your choice is remembered for this provider; you can change it anytime in AI settings.');
+    } else if (needsFirstConsent) {
+      notes.push('Your message text leaves this device. Your choice is remembered for this provider; you can change it anytime in AI settings.');
+    }
+    const o = await X.consent({ case: c, to: p.label, build, extra: notes, photo });
     if (!o) throw new Error(X.COPY['consent.cancelled']);
+    if (needsFirstConsent && typeof p.setConsented === 'function') p.setConsented(true);
     return o;
   }
 
   // ---------- Classify a case ----------
-  // Automatic checks go only to providers the person turned on in AI settings (which says what is sent), and remote
-  // ones get the text with phone numbers, emails and names removed. "Check it with AI" asks first.
+  // Automatic checks go only to providers the user has consented to / turned on; server-configured providers stay off
+  // until approved via the consent dialog. "Check it with AI" asks first and supports Cancel + timeout.
+  let classifyCtrl = null;
   async function classifyCase(c, { manual = false } = {}) {
     const text = caseText(c); if (!text) return null;
-    if (!manual && !autoAllowed(c)) { c.ai = { ...(c.ai || {}), held: true, layers: [], errors: [] }; showLayers(c); return null; }
-    const ps = (await reg.available('classify')).slice(0, 3); if (!ps.length) return null;
+    const allPs = (await reg.available('classify')).slice(0, 3);
+    if (!allPs.length) return null;
+    const consentedPs = allPs.filter(p => !p.needsConsent || p.consented?.());
+    if (!manual) {
+      if (!consentedPs.length) {
+        c.ai = { ...(c.ai || {}), needsConsent: true, running: false, layers: [], errors: [] };
+        showLayers(c); syncSimplePrivacy();
+        return null;
+      }
+      if (!autoAllowed(c)) { c.ai = { ...(c.ai || {}), held: true, running: false, layers: [], errors: [] }; showLayers(c); syncSimplePrivacy(); return null; }
+    }
+    const ps = manual ? allPs : consentedPs;
     await weightsReady;
-    const X = HO(), far = ps.filter(remote);
+    const X = HO(), needAsk = ps.filter(p => remote(p) || (p.needsConsent && !p.consented?.()));
     let redact = true;
-    if (manual && far.length) redact = (await askToSend(c, { label: far.map(p => p.label).join(', ') }, async o => o.redact ? X.redactText(text) : text)).redact;
+    if (manual && needAsk.length) {
+      const anyRemote = needAsk.some(remote);
+      const label = needAsk.map(p => p.label).join(', ');
+      const extra = [anyRemote ? 'Your message text leaves this device. Your choice is remembered for this provider; you can change it anytime in AI settings.' : 'Nothing leaves your computer. Your choice is remembered for this provider; you can change it anytime in AI settings.'];
+      const o = await askToSend(c, { label, kind: anyRemote ? 'cloud' : 'local', needsConsent: true, consented: () => false }, async x => x.redact ? X.redactText(text) : text, extra);
+      redact = o.redact;
+      needAsk.forEach(p => { if (p.needsConsent && typeof p.setConsented === 'function') p.setConsented(true); });
+    }
     const toSend = p => !remote(p) ? text : redact ? X?.redactText?.(text) : text;
-    c.ai = { running: true, held: false, layers: [], errors: [] }; showLayers(c);
-    const res = await Promise.allSettled(ps.map(p => { const t = toSend(p); return t ? p.classify(t, { lang: c.heuristics?.lang }) : Promise.reject(new Error('Not sent: the privacy filter did not load.')); }));
+    if (classifyCtrl) { try { classifyCtrl.abort(); } catch { } }
+    const ctrl = new AbortController();
+    classifyCtrl = ctrl;
+    const asking = ps.map(p => p.label).join(', ');
+    c.ai = { running: true, asking, held: false, needsConsent: false, cancelled: false, timedOut: false, layers: [], errors: [] };
+    showLayers(c); syncSimplePrivacy();
+    const res = await Promise.allSettled(ps.map(p => {
+      const t = toSend(p);
+      return t ? p.classify(t, { lang: c.heuristics?.lang, signal: ctrl.signal, timeoutMs: 30000 }) : Promise.reject(new Error('Not sent: the privacy filter did not load.'));
+    }));
+    if (ctrl.signal.aborted) {
+      if (classifyCtrl === ctrl) classifyCtrl = null;
+      c.ai = { running: false, cancelled: true, layers: [], errors: [] };
+      showLayers(c); syncSimplePrivacy();
+      return c.ai;
+    }
+    if (classifyCtrl === ctrl) classifyCtrl = null;
     const layers = [], errors = [];
+    let timedOut = false;
     res.forEach((r, i) => {
       const p = ps[i], model = typeof p.model === 'function' ? p.model() : p.model || r.value?.model || '';
       if (r.status === 'fulfilled' && r.value && Number.isFinite(r.value.scam)) layers.push({ id: p.id, label: p.label, kind: p.kind, via: p.via, model: r.value.model || model, scam: r.value.scam, labels: r.value.labels || {}, reason: r.value.reason || '' });
-      else errors.push({ id: p.id, label: p.label, message: r.reason?.message || 'No usable answer' });
+      else {
+        const isTimeout = r.reason?.code === 'timeout' || r.reason?.code === 'ai_timeout' || /didn't answer in time|took too long/i.test(r.reason?.message || '');
+        if (isTimeout) timedOut = true;
+        errors.push({ id: p.id, label: p.label, timeout: isTimeout, message: isTimeout ? "The AI didn't answer in time. Your result above is from the built-in checks." : (r.reason?.message || 'No usable answer') });
+      }
     });
     const base = c.local || {}, rule = c.heuristics?.score ?? base.risk ?? 0;
     const combined = ensemble(rule, layers, weights);
-    c.ai = { running: false, layers, errors, method: combined.method, rules: rule, risk: combined.risk };
+    c.ai = { running: false, timedOut, layers, errors, method: combined.method, rules: rule, risk: combined.risk };
     if (combined.method === 'ensemble' && c.local && !c.local.aiAdjusted) {
       const g = guardVerdict(c.local.verdict, combined.risk);
       c.local = { ...c.local, risk: g.risk, verdict: g.verdict, aiAdjusted: true, ruleRisk: c.local.risk, ruleVerdict: c.local.verdict };
     }
-    showLayers(c);
+    showLayers(c); syncSimplePrivacy();
     const reasons = aiReasons(layers, (c.local || {}).ruleVerdict || base.verdict, weights);
     if (reasons.length && typeof SB.addReasons === 'function') SB.addReasons(c, reasons);
     else if (combined.method === 'ensemble') SB.renderAll();
     return c.ai;
+  }
+
+  function cancelClassify() {
+    if (classifyCtrl) { try { classifyCtrl.abort(); } catch { } classifyCtrl = null; }
+    if (SB.current && SB.current.ai && SB.current.ai.running) {
+      SB.current.ai = { ...SB.current.ai, running: false, cancelled: true };
+      showLayers(SB.current); syncSimplePrivacy();
+    }
   }
 
   // ---------- Investigator: each layer's score and model ----------
@@ -183,14 +323,102 @@
     if (!box) { box = document.createElement('div'); box.id = 'ai-layers'; box.className = 'callout'; box.setAttribute('role', 'status'); verdict.after(box); }
     if (c !== SB.current || !c.ai) { box.hidden = true; return; }
     const a = c.ai, esc = SB.esc; box.hidden = false;
-    if (a.held) { box.innerHTML = `<b>AI check not run.</b> This text was read from an image, so it is not sent anywhere automatically. <button type="button" class="link" data-ai-classify>Check it with AI</button> <span class="muted">(sends the text to the AI models you turned on in AI settings)</span>`; return; }
-    if (a.running) { box.innerHTML = '<b>AI check:</b> asking the AI models you turned on…'; return; }
+    if (a.needsConsent) { box.innerHTML = `<b>AI check is off.</b> Nothing was sent to an AI provider. <button type="button" class="link" data-ai-classify>Check it with AI</button> <span class="muted">(asks before sending)</span>`; return; }
+    if (a.held) { box.innerHTML = `<b>AI check not run.</b> This text was read from an image, so it is not sent anywhere automatically. <button type="button" class="link" data-ai-classify>Check it with AI</button>`; return; }
+    if (a.running) { box.innerHTML = `<b>AI check:</b> asking ${esc(a.asking || 'AI')}… <button type="button" class="link" data-ai-cancel>Cancel</button>`; return; }
+    if (a.cancelled) { box.innerHTML = `<b>AI check cancelled.</b> Your result above is from the built-in checks. <button type="button" class="link" data-ai-classify>Try again</button>`; return; }
+    if (a.timedOut && !a.layers.length) { box.innerHTML = `<b>AI check:</b> The AI didn’t answer in time. Your result above is from the built-in checks. <button type="button" class="link" data-ai-classify>Try again</button>`; return; }
     const rows = [`Rules: ${a.rules}/100`, ...a.layers.map(l => { const b = band(l, weights); return `${esc(who(l))} (${esc(where(l))}): ${b.band === 'none' ? 'no clear signs' : `${b.band} signs`} (${b.calibrated ? 'calibrated band' : `uncalibrated model score ${l.scam.toFixed(2)}`})`; })];
     box.innerHTML = `<b>AI check</b> · ${rows.join(' · ')} · ${a.method === 'ensemble' ? `combined risk ${a.risk}/100 (benchmark weights)` : 'risk is the rule score (no benchmark weights yet)'}${a.errors.length ? `<br>${a.errors.map(e => `${esc(e.label)}: ${esc(e.message)}`).join('<br>')}` : ''}`;
   }
-  document.addEventListener('click', e => { if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }).catch(err => SB.toast(err.message)); });
-  document.addEventListener('sb:case', e => { showLayers(e.detail); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
-  document.addEventListener('sb:case-open', () => showLayers(SB.current || {}));
+
+  // ---------- Simple mode: truthful privacy wording + quiet "AI check: ..." status line ----------
+  // Hooks into Simple mode DOM without editing public/simple.js.
+  let syncSeq = 0;
+  async function syncSimplePrivacy() {
+    const seq = ++syncSeq;
+    const s = SB.server();
+    const allPs = await reg.available('classify');
+    if (seq !== syncSeq) return;
+    const activePs = allPs.filter(p => !p.needsConsent || p.consented?.());
+    const c = SB.current;
+    const agentsRan = !!(c && Object.entries(c.agents || {}).some(([k, a]) => k !== 'heuristics' && k !== 'metadata' && a && (a.status === 'done' || a.status === 'run')));
+    const handedOff = !!(c && c.handoffs && c.handoffs.length);
+    const copy = privacyCopy({ server: s, activeProviders: activePs, staticMode: SB.isStatic(), serverConsented: isServerConsented(), agentsRan, handedOff });
+
+    // 1. Simple home privacy line + quiet AI status line
+    const homePriv = document.querySelector('#simple-home .s-privacy');
+    if (homePriv) {
+      const span = homePriv.querySelector('span[data-i18n="s.privacy"]') || homePriv.querySelector('span');
+      const isEn = (root.ScamBunkerI18n?.lang?.() || 'en') === 'en';
+      if (span && (isEn || copy.state === 'remote' || copy.state === 'local-computer')) span.textContent = copy.homePrivacy;
+      let st = document.getElementById('s-ai-status');
+      if (!st) {
+        st = document.createElement('p');
+        st.id = 's-ai-status';
+        st.className = 's-quiet s-ai-status';
+        st.setAttribute('role', 'status');
+        st.setAttribute('aria-live', 'polite');
+        st.style.marginTop = '4px';
+        homePriv.after(st);
+      }
+      st.textContent = copy.aiStatus;
+    }
+
+    // 2. Simple result footer: truthful privacy wording + live AI status / Cancel / timeout
+    const foot = document.querySelector('#s-result .s-foot');
+    if (foot && c) {
+      const esc = SB.esc;
+      const quiet = foot.querySelector('p.s-quiet:not(#s-result-ai-status)');
+      if (quiet) {
+        const isEn = (root.ScamBunkerI18n?.lang?.() || 'en') === 'en';
+        if (isEn || copy.state === 'remote' || copy.state === 'local-computer' || copy.state === 'unconsented') {
+          quiet.textContent = copy.footerPrivacy;
+        }
+      }
+      let rst = document.getElementById('s-result-ai-status');
+      if (!rst) {
+        rst = document.createElement('p');
+        rst.id = 's-result-ai-status';
+        rst.className = 's-quiet s-ai-status';
+        rst.setAttribute('role', 'status');
+        rst.setAttribute('aria-live', 'polite');
+        foot.appendChild(rst);
+      }
+      const a = c.ai;
+      if (a && a.running) {
+        rst.innerHTML = `AI check: asking ${esc(a.asking || 'AI')}… <button type="button" class="link" data-ai-cancel>Cancel</button>`;
+      } else if (a && a.cancelled) {
+        rst.innerHTML = `AI check cancelled. Your result above is from the built-in checks. <button type="button" class="link" data-ai-classify>Try again</button>`;
+      } else if (a && a.timedOut && !a.layers?.length) {
+        rst.innerHTML = `The AI didn’t answer in time. Your result above is from the built-in checks. <button type="button" class="link" data-ai-classify>Try again</button>`;
+      } else if (a && a.errors?.length && !a.layers?.length) {
+        rst.innerHTML = `${esc(a.errors[0].message)} <button type="button" class="link" data-ai-classify>Try again</button>`;
+      } else if (a && a.needsConsent) {
+        rst.innerHTML = `${esc(copy.aiStatus)} · <button type="button" class="link" data-ai-classify>Check it with AI</button>`;
+      } else {
+        rst.textContent = copy.aiStatus;
+      }
+    }
+  }
+
+  // Observe #s-result so every time public/simple.js re-renders a result, the privacy & AI status lines stay truthful.
+  const sResultEl = document.getElementById('s-result');
+  if (sResultEl && typeof MutationObserver === 'function') {
+    new MutationObserver(() => { syncSimplePrivacy(); }).observe(sResultEl, { childList: true });
+  }
+
+  document.addEventListener('click', e => {
+    if (e.target.closest('[data-ai-cancel]')) { e.preventDefault(); cancelClassify(); return; }
+    if (e.target.closest('[data-ai-classify]') && SB.current) classifyCase(SB.current, { manual: true }).catch(err => SB.toast(err.message));
+  });
+  document.addEventListener('sb:ready', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:ai-change', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:lang', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:handoff', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:case-complete', () => { syncSimplePrivacy(); });
+  document.addEventListener('sb:case', e => { showLayers(e.detail); syncSimplePrivacy(); classifyCase(e.detail).catch(err => console.warn('AI check failed', err)); });
+  document.addEventListener('sb:case-open', () => { showLayers(SB.current || {}); syncSimplePrivacy(); });
 
   // ---------- Explain and the agent team through any provider ----------
   async function explain(c, provider) {
@@ -203,8 +431,9 @@
   }
 
   let teamBusy = false;
-  async function runTeam(c, provider, onStep) {
+  async function runTeam(c, provider, onStep, opts = {}) {
     const PR = root.ScamBunkerPrompt, p = provider || await reg.best('explain');
+    const signal = opts.signal;
     if (!c || !p || !PR) throw new Error('No AI model is turned on. Open AI settings to add one.');
     if (teamBusy) throw new Error('The agent team is already working on a case.');
     teamBusy = true;
@@ -225,7 +454,8 @@
         const prev = c.final;
         step(`The agent team is working (${p.label})…`);
         // Contacts visible in a photo can't be removed from its pixels, so with removal on the photo is not sent.
-        await SB.serverTeam(c, redact ? X.redactDeep(rest) : all);
+        await SB.serverTeam(c, redact ? X.redactDeep(rest) : all, { signal });
+        if (signal?.aborted) throw Object.assign(new Error('Agent team cancelled. Your result above is from the built-in checks.'), { code: 'cancelled' });
         return finish(c.final !== prev ? c.final : null);
       }
       const F = root.DeduceForensics, h = c.heuristics || {};
@@ -241,17 +471,19 @@
       let fresh = null;
       const stillOn = async () => { try { return !!(await p.available()); } catch { return false; } };
       for (const a of roster) { // one at a time: free tiers allow only a few requests a minute
+        if (signal?.aborted) { c.agents[a] = { status: 'err', report: 'Cancelled.' }; continue; }
         if (!await stillOn()) { c.agents[a] = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; continue; }
         c.agents[a] = { status: 'run' }; SB.renderAll(); step(`${PR.AGENTS[a].name} is working (${p.label})…`);
-        try { const report = await p.generate(`CASE FILE\n\n${file}\n\nWrite your specialist report: findings with evidence, confidence per finding, and open questions. Under 400 words. Plain text, short headed sections.`, { system: PR.AGENTS[a].brief, maxTokens: 1400 }); c.agents[a] = { status: 'done', report }; reports.push({ name: PR.AGENTS[a].name, report }); }
+        try { const report = await p.generate(`CASE FILE\n\n${file}\n\nWrite your specialist report: findings with evidence, confidence per finding, and open questions. Under 400 words. Plain text, short headed sections.`, { system: PR.AGENTS[a].brief, maxTokens: 1400, signal, timeoutMs: 90000 }); c.agents[a] = { status: 'done', report }; reports.push({ name: PR.AGENTS[a].name, report }); }
         catch (e) { c.agents[a] = { status: 'err', report: e.message }; }
         SB.renderAll();
       }
+      if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; SB.renderAll(); throw Object.assign(new Error('Agent team cancelled. Your result above is from the built-in checks.'), { code: 'cancelled' }); }
       if (!reports.length) { c.agents.lead = { status: 'err', report: 'No specialist report came back, so the lead investigator did not run.' }; SB.renderAll(); throw new Error(c.agents[roster[0]].report || 'No specialist report came back.'); }
       if (!await stillOn()) { c.agents.lead = { status: 'err', report: `${p.label} was turned off, so nothing more was sent.` }; SB.renderAll(); throw new Error(`${p.label} was turned off, so the agent team stopped.`); }
       c.agents.lead = { status: 'run' }; SB.renderAll(); step(`The lead investigator is writing the verdict (${p.label})…`);
       try {
-        const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500 });
+        const raw = await p.generate(`CASE FILE\n\n${file}\n\nSPECIALIST REPORTS\n\n${reports.map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n')}`, { system: PR.LEAD_BRIEF, maxTokens: 2500, signal, timeoutMs: 90000 });
         let parsed = null; try { parsed = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)); } catch { }
         const lv = leadVerdict(parsed, (c.local || {}).risk);
         if (lv) { fresh = { ...lv, source: p.label }; c.final = fresh; c.agents.lead = { status: 'done', report: String(lv.deduction ?? '') }; }
@@ -262,6 +494,6 @@
     } finally { teamBusy = false; }
   }
 
-  SB.ai = { register, unregister, list: reg.list, get: reg.get, available: reg.available, best: reg.best, prefer, ensemble, guardVerdict, classifyCase, explain, runTeam, weights: () => weights, busy: () => teamBusy };
+  SB.ai = { register, unregister, list: reg.list, get: reg.get, available: reg.available, best: reg.best, prefer, ensemble, guardVerdict, classifyCase, cancelClassify, explain, runTeam, isServerConsented, setServerConsent, weights: () => weights, busy: () => teamBusy };
   document.dispatchEvent(new CustomEvent('sb:ai-ready', { detail: SB.ai }));
 })();

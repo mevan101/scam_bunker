@@ -34,10 +34,11 @@ function rateLimiter({ max = 20, windowMs = 60e3, now = Date.now } = {}) {
 
 function createBot({
   token, fetch = globalThis.fetch, engine, appUrl, defaultCountry, log = console,
-  apiBase = 'https://api.telegram.org', pollTimeout = 50, perChat = 20, perMinute = 600, now = Date.now,
+  apiBase = process.env.TELEGRAM_API_BASE || 'https://api.telegram.org', pollTimeout = 50, perChat = 20, perMinute = 600, now = Date.now,
   sleep = ms => new Promise(r => setTimeout(r, ms)), // keeps a stand-alone bot alive while it backs off
 } = {}) {
   if (!token) throw new Error('TELEGRAM_BOT_TOKEN is not set');
+  apiBase = String(apiBase || 'https://api.telegram.org').replace(/\/+$/, '');
   engine = engine || createEngine({ appUrl, defaultCountry });
   const chats = rateLimiter({ max: perChat, now }), all = rateLimiter({ max: perMinute, now });
   const stats = { checked: 0, limited: 0, media: 0, errors: 0 };
@@ -53,8 +54,16 @@ function createBot({
       return j.result;
     } finally { clearTimeout(timer); }
   }
+  // Extract the underlying OS/socket error code (handles Node fetch's AggregateError on dual-stack refused connections).
+  function errCode(e) {
+    if (!e || typeof e !== 'object') return '';
+    if (typeof e.code === 'string' && e.code) return e.code;
+    if (e.cause) { const c = errCode(e.cause); if (c) return c; }
+    if (Array.isArray(e.errors)) { for (const x of e.errors) { const c = errCode(x); if (c) return c; } }
+    return '';
+  }
   // A short, content-free reason for logs (the token is part of the URL, so never log the URL or a raw fetch error).
-  const why = e => (e instanceof TelegramError ? e.message : `network error (${e?.cause?.code || e?.name || 'unknown'})`);
+  const why = e => (e instanceof TelegramError ? e.message : `network error (${errCode(e) || (e?.name && e.name !== 'TypeError' ? e.name : 'connection failed')})`);
 
   async function send(chatId, text, replyTo) {
     if (all.allow('*') !== 'ok') return;

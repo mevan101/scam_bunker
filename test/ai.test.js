@@ -207,4 +207,63 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.strictEqual((await s.routes['/api/ai/classify']({ text: 'Pay now' })).scam, 0.4);
   await assert.rejects(s.routes['/api/ai/generate']({ prompt: 'x' }), e => e.status === 429 && /Too many AI requests/.test(e.message));
   console.log('✓ server provider: reuses llm(), strict classify, rate-limited with plain errors');
+
+  // ---------- Item 2: consent storage (per provider, try/catch) & truthful privacy wording in all 4 states ----------
+  const mem = new Map();
+  const fakeStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)) };
+  const brokenStorage = { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); } };
+  const kLocal = AI.consentKey({ ai: true, provider: '127.0.0.1', local: true });
+  const kRemote = AI.consentKey({ ai: true, provider: 'api.groq.com', local: false });
+  assert.strictEqual(AI.isConsentedIn(fakeStorage, kLocal), false, 'unconsented by default');
+  assert.strictEqual(AI.setConsentIn(fakeStorage, kLocal, true), true);
+  assert.strictEqual(AI.isConsentedIn(fakeStorage, kLocal), true, 'remembered for local provider');
+  assert.strictEqual(AI.isConsentedIn(fakeStorage, kRemote), false, 'consent is scoped per provider');
+  assert.strictEqual(AI.isConsentedIn(brokenStorage, kLocal), false, 'storage errors are caught');
+  assert.strictEqual(AI.setConsentIn(brokenStorage, kLocal, true), false, 'storage write errors are caught');
+
+  // State 1: no provider
+  const cOff = AI.privacyCopy({ server: { ai: false }, activeProviders: [], staticMode: false, serverConsented: false });
+  assert.strictEqual(cOff.aiStatus, 'AI check: off');
+  assert.match(cOff.homePrivacy, /nothing is uploaded/i);
+  assert.doesNotMatch(cOff.footerPrivacy, /agents are reviewing/i);
+
+  // State 2: server provider configured in .env, NOT consented
+  const cUnconsented = AI.privacyCopy({ server: { ai: true, provider: '127.0.0.1', local: true }, activeProviders: [], staticMode: false, serverConsented: false });
+  assert.strictEqual(cUnconsented.aiStatus, 'AI check: off');
+  assert.match(cUnconsented.footerPrivacy, /Nothing was uploaded.*off until you approve it/i);
+  assert.doesNotMatch(cUnconsented.footerPrivacy, /agents are reviewing/i);
+
+  // State 3: consented local provider on 127.0.0.1 / localhost
+  const cLocal = AI.privacyCopy({
+    server: { ai: true, provider: '127.0.0.1', local: true },
+    activeProviders: [{ id: 'server', label: 'an AI model on this computer', kind: 'local', via: 'server' }],
+    staticMode: false, serverConsented: true, agentsRan: false,
+  });
+  assert.strictEqual(cLocal.aiStatus, 'AI check: an AI model on this computer');
+  assert.match(cLocal.homePrivacy, /an AI model on this computer/i);
+  assert.doesNotMatch(cLocal.footerPrivacy, /agents.*reviewed/i, 'never claim agents reviewed when none ran');
+
+  // State 4: consented remote provider (must name it and say text leaves the device)
+  const cRemote = AI.privacyCopy({
+    server: { ai: true, provider: 'api.groq.com', local: false },
+    activeProviders: [{ id: 'server', label: 'api.groq.com (via local app)', shortLabel: 'api.groq.com', kind: 'cloud', via: 'server' }],
+    staticMode: false, serverConsented: true,
+  });
+  assert.match(cRemote.aiStatus, /api\.groq\.com.*leaves this device/i);
+  assert.match(cRemote.homePrivacy, /api\.groq\.com.*leaves your device/i);
+  assert.match(cRemote.footerPrivacy, /leave your device.*api\.groq\.com/i);
+  console.log('✓ Item 2: per-provider consent storage and truthful privacy wording in all 4 states');
+
+  // ---------- Item 3: client chat() respects AbortSignal cancellation and maps timeout cleanly ----------
+  const ac = new AbortController();
+  ac.abort();
+  await assert.rejects(
+    C.chat(groq, { key: 'k' }, msgs, { signal: ac.signal }, { fetch: async () => { throw new Error('should not fetch'); } }),
+    e => e.code === 'cancelled'
+  );
+  await assert.rejects(
+    C.chat(groq, { key: 'k' }, msgs, { timeoutMs: 50 }, { fetch: async () => { const e = new Error('timed out'); e.name = 'TimeoutError'; throw e; } }),
+    e => e.code === 'timeout' && /took too long/.test(e.message)
+  );
+  console.log('✓ Item 3: client chat() supports cancellation and plain timeout message');
 })().catch(e => { console.error(e); process.exit(1); });

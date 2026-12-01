@@ -113,10 +113,17 @@
     let json = !!opts.json;
     for (let attempt = 0; attempt < 3; attempt++) {
       if (deps.guard) deps.guard(); // re-checked before every send, including retries
+      if (opts.signal?.aborted) throw Object.assign(new Error('Cancelled.'), { code: 'cancelled' });
       const { url, init } = buildRequest(preset, cfg, messages, { ...opts, json });
+      const ts = AbortSignal.timeout(opts.timeoutMs || 90000);
+      const sig = opts.signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([ts, opts.signal]) : ts;
       let r;
-      try { r = await doFetch(url, { ...init, signal: AbortSignal.timeout(opts.timeoutMs || 90000) }); }
-      catch (e) { throw new Error(plainError(preset, /Timeout|Abort/.test(e?.name) ? { timeout: true } : { network: true })); }
+      try { r = await doFetch(url, { ...init, signal: sig }); }
+      catch (e) {
+        if (opts.signal?.aborted) throw Object.assign(new Error('Cancelled.'), { code: 'cancelled' });
+        if (/Timeout|Abort/.test(e?.name)) throw Object.assign(new Error(plainError(preset, { timeout: true })), { code: 'timeout' });
+        throw new Error(plainError(preset, { network: true }));
+      }
       const j = await r.json().catch(() => ({}));
       if (r.ok) { const t = j?.choices?.[0]?.message?.content; if (typeof t === 'string' && t.trim()) return t; throw new Error(`${preset.label} sent an empty answer. Try again or pick another model.`); }
       const msg = j?.error?.message || (typeof j?.error === 'string' ? j.error : '') || j?.message || '';
@@ -140,11 +147,11 @@
       model: () => getCfg().model || preset.model,
       available: async () => { const c = getCfg(); return usable(preset) && !!c.enabled && (preset.noKey || !!c.key) && (!preset.account || !!c.account); },
       async classify(text, o = {}) {
-        const raw = await limit(() => guard() || chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300 }, { ...deps, guard }));
+        const raw = await limit(() => guard() || chat(preset, getCfg(), P().classifyMessages(text, o), { json: true, maxTokens: 300, timeoutMs: o.timeoutMs || 30000, signal: o.signal }, { ...deps, guard }));
         const v = P().parseClassify(raw); if (!v) throw new Error(`${preset.label} did not answer in the expected format.`);
         return { ...v, model: getCfg().model || preset.model };
       },
-      generate: (prompt, o = {}) => limit(() => guard() || chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2 }, { ...deps, guard })),
+      generate: (prompt, o = {}) => limit(() => guard() || chat(preset, getCfg(), [...(o.system ? [{ role: 'system', content: o.system }] : []), { role: 'user', content: prompt }], { maxTokens: o.maxTokens || 1200, temperature: 0.2, timeoutMs: o.timeoutMs || 90000, signal: o.signal }, { ...deps, guard })),
     };
   }
 
@@ -161,13 +168,24 @@
   const save = (id, patch) => { const a = all(); a[id] = { ...(a[id] || {}), ...patch }; SB.store.set(KEY, a); document.dispatchEvent(new CustomEvent('sb:ai-change')); };
   PRESETS.filter(usable).forEach(p => SB.ai.register(makeProvider(p, () => cfgOf(p.id))));
 
-  // The local app's provider (server.js detectProvider / llm), so the agent team keeps working through it.
+  // The local app's provider (server.js detectProvider / llm): available, but NOT consented until the user approves.
   document.addEventListener('sb:ready', () => {
     const s = SB.server(); if (SB.isStatic() || !s.ai) return;
-    SB.ai.register({ id: 'server', label: `Local app (${s.provider})`, kind: s.local ? 'local' : 'cloud', via: 'server', capabilities: ['classify', 'explain'], model: s.agentModel || '',
+    SB.ai.register({
+      id: 'server',
+      label: s.local ? 'an AI model on this computer' : `${s.provider} (via local app)`,
+      shortLabel: s.local ? 'an AI model on this computer' : s.provider,
+      kind: s.local ? 'local' : 'cloud',
+      via: 'server',
+      needsConsent: true,
+      consented: () => !!root.ScamBunkerAI?.isServerConsented?.(),
+      setConsented: v => root.ScamBunkerAI?.setServerConsent?.(v),
+      capabilities: ['classify', 'explain'],
+      model: s.agentModel || '',
       available: async () => !SB.isStatic() && !!SB.server().ai,
-      async classify(text, o = {}) { const r = await SB.post('/api/ai/classify', { text, lang: o.lang }); return r; },
-      async generate(prompt, o = {}) { return (await SB.post('/api/ai/generate', { prompt, system: o.system, maxTokens: o.maxTokens })).text; } });
+      async classify(text, o = {}) { return SB.post('/api/ai/classify', { text, lang: o.lang }, { timeoutMs: o.timeoutMs || 30000, signal: o.signal }); },
+      async generate(prompt, o = {}) { return (await SB.post('/api/ai/generate', { prompt, system: o.system, maxTokens: o.maxTokens }, { timeoutMs: o.timeoutMs || 90000, signal: o.signal })).text; },
+    });
     refresh();
   });
 
@@ -191,18 +209,36 @@
   const ra = $('#report .report-actions');
   if (ra) ra.insertAdjacentHTML('afterbegin', '<button class="ghost" data-ai-team="investigator" hidden></button>');
 
+  let teamCtrl = null;
   document.addEventListener('click', async e => {
     if (e.target.closest('[data-ai-settings]')) { e.preventDefault(); openSettings(e.target.closest('[data-ai-settings]')); return; }
+    if (e.target.closest('[data-ai-team-cancel]')) {
+      e.preventDefault();
+      if (teamCtrl) { try { teamCtrl.abort(); } catch { } }
+      return;
+    }
     const b = e.target.closest('[data-ai-team]'); if (!b || b.disabled) return;
     const c = SB.current; if (!c) return;
     const p = await teamProvider(); if (!p) { SB.toast('No AI model is turned on. Open AI settings to add one.'); return; }
+    const ctrl = new AbortController();
+    teamCtrl = ctrl;
     const buttons = [...document.querySelectorAll('[data-ai-team]')];
-    buttons.forEach(x => { x.disabled = true; x.textContent = 'The agent team is working…'; });
+    buttons.forEach(x => {
+      x.disabled = true;
+      x.textContent = 'The agent team is working…';
+      if (!x.nextElementSibling?.matches?.('[data-ai-team-cancel]')) {
+        x.insertAdjacentHTML('afterend', '<button type="button" class="ghost sm" data-ai-team-cancel>Cancel</button>');
+      }
+    });
     try {
-      const fresh = await SB.ai.runTeam(c, p, m => SB.toast(m));
+      const fresh = await SB.ai.runTeam(c, p, m => SB.toast(m), { signal: ctrl.signal });
       SB.toast(fresh ? `${p.label}’s agent team has given its verdict` : `${p.label} answered, but without a clear verdict. See the Agents section`);
     } catch (err) { SB.toast(err.message || 'The agent team could not finish. Please try again.'); }
-    finally { document.querySelectorAll('[data-ai-team]').forEach(x => { x.disabled = false; x.textContent = teamText(x); }); }
+    finally {
+      if (teamCtrl === ctrl) teamCtrl = null;
+      document.querySelectorAll('[data-ai-team-cancel]').forEach(x => x.remove());
+      document.querySelectorAll('[data-ai-team]').forEach(x => { x.disabled = false; x.textContent = teamText(x); });
+    }
   });
 
   // ---------- AI settings dialog ----------
@@ -238,20 +274,31 @@
     const list = (await SB.ai.available('explain')), cur = SB.ai.prefer() || '';
     return `<label class="field"><span>Use for the agent team and “Ask … about this”</span><select id="ai-prefer"><option value="">Automatic (on-device first)</option>${list.map(p => `<option value="${esc(p.id)}" ${p.id === cur ? 'selected' : ''}>${esc(p.label)}</option>`).join('')}</select></label>`;
   }
+  function serverPresetHtml() {
+    const s = SB.server();
+    if (SB.isStatic() || !s.ai) return '';
+    const on = !!root.ScamBunkerAI?.isServerConsented?.();
+    const whereTxt = s.local ? 'Runs on this computer (nothing leaves your computer).' : `Sends message text (with contacts removed) to ${s.provider} (leaves this device).`;
+    return `<fieldset class="box" data-server-ai><legend>${esc(s.local ? `AI model on this computer (${s.provider})` : `${s.provider} (configured in .env)`)}</legend>
+      <p class="ai-policy"><b>Your data:</b> ${esc(whereTxt)}</p>
+      <label class="ai-on"><input type="checkbox" id="ai-server-consent" ${on ? 'checked' : ''}><span><b>Allow Scam Bunker to use ${esc(s.local ? 'the AI model on this computer' : s.provider)}.</b> Off by default until you approve it.</span></label>
+    </fieldset>`;
+  }
   async function render() {
-    dlg.querySelector('#ai-body').innerHTML = `${await preferHtml()}${shownPresets(SB.isStatic()).map(presetHtml).join('')}`;
+    dlg.querySelector('#ai-body').innerHTML = `${await preferHtml()}${serverPresetHtml()}${shownPresets(SB.isStatic()).map(presetHtml).join('')}`;
   }
   async function openSettings(from) {
     opener = from || null;
     if (!dlg) {
       dlg = document.createElement('dialog'); dlg.id = 'dlg-ai'; dlg.className = 'drawer ai-dlg'; dlg.setAttribute('aria-labelledby', 'ai-h');
       dlg.innerHTML = `<form method="dialog"><header role="none"><h3 id="ai-h">AI settings</h3><button class="x" value="close" aria-label="Close">×</button></header>
-        <p class="muted">Optional. Scam Bunker works without AI. You can add a free AI model with your own key for a second opinion and to run the agent team. Every model is off until you turn it on. Keys are kept only in this browser and are sent only to that provider, never to Scam Bunker.${SB.isStatic() ? '' : ' The local app’s own AI (set in .env) is used automatically when it is configured.'}</p>
+        <p class="muted">Optional. Scam Bunker works without AI. You can add a free AI model with your own key for a second opinion and to run the agent team. Every model is off until you turn it on. Keys are kept only in this browser and are sent only to that provider, never to Scam Bunker.${SB.isStatic() ? '' : ' A provider configured in .env also stays off until you approve it.'}</p>
         <div id="ai-body"></div><footer role="none"><span></span><button class="primary sm" value="close">Done</button></footer></form>`;
       document.body.appendChild(dlg);
       dlg.addEventListener('close', () => { opener?.focus?.(); });
       dlg.addEventListener('change', e => {
         if (e.target.id === 'ai-prefer') { SB.ai.prefer(e.target.value || null); return; }
+        if (e.target.id === 'ai-server-consent') { root.ScamBunkerAI?.setServerConsent?.(e.target.checked); return; }
         const fs = e.target.closest('[data-preset]'), f = e.target.dataset.f; if (!fs || !f) return;
         save(fs.dataset.preset, { [f]: f === 'enabled' ? e.target.checked : e.target.value.trim() });
         if (f === 'enabled' || f === 'key') render().then(() => dlg.querySelector(`[data-preset="${fs.dataset.preset}"] [data-f="${f}"]`)?.focus());

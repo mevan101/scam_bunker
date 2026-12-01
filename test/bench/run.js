@@ -8,6 +8,7 @@
 //   --weights path/to/ensemble-weights.json      weights used by --detector ensemble (default public/shared/ensemble-weights.json)
 //   --rules path/to/scam.js                      score another copy of the rule engine (e.g. the PR base's, for comparison)
 //   --out dir                                    where report.md / report.json go (default test/bench)
+//   --write-report                               overwrite report.md / report.json even when external datasets were skipped
 //   --check                                      exit 1 if a gated corpus breaks test/bench/thresholds.json (external corpora: report only)
 //   --baseline path/to/report.json               show deltas against that report; with --check also fail on regressions
 //   --worst N                                    false positives / negatives listed per kind (default 20)
@@ -23,7 +24,8 @@ function args(argv) {
     if (a === '--offline') o.offline = true; else if (a === '--check') o.check = true;
     else if (a === '--only') o.only = next().split(','); else if (a === '--detector') o.detector = next();
     else if (a === '--classifier') o.classifier = next(); else if (a === '--rules') o.rules = path.resolve(next());
-    else if (a === '--weights') o.weights = next(); else if (a === '--out') o.out = path.resolve(next());
+    else if (a === '--weights') o.weights = next(); else if (a === '--out') { o.out = path.resolve(next()); o.customOut = true; }
+    else if (a === '--write-report') o.writeReport = true;
     else if (a === '--baseline') o.baseline = next(); else if (a === '--worst') o.worst = +next();
     else if (a === '--quiet') o.quiet = true; else throw new Error(`unknown option ${a}`);
   }
@@ -138,9 +140,13 @@ async function main() {
   const { results, preds } = await runDetector(detector, corpora);
   const report = { detector: { id: detector.id, label: detector.label }, skipped, meta, audit, genuineAll: genuine(Object.values(preds).flat()), corpora: results, worst: worst(preds, o.worst) };
   const baseline = o.baseline && fs.existsSync(o.baseline) ? JSON.parse(fs.readFileSync(o.baseline, 'utf8')) : null;
-  fs.mkdirSync(o.out, { recursive: true });
-  fs.writeFileSync(path.join(o.out, 'report.json'), JSON.stringify(report, null, 1) + '\n');
-  fs.writeFileSync(path.join(o.out, 'report.md'), markdown(report, baseline));
+  const partial = !o.writeReport && !o.customOut && Object.keys(skipped).length > 0;
+  const outDir = partial ? CACHE : o.out;
+  const jsonFile = path.join(outDir, partial ? 'report.partial.json' : 'report.json');
+  const mdFile = path.join(outDir, partial ? 'report.partial.md' : 'report.md');
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(jsonFile, JSON.stringify(report, null, 1) + '\n');
+  fs.writeFileSync(mdFile, markdown(report, baseline));
   if (Object.values(meta).some(m => !m.committed)) {
     const local = worst(preds, o.worst, { withPublicText: true });
     fs.mkdirSync(CACHE, { recursive: true });
@@ -149,7 +155,11 @@ async function main() {
   }
   for (const [name, r] of Object.entries(results)) { const x = r.overall; console.log(`${name.padEnd(19)} n=${String(x.n).padStart(5)}  precision ${pct(x.precision).padStart(6)}  recall ${pct(x.recall).padStart(6)}  F1 ${pct(x.f1).padStart(6)}  benign FPR ${pct(x.fpr).padStart(6)}`); }
   if (report.genuineAll) console.log(`genuine notifications: ${report.genuineAll.falseAlarms}/${report.genuineAll.n} false alarms (${pct(report.genuineAll.falseAlarmRate)})`);
-  console.log(`report: ${path.relative(process.cwd(), path.join(o.out, 'report.md'))}`);
+  if (partial) {
+    console.log(`partial report (external datasets skipped: ${Object.keys(skipped).join(', ')}; committed report left untouched — pass --write-report to overwrite): ${path.relative(process.cwd(), mdFile)}`);
+  } else {
+    console.log(`report: ${path.relative(process.cwd(), mdFile)}`);
+  }
   if (o.check) {
     const failures = check(report, JSON.parse(fs.readFileSync(path.join(__dirname, 'thresholds.json'), 'utf8')), baseline);
     if (failures.length) { console.log('\n✗ benchmark thresholds failed:\n  ' + failures.join('\n  ')); process.exitCode = 1; } else console.log('✓ benchmark thresholds met (gated corpora)');

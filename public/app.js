@@ -56,13 +56,19 @@ How I want you to work:
     } catch { server = { ...server, online: false, static: true }; }
     document.documentElement.toggleAttribute('data-static', server.static);
     document.dispatchEvent(new CustomEvent('sb:ready', { detail: { static: server.static } }));
-    $('#pill-agents').classList.toggle('on', !!server.ai);
-    $('#pill-agents').lastChild.textContent = server.ai ? `Agents · ${server.provider}` : 'Agents via claude.ai';
-    $('#pill-agents').title = server.ai ? `Lead: ${server.leadModel} · specialists: ${server.agentModel}` : 'No AI provider on the server. Use "Investigate with Claude" to run the agent team in claude.ai, or install Ollama for free local agents.';
+    updateAgentPill();
     $('#pill-web').classList.toggle('on', !!server.online);
     $('#pill-web').lastChild.textContent = server.firecrawl ? 'Web + search' : server.online ? 'Web fetch' : 'Web';
     $('#persona').value = store.get('scambunker.persona', DEFAULT_PERSONA);
   }
+  function updateAgentPill() {
+    const consented = !!window.ScamBunkerAI?.isServerConsented?.();
+    const active = !!server.ai && consented;
+    $('#pill-agents').classList.toggle('on', active);
+    $('#pill-agents').lastChild.textContent = !server.ai ? 'Agents via claude.ai' : active ? `Agents · ${server.local ? 'this computer' : server.provider}` : `Agents · off (${server.local ? 'this computer' : server.provider})`;
+    $('#pill-agents').title = !server.ai ? 'No AI provider on the server. Use "Investigate with Claude" to run the agent team in claude.ai, or install Ollama for free local agents.' : active ? `Lead: ${server.leadModel} · specialists: ${server.agentModel}` : `Server AI (${server.provider}) is configured, but off until you approve it.`;
+  }
+  document.addEventListener('sb:ai-change', updateAgentPill);
 
   // ---------- Intake ----------
   const drop = $('#drop');
@@ -133,9 +139,9 @@ How I want you to work:
 
       await Promise.allSettled(c.pending || []); // async module lookups (e.g. fact-checks) that feed the agents
 
-      // 3. Agent team: runs by itself only on this computer (Ollama). A remote provider gets the case only after the
-      // consent dialog, from "Run agent team with …" (public/ai-cloud.js, which calls serverTeam).
-      if (server.ai && server.local) await serverTeam(c, teamCase(c));
+      // 3. Agent team: runs by itself only on this computer (Ollama / localhost) AFTER the user has consented.
+      // Otherwise nothing is sent until the user approves via the consent dialog.
+      if (server.ai && server.local && window.ScamBunkerAI?.isServerConsented?.()) await serverTeam(c, teamCase(c));
       saveCase(c);
       document.dispatchEvent(new CustomEvent('sb:case-complete', { detail: c }));
     } catch (e) {
@@ -145,18 +151,20 @@ How I want you to work:
 
   // The case file for the server agent team (/api/agent, /api/lead); imageData is the photo for the forensics agent.
   const teamCase = c => ({ persona: c.persona, platform: c.platform, url: c.url, text: c.text, heuristics: compactHeuristics(c.heuristics), forensics: (() => { if (!c.forensics) return null; if (!c.forensics.segments) { const { elaUrl, reverse, ...saved } = c.forensics; return saved; } try { return DeduceForensics.summarize(c.forensics); } catch { return null; } })(), page: c.page?.markdown ? `${c.page.title || ''}\n${JSON.stringify(c.page.redirects || '')}\n${c.page.markdown}` : null, corroboration: c.corroboration, imageData: c.forensics?.visionData, video: c.video ? VID().summarize(c.video) : null, ...c.caseExtras });
-  async function serverTeam(c, caseData) {
+  async function serverTeam(c, caseData, opts = {}) {
+    const signal = opts.signal;
     const roster = ['scam', 'osint', 'factcheck']; if (c.forensics) roster.unshift('forensics');
     roster.forEach(a => c.agents[a] = { status: 'run' }); c.agents.lead = { status: 'wait' };
     renderAgents(c); $('#agents-count').textContent = '…';
     const reports = await Promise.all(roster.map(async a => {
-      try { const r = await post('/api/agent', { agent: a, case: caseData }); c.agents[a] = { status: 'done', report: String(r.report ?? '') }; renderAgents(c); return r; }
+      try { const r = await post('/api/agent', { agent: a, case: caseData }, { timeoutMs: 95000, signal }); c.agents[a] = { status: 'done', report: String(r.report ?? '') }; renderAgents(c); return r; }
       catch (e) { c.agents[a] = { status: 'err', report: e.message }; renderAgents(c); return null; }
     }));
+    if (signal?.aborted) { c.agents.lead = { status: 'err', report: 'Cancelled.' }; renderAll(c); return; }
     c.agents.lead = { status: 'run' }; renderAgents(c);
     try {
       const { imageData, ...leanCase } = caseData;
-      const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) });
+      const r = await post('/api/lead', { case: leanCase, reports: reports.filter(Boolean) }, { timeoutMs: 95000, signal });
       // Model output is untrusted: only a real verdict replaces the saved one, kept as plain data (ScamBunkerAI.leadVerdict).
       const v = window.ScamBunkerAI?.leadVerdict(r.verdict, (c.local || {}).risk);
       if (v) { c.final = v; c.agents.lead = { status: 'done', report: String(v.deduction ?? '') }; }
@@ -165,10 +173,34 @@ How I want you to work:
     renderAll(c);
   }
 
-  async function post(path, body) {
-    const r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  async function post(path, body, opts = {}) {
+    const timeoutMs = opts.timeoutMs || 35000;
+    const ctrl = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; ctrl.abort(); }, timeoutMs);
+    const onAbort = () => ctrl.abort();
+    if (opts.signal) {
+      if (opts.signal.aborted) { clearTimeout(timer); throw Object.assign(new Error('Cancelled.'), { code: 'cancelled' }); }
+      opts.signal.addEventListener('abort', onAbort, { once: true });
+    }
+    let r;
+    try {
+      r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctrl.signal });
+    } catch (e) {
+      if (opts.signal?.aborted) throw Object.assign(new Error('Cancelled.'), { code: 'cancelled' });
+      if (timedOut || e?.name === 'TimeoutError') throw Object.assign(new Error("The AI didn't answer in time. Your result above is from the built-in checks."), { code: 'timeout' });
+      throw new Error("Couldn't reach the local Scam Bunker server. Check that it is still running.");
+    } finally {
+      clearTimeout(timer);
+      if (opts.signal) opts.signal.removeEventListener('abort', onAbort);
+    }
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j.error || `HTTP ${r.status}`);
+    if (!r.ok) {
+      const err = new Error(j.error || (r.status === 504 ? "The AI didn't answer in time. Your result above is from the built-in checks." : `Request failed (HTTP ${r.status})`));
+      if (j.code) err.code = j.code;
+      else if (r.status === 504) err.code = 'timeout';
+      throw err;
+    }
     return j;
   }
   const compactHeuristics = h => ({ score: h.score, verdict: h.verdict, category: h.category, hits: h.hits.map(x => `${x.category}: ${x.label} ["${x.match}"]`), links: h.links, coordination: h.coordination, entities: h.entities, platform: h.platform });
@@ -324,7 +356,8 @@ How I want you to work:
     $('#verdict').style.setProperty('--v', color);
     $('#v-title').textContent = v.verdict || 'Analysing…';
     $('#v-headline').textContent = v.headline || '';
-    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : server.ai && server.local ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
+    const agentsRunning = Object.entries(c.agents || {}).some(([k, a]) => k !== 'heuristics' && k !== 'metadata' && a && a.status === 'run');
+    $('#v-source').textContent = c.final ? `Final verdict · lead investigator after ${Object.keys(c.agents).length - 1} reports` : agentsRunning ? 'Preliminary · local engines, agents deliberating…' : 'Local engines · press “Investigate with Claude” for the agent team';
     const tags = [v.estimative, v.category, !v.estimative && v.confidence != null && `signal strength ${v.confidence}%`, c.platform, c.forensics && `AI: ${(v.ai_involvement || {}).assessment || c.forensics.ai.verdict}`].filter(Boolean);
     $('#v-tags').innerHTML = tags.map(t => `<span class="tag">${esc(t)}</span>`).join('');
     const risk = +v.risk || 0; $('#g-val').textContent = risk; $('#g-fg').style.strokeDashoffset = 314 - 314 * risk / 100;
