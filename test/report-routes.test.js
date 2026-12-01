@@ -129,7 +129,6 @@ t('review fixes: Rocket Token/USDT is crypto, codes get account recovery, UK tex
   const rt = { text: 'Buy Rocket Token now! Send 50 USDT to our wallet to join the presale.', heuristics: { hits: [], entities: {} } };
   assert.strictEqual(R.railOf(rt), 'crypto');
   assert.ok(!R.localActions(rt, 'BD').some(a => /16216/.test(a.text)), 'no Rocket helpline for a crypto token');
-  assert.strictEqual(R.railOf({ text: 'Earn 10% a day in USDT. Pay the 500 tk joining fee by bKash to 01700000000.', heuristics: { hits: [], entities: {} } }), 'mobile-money', 'a bKash payment keeps the bKash helpline');
   assert.match(R.paidSteps('GB', 'code').steps[1].text, /sign out other devices/);
   assert.match(R.paidSteps('GB', 'code').steps[1].text, /call that provider now/);
   assert.strictEqual(R.providersIn({ text: 'Send the fee by Rocket\nToken number: 4821' }).length, 1, 'Rocket at a line end is still the wallet');
@@ -139,6 +138,31 @@ t('review fixes: Rocket Token/USDT is crypto, codes get account recovery, UK tex
   const gb = R.localActions({ text: 'Royal Mail: pay £1.99 redelivery fee', platform: 'SMS', heuristics: { hits: [], entities: {} } }, 'GB').map(a => a.text).join(' ');
   assert.ok(!/delete/i.test(gb), 'never tell victims to delete the original text'); assert.match(gb, /Police Scotland on 101/);
   assert.match(R.paidSteps('GB', 'bank').steps.map(s => s.text).join(' '), /Police Scotland on 101/);
+});
+
+t('crypto anywhere in the text routes to the exchange and the police, never a mobile-money helpline', () => {
+  const none = { hits: [], entities: {} };
+  const pitches = [
+    'Earn 10% a day in USDT. Pay the 500 tk joining fee by bKash to 01700000000.',
+    'Join the Rocket\nToken presale today. Send 50 USDT to our wallet.',
+    'বিকাশ গ্রাহকদের জন্য বিশেষ অফার: আজই bitcoin কিনুন, Nagad দিয়ে নয়।',
+  ];
+  for (const text of pitches) {
+    const c = { text, heuristics: none };
+    assert.strictEqual(R.railOf(c), 'crypto', text);
+    assert.strictEqual(R.defaultRail(c, 'BD'), 'crypto', text);
+    const acts = R.localActions(c, 'BD'), all = acts.map(a => a.text).join('\n');
+    assert.ok(!/16247|16216|helpline/.test(all), 'mobile-money helpline for a crypto loss: ' + all);
+    assert.ok(acts[0].first && /exchange/.test(acts[0].text) && /police/.test(acts[0].text), acts[0].text);
+    assert.ok(/CID Cyber Police Centre/.test(all), all);
+    const p = R.paidSteps('BD', undefined, c), steps = p.steps.map(x => x.text).join('\n');
+    assert.strictEqual(p.rail, 'crypto');
+    assert.ok(/exchange/.test(steps) && /CID Cyber Police Centre/.test(steps), steps);
+    assert.ok(!/16247|16216/.test(steps), 'paid path sends a crypto loss to a wallet helpline: ' + steps);
+  }
+  const wallet = { text: 'Send 2000 tk to 01700000000', heuristics: { hits: [], entities: { wallets: [{ chain: 'TRON' }] } } };
+  assert.strictEqual(R.railOf(wallet), 'crypto', 'a wallet address in the text is a crypto payment');
+  assert.strictEqual(R.railOf({ text: 'Send the fee by Rocket\nToken number: 4821', heuristics: none }), 'mobile-money', 'no crypto word: Rocket is still the wallet');
 });
 
 for (const [s, n, e] of results) console.log(`${s} ${n}${e ? '\n    ' + e.message : ''}`);

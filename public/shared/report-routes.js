@@ -108,8 +108,9 @@
   function railOf(c) {
     if (!c) return null;
     const t = caseText(c), cats = hitCats(c).concat([(c.heuristics && c.heuristics.category) || '']);
-    if (cats.some(x => /Mobile-money/.test(x)) || providersIn(c).length) return 'mobile-money';
+    // Crypto anywhere in the text wins over a wallet name: crypto losses go to the exchange and the police, not bKash/Nagad.
     if (((c.heuristics && c.heuristics.entities && c.heuristics.entities.wallets) || []).length || /\b(crypto|bitcoin|btc|usdt|tether|ethereum|wallet address|seed phrase)\b/i.test(t)) return 'crypto';
+    if (cats.some(x => /Mobile-money/.test(x)) || providersIn(c).length) return 'mobile-money';
     if (/gift ?cards?|steam card|itunes card|google play card/i.test(t)) return 'gift-card';
     if (/\b(card|bank|account number|iban|sort code|wire|transfer|paypal)\b/i.test(t) || cats.some(x => /Phishing/.test(x))) return 'bank';
     return null;
@@ -125,6 +126,7 @@
       const list = provs.length ? provs : ROUTES.providers;
       list.forEach(p => add(p.phone ? `If you sent money or shared your PIN or code, call the ${p.name} helpline on ${p.phone} now, or use the number inside the official ${p.name} app.` : `If you sent money or shared your PIN or code, call ${p.name} now on the helpline number shown inside the official ${p.name} app or website.`, p, `${p.name} official site`, p.phone ? 'routes.provider.call' : 'routes.provider.app', { name: p.name, phone: p.phone || '' }, true));
     }
+    if (rail === 'crypto') add('If you already sent crypto, contact the exchange you sent it from now, through its official app, and ask it to freeze the transfer. Then report it to the police.', null, null, 'routes.crypto.exchange', undefined, true);
     if (!cn) return out;
     const R = key => cn.routes.find(r => r.key === key);
     if (country === 'BD') {
