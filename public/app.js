@@ -94,16 +94,22 @@ How I want you to work:
   const panel = n => $(`[data-panel="${n}"]`);
 
   // ---------- Investigation ----------
+  const fileSha = async f => { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return null; } };
   async function investigate() {
     const text = $('#text').value.trim(), url = $('#url').value.trim();
-    if (!text && !url && !imageFile && !VID()?.file) { toast('Add an image, a video, some text or a link first'); return; }
+    // A reopened image case re-runs on its saved image findings only when the text and link are unchanged.
+    const prev = current, savedImage = !imageFile && !VID()?.file && prev?.forensics?.notStored && prev.text === text && (prev.url || '') === url ? prev.forensics : null;
+    if (!text && !url && !imageFile && !VID()?.file && !savedImage) { toast('Add an image, a video, some text or a link first'); return; }
     const go = $('#go'); go.disabled = true; go.firstElementChild.textContent = 'Investigating…';
     $('#placeholder').hidden = true; $('#report').hidden = false; showTab('deduction');
     if (innerWidth < 1020) $('#results').scrollIntoView({ behavior: 'smooth' });
 
-    const prev = current, savedImage = !imageFile && !VID()?.file && prev?.forensics?.notStored && prev.text === text ? prev.forensics : null;
     if (savedImage) toast('The original image isn\u2019t stored. Attach it again to re-run the image checks; the saved image findings are kept.');
-    const c = current = { id: Date.now().toString(36), at: new Date().toISOString(), text, url, persona: $('#persona').value, agents: {}, imagePreview: imageFile ? $('#preview').src : null };
+    // Identical content (text, link, attachment hash) keeps its case id, so custody log, checklist notes and subject links stay attached.
+    const vf = VID()?.file, sha = imageFile ? await fileSha(imageFile) : vf ? (vf.size <= 512 * 1048576 ? await fileSha(vf) : null) : savedImage?.sha256 || '';
+    const fp = sha === null ? '' : window.ScamBunkerSimilar?.fingerprint({ text, url, forensics: sha ? { sha256: sha } : null }) || '';
+    const prior = fp ? store.get('scambunker.cases', []).find(p => window.ScamBunkerSimilar.fingerprint(p) === fp) : null;
+    const c = current = { id: prior?.id || Date.now().toString(36), at: new Date().toISOString(), text, url, persona: $('#persona').value, agents: {}, imagePreview: imageFile ? $('#preview').src : null };
     try {
       // 1. Local engines
       c.heuristics = LINKS().refine(DeduceHeuristics.analyze({ text, url }));
@@ -443,7 +449,7 @@ How I want you to work:
     const v = V(c), fp = window.ScamBunkerSimilar?.fingerprint(c) || '';
     const all = store.get('scambunker.cases', []), same = p => p.id === c.id || (fp && window.ScamBunkerSimilar.fingerprint(p) === fp);
     const prior = all.find(same), list = all.filter(p => !same(p));
-    list.unshift({ id: c.id, fp, provCands: c.provCands ?? prior?.provCands ?? null, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || null, forensics: c.forensics ? { ...(c.forensics.notStored ? c.forensics : DeduceForensics.summarize(c.forensics)), elaUrl: null, reverse: c.forensics.reverse || [] } : null });
+    list.unshift({ id: c.id, fp, provCands: c.provCands ?? prior?.provCands ?? null, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || prior?.provenance || null, forensics: c.forensics ? { ...(c.forensics.notStored ? c.forensics : DeduceForensics.summarize(c.forensics)), elaUrl: null, reverse: c.forensics.reverse || [] } : null });
     store.set('scambunker.cases', list.slice(0, 200));
   }
   $('#btn-history').addEventListener('click', () => {

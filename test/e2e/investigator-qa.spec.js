@@ -46,7 +46,9 @@ test.describe('I-1 one verdict for both modes', () => {
 test('I-3 re-running identical content replaces the case and is not a repeat offender of itself', async ({ page }) => {
   await openApp(page);
   const text = 'URGENT invented notice: send the 2 USD unlock fee to 01999000000 by bKash today or your invented account is closed forever.';
-  await runText(page, text); await runText(page, text);
+  await runText(page, text); const first = await page.evaluate(() => window.ScamBunker.current.id);
+  await runText(page, text);
+  expect(await page.evaluate(() => window.ScamBunker.current.id), 'the re-run keeps the case id (custody log, notes)').toBe(first);
   const r = await page.evaluate(() => ({ saved: window.ScamBunker.store.get('scambunker.cases', []).length, offenders: (window.ScamBunker.current.offenders || []).length, similar: (window.ScamBunker.current.similar || []).length, deduction: document.querySelector('[data-panel=deduction]').innerText }));
   expect(r.saved).toBe(1);
   expect(r.offenders).toBe(0); expect(r.similar).toBe(0);
@@ -111,4 +113,18 @@ test('I-10 Clear all asks first, then removes cases, checklist notes and the cas
   page.once('dialog', d => d.accept()); await page.click('#history-clear');
   const r = await page.evaluate(() => ({ cases: window.ScamBunker.store.get('scambunker.cases', []).length, grading: localStorage.getItem('scambunker.grading'), current: window.ScamBunker.current, report: document.querySelector('#report').hidden }));
   expect(r).toEqual({ cases: 0, grading: null, current: null, report: true });
+});
+
+test('I-5 a reopened photo-only case re-runs on its saved findings; a new link does not inherit them', async ({ page }) => {
+  await openApp(page);
+  await runImage(page, { name: 'only.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) }, '');
+  const id = await page.evaluate(() => window.ScamBunker.current.id);
+  await page.reload(); await openApp(page);
+  await page.evaluate(i => window.ScamBunker.openCase(i), id);
+  await completeCase(page, () => page.click('#go'));
+  expect(await page.evaluate(() => ({ f: !!window.ScamBunker.current.forensics, id: window.ScamBunker.current.id }))).toEqual({ f: true, id });
+  await page.evaluate(i => window.ScamBunker.openCase(i), id);
+  await page.fill('#url', 'https://example.test/invented-page');
+  await completeCase(page, () => page.click('#go'));
+  expect(await page.evaluate(() => window.ScamBunker.current.forensics || null)).toBeNull();
 });
