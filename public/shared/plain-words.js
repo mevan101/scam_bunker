@@ -53,8 +53,9 @@
   const RANK = { proof: 0, strong: 1, moderate: 2, info: 3, weak: 4, ok: 5 };
   const short = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
 
-  // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1).
-  const ALARMING = ['proof', 'strong', 'moderate'];
+  // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1): even a weak
+  // rule match is a warning sign, never "no known pattern".
+  const ALARMING = ['proof', 'strong', 'moderate', 'weak'];
   const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
   function verdictCopy(v, c) {
     if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
