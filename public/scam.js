@@ -377,6 +377,50 @@
     ['Family-emergency impersonation', 32, /\b(hola|oi|ol[áa]|salut|coucou|bonjour|halo|hai)\s+(mam[áa]|pap[áa]|m[ãa]e|pai|maman|papa|ma|mama|ibu|bu|ayah|pa)(?!\p{L})[^]{0,120}?(nuevo n[úu]mero|n[úu]mero nuevo|se me rompi[óo] el (m[óo]vil|celular|tel[ée]fono)|perd[íi] (mi|el) (m[óo]vil|celular|tel[ée]fono)|n[úu]mero novo|novo n[úu]mero|meu (celular|telem[óo]vel) (quebrou|caiu)|nouveau num[ée]ro|j'ai perdu mon (t[ée]l[ée]phone|portable)|mon (t[ée]l[ée]phone|portable) est cass[ée]|nomor baru|ganti nomor|hp (aku|saya) (rusak|hilang))|(مرحبا|اهلا|أهلا|هلا)\s+(ماما|امي|أمي|بابا|ابي|أبي)[^]{0,120}?(رقمي الجديد|رقم جديد|هاتفي (انكسر|ضاع)|ضاع هاتفي)|(हाय|हेलो|नमस्ते)\s+(मम्मी|माँ|मां|पापा)[^]{0,120}?(नया नंबर|मेरा फ़?ोन (टूट|खो) गया)/iu, '"Hi Mum / Dad, this is my new number" (translated: es / pt / fr / ar / hi / id)', { id: 'i18n-hi-mum', plain: 'Someone says they are your child on a new number. Scammers do this, then ask for money urgently.', advice: 'verify_person', lang: 'i18n', signature: true }],
   );
 
+  // ----- Real-world recall pack: general families found by clustering the DEV half of the external benchmark corpora -----
+  // (test/bench/DATASETS.md). No dataset text is used; every pattern is a structural description of a scam family.
+  const RW_FIN = String.raw`(ব্যাংক|ব্যাঙ্ক|কার্ড|একাউন্ট|অ্যাকাউন্ট|অ্যাকাউন্টে|একাউন্টে|বিকাশ|নগদ|রকেট|ওয়ালেট|\bbank\b|\bbanking\b|\b(atm|debit|credit) ?card\b|\bcard\b|\baccount\b|\ba\/c\b|\bb-?kash\b|\bbikash\b|\bnagad\b|\brocket\b|\bwallet\b|\bkyc\b|\bupi\b|\bnetbanking\b|\bdbbl\b|\bpaytm\b)`;
+  const RW_PROBLEM = String.raw`(ত্রুটি|সমস্যা|সন্দেহজনক|অস্বাভাবিক|ঝুঁকি|ব্লক|স্থগিত|লক (করা|হয়ে)|হ্যাক|ফাঁস|মেয়াদ (শেষ|উত্তীর্ণ)|বন্ধ (হয়ে|করে দেওয়া|করা হ)|নিষ্ক্রিয়|আপডেট|যাচাই|ভেরিফাই|\berror\b|\bsuspicious\b|\bunusual\b|\bunauthori[sz]ed\b|\bbl[o0]ck(ed)?\b|\blocked\b|\bsuspend(ed)?\b|\bhack(ed)?\b|\bcompromised\b|\bexpire[ds]?\b|\bdeactivat\w*|\bdisabled\b|\brestricted\b|\bre-?activate\b|\bupdate\b|\bverify\b|\bverification\b|\bre-?verif\w*)`;
+  const RW_ACT = String.raw`(কল করুন|কল দিন|ফোন করুন|যোগাযোগ করুন|ক্লিক করুন|ক্লিক করে|লগইন|লগ ইন|ভিজিট করুন|লিংকে|লিঙ্কে|লিংক|লিঙ্ক|\bcall\b|\bdial\b|\bclick\b|\btap\b|\blog ?in\b|\bsign ?in\b|\bvisit\b|\bcontact\b|\bfollow (this|the) link\b|https?:\/\/|\bwa\.me\b|\bwww\.)`;
+  const RW_HOTLINE = /(?<![\d০-৯])(16\d{3}|১৬[০-৯]{3})(?![\d০-৯])|\b(never|কখনো)\b[^.!?\n।]{0,40}\b(ask|share|চায় না|চাইবে না)|official app|অফিসিয়াল অ্যাপ/iu;
+  RULES.push(
+    ['Phishing', 30, bn(RW_FIN + String.raw`[^]{0,90}?` + RW_PROBLEM + String.raw`[^]{0,120}?` + RW_ACT + '|' + RW_PROBLEM + String.raw`[^]{0,60}?` + RW_FIN + String.raw`[^]{0,120}?` + RW_ACT), 'Bank / bKash / card "problem" alert that sends you to a call, link or login', {
+      id: 'rw-bank-alert', unless: RW_HOTLINE, unlessScope: 'message',
+      plain: 'It warns of a problem with your bank, card or mobile-money account and sends you to a link or a number it gives.',
+      plainBn: 'আপনার ব্যাংক, কার্ড বা বিকাশ/নগদ অ্যাকাউন্টে সমস্যার কথা বলে মেসেজের লিংক বা নম্বরে যেতে বলা হচ্ছে। কার্ডের পেছনের বা অফিসিয়াল অ্যাপের নম্বরে নিজে যোগাযোগ করুন।',
+      advice: 'contact_bank' }],
+    ['Giveaway / prize', 30, bn(String.raw`(\b(won|w[o0]n|winner|w[i1]nner|awarded|selected|chosen|picked)\b|জিতেছেন|জিতেছে|বিজয়ী|নির্বাচিত|\bjitechen\b|\bjitesen\b|\bjitsen\b|\bbijoyi\b)[^]{0,90}?(\bprize\b|\bcash\b|\baward\b|\breward\b|\bholiday\b|\bcruise\b|\bvoucher\b|\bbonus\b|\bjackpot\b|\blottery\b|[£$€₹৳]\s?[\d,]{3,}|\b(rs|inr|tk|bdt)\.?\s?[\d,]{4,}|পুরস্কার|পুরষ্কার|লটারি|লাখ|\blakh\b|উপহার|গিফট)[^]{0,140}?(\bcall\b|\bclaim\b|\btxt\b|\btext\b|\breply\b|\bdial\b|\bclick\b|\bcollect\b|https?:\/\/|কল করুন|যোগাযোগ|ক্লিক|লিংক|লিঙ্ক|সংগ্রহ)`), 'Says you won or were selected for a prize, then tells you to call, text or click to claim', {
+      id: 'rw-prize-claim', unless: BN_WARNING, unlessScope: 'message',
+      plain: 'It says you won a prize or cash you never entered for, and you must call, text or click to claim it.',
+      plainBn: 'আপনি কোনো প্রতিযোগিতায় অংশ না নিলেও বলা হচ্ছে আপনি পুরস্কার জিতেছেন, আর তা পেতে কল, মেসেজ বা ক্লিক করতে হবে।',
+      advice: 'dont_pay' }],
+    ['Betting / gambling', 30, bn(String.raw`(বেটিং|বাজি|জুয়া|ক্যাসিনো|স্লট|\bbetting\b|\bbets?\b|\bbaji\b|\bcasino\b|\bjackpot\b|\bslots?\b|\baviator\b|\bcrash game\b)[^]{0,100}?(জিতুন|জিতে নিন|জিতে যান|জেতার|উইন|বোনাস|ডিপোজিট|রেজিস্টার|রেজিস্ট্রেশন|সাইন আপ|খেলুন|\bjitun\b|\bjite nin\b|\bwin\b|\bbonus\b|\bdeposit\b|\bregister\b|\bsign ?up\b|\bkhelun\b|\bplay now\b)[^]{0,120}?(https?:\/\/|\bwww\.|\b[a-z0-9-]+\.(com|net|xyz|top|bet|vip|app|site|online|live|club|win)\b|\bt\.me\b|\btelegram\b|\bwhatsapp\b|\bapp\b|অ্যাপ|লিংক|লিঙ্ক|\blink\b)`), 'Betting / casino promotion with a link or app', {
+      id: 'rw-betting-promo', unless: BN_WARNING, unlessScope: 'message',
+      plain: 'It pushes an online betting or casino site with a bonus. These sites keep deposits and rarely let you withdraw.',
+      plainBn: 'বোনাসের লোভ দেখিয়ে অনলাইন বেটিং বা ক্যাসিনো সাইটে যোগ দিতে বলা হচ্ছে। এসব সাইটে টাকা জমা দিলে সাধারণত আর তোলা যায় না।',
+      advice: 'dont_pay' }],
+    ['Job / recruitment', 30, bn(String.raw`(ঘরে বসে|অনলাইনে|অনলাইন|মোবাইল দিয়ে|মোবাইলে|প্রতিদিন|দৈনিক|\bghore bose\b|\bghore boshe\b|\bfrom home\b|\bonline\b|\bdaily\b|\bper day\b|\bprotidin\b|\bdoinik\b|\bpart[ -]?time\b)[^]{0,60}?(আয় করুন|আয় করতে|ইনকাম|উপার্জন|রোজগার|\bincome\b|\bearn\b|\bearning\b|\bay korun\b|\bincome korun\b|\bmake money\b)[^]{0,120}?(\bt\.me\b|\btelegram\b|\bwhatsapp\b|\bwa\.me\b|https?:\/\/|লিংক|লিঙ্ক|ক্লিক|জয়েন|যোগ দিন|যোগাযোগ|ইনবক্স|\bjoin\b|\blink\b|\bclick\b|\binbox\b|\bcontact\b|\bregister\b|(?<![\d০-৯])(01|০১)[\d০-৯]{9}(?![\d০-৯]))`), 'Earn-from-home / daily income offer that sends you to a chat or link', {
+      id: 'rw-easy-income', unless: BN_WARNING, unlessScope: 'message',
+      plain: 'It promises easy daily income from home and sends you to a chat or link. This is how task and job scams start.',
+      plainBn: 'ঘরে বসে সহজে প্রতিদিন আয়ের লোভ দেখিয়ে টেলিগ্রাম, হোয়াটসঅ্যাপ বা লিংকে যেতে বলা হচ্ছে। টাস্ক ও চাকরির প্রতারণা এভাবেই শুরু হয়।',
+      advice: 'dont_pay' }],
+    ['Investment / crypto', 30, bn(String.raw`(\binvest(ing|ment)?\b|\bdeposit\b|ইনভেস্ট|বিনিয়োগ|ডিপোজিট|জমা দিন|জমা করুন|খাটান|\bjoma\b)[^]{0,25}?[\d০-৯][\d০-৯,.]*[^]{0,60}?(\bget\b|\bearn\b|\breceive\b|\breturns?\b|\bwithdraw\b|পাবেন|পান|লাভ|ফেরত|তুলুন|\bpaben\b|\bincome\b)[^]{0,20}?[\d০-৯][\d০-৯,.]*(?!\s?%)|\b(double|triple|2x|3x|5x|10x)\s+(your\s+)?(money|savings|investment|deposit|profit)\b|(টাকা|বিনিয়োগ|জমা)[^।.!?\n]{0,30}(দ্বিগুণ|তিনগুণ|ডাবল)`), 'Put in a small amount, get a much bigger amount back', {
+      id: 'rw-invest-multiply', unless: /\b(interest rate|annual|yearly|per annum|p\.a\.|fixed deposit|fdr|dps|savings certificate)\b|বার্ষিক|সঞ্চয়পত্র|সুদের হার/iu,
+      plain: 'It promises that a small payment turns into a much bigger amount. Real investments never promise fixed big returns.',
+      plainBn: 'অল্প টাকা দিলে অনেক বেশি টাকা ফেরত পাবেন বলে বলা হচ্ছে। আসল বিনিয়োগে কেউ এভাবে নিশ্চিত বড় লাভের কথা দেয় না।',
+      advice: 'dont_pay' }],
+    ['Spam / premium-rate', 30, /\b(txt|text|send|reply)\s+["']?[A-Z][A-Z0-9]{1,9}["']?\s+(to|2)\s+\d{5}\b|\b\d{1,3}p\s?(\/|per\s?|a\s)\s?(min|msg|txt|text|wk|week|meg|call)\b|\b1[05]0\s?pp(m|w)\b|\bcost\s?£\s?\d|(?<!\d)(09\d{2}|087\d)\s?\d{3}\s?\d{3,4}(?!\d)|\bstop\s+(to|2)\s+\d{5}\b|\b(ringtone|poly(phonic)? tone)\b|\bT\s?&\s?C'?s\b[^.\n]{0,30}\b(po ?box|box\s?\d)/i, 'Premium-rate text or call service (charged per message or minute)', {
+      id: 'rw-premium-rate', context: true,
+      plain: 'It asks you to text a short code or call a premium-rate number. These can charge you for every message or minute.',
+      plainBn: 'ছোট কোডে মেসেজ পাঠাতে বা প্রিমিয়াম রেটের নম্বরে কল করতে বলা হচ্ছে। এতে প্রতিটি মেসেজ বা মিনিটে টাকা কাটতে পারে।',
+      advice: 'block_report' }],
+    ['Impersonation', 12, /\b(?=[A-Z0-9]{3,}\b)[A-Z]*[A-Z][01][A-Z][A-Z0-9]*\b/, 'Brand or key word spelt with 0 / 1 in place of letters (filter dodging)', {
+      id: 'rw-leet-spelling', context: true,
+      plain: 'Words are spelt with numbers instead of letters, like W1NNER or BL0CKED. Spammers do this to slip past filters.',
+      plainBn: 'অক্ষরের জায়গায় সংখ্যা দিয়ে শব্দ লেখা হয়েছে, যেমন W1NNER বা BL0CKED। স্প্যাম ফিল্টার এড়াতে প্রতারকেরা এমন করে।',
+      advice: 'block_report' }],
+  );
+
   // ---------- Checksum validators (synchronous, zero-dependency) ----------
   // A string that merely looks like an address is not evidence. Only checksum-valid addresses are scored or indexed.
   const K256 = [0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3, 0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2];
@@ -613,7 +657,7 @@
 
   // A payment or credential ask anywhere in the message (used for the signature-rule floor).
   const ASK = /\b(send|transfer|wire|pay|lend|deposit)\b[^.!?\n]{0,40}(\b(money|cash|funds|bill|invoice|fee|payment|rent)\b|\d[\d,.]*\s?k?\s?(usd|usdt|usdc|gbp|eur|inr|bdt|tk|taka|rs|rupees?|dollars?|pounds?|euros?|bucks)\b)|\b(pay|wire|lend)\b( me| us| it)?\b[^.!?\n]{0,10}\b(now|asap|today|urgently)\b|\b(bank details|account number|sort code|card number|cvv|password|pin)\b|[$€£₹৳]\s?\d|\b(taka|tk)\b[^.!?\n]{0,30}\b(pathao|pathan|pathaba|pathabe|din|den|dao|lagbe)\b|(টাকা|৳)[^।.!?\n]{0,30}(পাঠা|দাও|দিন|দেন|লাগবে)|\b(transferencia|transferência|virement|pix|kirim (uang|dana))\b|पैसे भेज|(أرسل|حوّل|حول)[^.!?\n]{0,10}(المال|مبلغ)/iu;
-  const NON_SCHEME = ['Pressure', 'Payment rails', 'Off-platform move', 'Manipulation / misinformation', 'Engagement bait', 'Impersonation'];
+  const NON_SCHEME = ['Spam / premium-rate', 'Pressure', 'Payment rails', 'Off-platform move', 'Manipulation / misinformation', 'Engagement bait', 'Impersonation'];
   const SIGNATURE_FLOOR = 55;
   // Fewer words than this, with no link, number, email, wallet or handle, is too little to judge (docs/COMPETITORS.md §4 item 2).
   const SHORT_INPUT_WORDS = 6;
