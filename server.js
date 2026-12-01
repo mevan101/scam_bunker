@@ -113,6 +113,15 @@ function combinedSignal(timeoutMs, signal) {
   return signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([ts, signal]) : ts;
 }
 
+async function readAiJson(r, signal) {
+  try { return await r.json(); } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || signal?.aborted || /timeout|abort/i.test(err?.cause?.code || err?.code || '')) {
+      throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
+    }
+    return {};
+  }
+}
+
 // One call shape for every provider. content: [{type:'text',text}|{type:'image',dataUrl}]
 async function llm({ lead = false, system, content, maxTokens = 1800, timeoutMs, signal }) {
   const ms = timeoutMs || serverAi.AGENT_TIMEOUT_MS();
@@ -135,7 +144,7 @@ async function llm({ lead = false, system, content, maxTokens = 1800, timeoutMs,
     } catch (err) {
       throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
     }
-    const j = await r.json().catch(() => ({}));
+    const j = await readAiJson(r, signal);
     if (!r.ok) throw serverAi.plainAiError({ status: r.status, label: provider.label, local: provider.local });
     return j.choices?.[0]?.message?.content || '';
   };
@@ -157,7 +166,7 @@ async function claude({ model, system, content, maxTokens = 1800, timeoutMs, sig
   } catch (err) {
     throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
   }
-  const j = await r.json().catch(() => ({}));
+  const j = await readAiJson(r, signal);
   if (!r.ok) throw serverAi.plainAiError({ status: r.status, label: provider.label, local: provider.local });
   return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
 }
