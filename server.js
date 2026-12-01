@@ -38,7 +38,7 @@ async function detectProvider() {
     const m = process.env.LLM_MODEL || process.env.DEDUCE_AGENT_MODEL || '';
     const u = new URL(LLM_BASE_URL);
     const isGateway = u.port === '20128' || /omniroute/i.test(LLM_BASE_URL);
-    Object.assign(provider, { kind: 'openai', label: isGateway ? 'OmniRoute' : u.hostname, base: LLM_BASE_URL, key: LLM_API_KEY, local: !isGateway && isLocalHost(LLM_BASE_URL),
+    Object.assign(provider, { kind: 'openai', label: isGateway ? `OmniRoute (${u.host})` : u.hostname, base: LLM_BASE_URL, key: LLM_API_KEY, local: !isGateway && isLocalHost(LLM_BASE_URL),
       leadModel: process.env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: process.env.LLM_VISION === '1' });
   } else if (serverAi.omniroute()) {
     Object.assign(provider, serverAi.omniroute(), { local: false });
