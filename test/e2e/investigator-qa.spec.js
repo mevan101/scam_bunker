@@ -179,3 +179,21 @@ test('I-3 a carried-over trace also reaches the agent team verdict that replaces
   });
   expect(r.live).toBe(r.local); expect(r.dated).toBe(true); expect(r.savedDated).toBe(true); expect(r.saved).toBe(r.live);
 });
+
+test('I-3 a trace still running for an older identical run never overwrites the re-run', async ({ page }, info) => {
+  test.skip(info.project.name === 'static', 'the trace fetches copies through the local app');
+  await openApp(page);
+  const file = { name: 'flood.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, OLD_PHOTO) };
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  let release; const held = new Promise(r => { release = r; });
+  let asked = 0;
+  await page.route('**/api/provenance/**', async r => { asked++; await held; await r.fulfill({ status: 502, contentType: 'application/json', body: JSON.stringify({ error: 'Invented: copy unavailable' }) }); });
+  await page.evaluate(() => { document.querySelector('#prov-cands').value = 'https://example.test/copy.jpg'; document.querySelector('#prov-run').click(); });
+  await expect.poll(() => asked).toBeGreaterThan(0);
+  await runImage(page, file, 'This photo shows the flood in Dhaka yesterday');
+  const at = await page.evaluate(() => window.ScamBunker.current.at);
+  release();
+  await expect.poll(() => page.evaluate(() => document.querySelector('#prov-run') && !document.querySelector('#prov-run').disabled)).toBe(true);
+  const row = await page.evaluate(() => { const r = window.ScamBunker.store.get('scambunker.cases', []); return { n: r.length, at: r[0].at, prov: r[0].provenance }; });
+  expect(row.n).toBe(1); expect(row.at).toBe(at); expect(row.prov).toBeNull();
+});

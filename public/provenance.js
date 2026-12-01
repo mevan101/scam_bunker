@@ -512,7 +512,8 @@
 
   function persist(c) {
     const list = SB.store.get('scambunker.cases', []);
-    const row = list.find(x => x.id === c.id); if (!row) return;
+    // A re-run of the same content saves under the same id; a trace still running for the older run must not overwrite it.
+    const row = list.find(x => x.id === c.id); if (!row || row.at !== c.at) return;
     row.provenance = c.provenance; if (row.local && c.local) row.local = c.local; if (c.final) row.final = c.final;
     SB.store.set('scambunker.cases', list);
   }
