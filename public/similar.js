@@ -127,16 +127,23 @@
     s = s.replace(/\b\d{4}[ \t-]\d{4}[ \t-]\d{4}[ \t-]\d{4}(?:[ \t-]\d{1,3})?\b/g, () => { counts.accounts++; return '[ACCOUNT]'; });
     s = s.replace(/(^|[^\u09E6-\u09EF])[\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}[ \t-][\u09E6-\u09EF]{4}(?:[ \t-][\u09E6-\u09EF]{1,3})?(?![\u09E6-\u09EF])/g, (m, pre) => { counts.accounts++; return pre + '[ACCOUNT]'; });
     // Labeled account numbers: allow a newline after the label, keep horizontal separators inside the value,
-    // and never redact payment amounts followed by a currency unit (e.g. "bank\n120000 taka").
+    // never redact single payment amounts followed by a currency unit (e.g. "bank\n120000 taka"),
+    // and never swallow a trailing standalone calendar date (e.g. "Account 123456 2026-03-15").
+    const splitTrailingDate = val => {
+      const m = val.match(/^([\s\S]+?)([ \t]+)((?:[\d\u09E6-\u09EF]{4}[-/.][\d\u09E6-\u09EF]{1,2}[-/.][\d\u09E6-\u09EF]{1,2}|[\d\u09E6-\u09EF]{1,2}[-/.][\d\u09E6-\u09EF]{1,2}[-/.][\d\u09E6-\u09EF]{2,4}))((?:[ \t]+[\s\S]*)?)$/);
+      return m && digitCount(m[1]) >= 6 && isDateOrIpOrMoney(m[3]) ? [m[1], m[2] + m[3] + m[4]] : [val, ''];
+    };
     s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)(?:[ \t]*(?:no\.?|num(?:ber)?|#)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val, offset, full) => {
-      if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
-      if (!/[\s-]/.test(val) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
-      counts.accounts++; return pre + '[ACCOUNT]';
+      const [acct, tail] = splitTrailingDate(val);
+      if (digitCount(acct) < 6 || isDateOrIpOrMoney(acct)) return m;
+      if (!tail && !/[\s-]/.test(acct) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
+      counts.accounts++; return pre + '[ACCOUNT]' + tail;
     });
     s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)(?:[ \t]*(?:নম্বর|নাম্বার|নং)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val, offset, full) => {
-      if (digitCount(val) < 6 || isDateOrIpOrMoney(val)) return m;
-      if (!/[\s-]/.test(val) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
-      counts.accounts++; return pre + '[ACCOUNT]';
+      const [acct, tail] = splitTrailingDate(val);
+      if (digitCount(acct) < 6 || isDateOrIpOrMoney(acct)) return m;
+      if (!tail && !/[\s-]/.test(acct) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
+      counts.accounts++; return pre + '[ACCOUNT]' + tail;
     });
 
     // 3. Phone numbers (Bangladesh ASCII + Bangla digits, international and local) — run before unlabeled card numbers
