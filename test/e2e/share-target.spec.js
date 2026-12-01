@@ -121,25 +121,32 @@ test('a share link (GET) only fills the box and keeps the words out of the addre
 // What the browser itself reads as the app's manifest (the copy it would install), via Chrome DevTools.
 async function browserManifest(page) {
   const cdp = await page.context().newCDPSession(page);
-  const { data, errors } = await cdp.send('Page.getAppManifest');
+  const { url, data, errors } = await cdp.send('Page.getAppManifest');
   await cdp.detach();
   expect(errors, 'manifest errors').toEqual([]);
-  return JSON.parse(data);
+  return url ? JSON.parse(data) : null;
 }
 
-test('the share option exists only where the service worker runs: the host\'s manifest has none, the worker\'s copy has it', async ({ page, browser, baseURL }) => {
+test('the app can only be installed with the share option: no manifest until the worker controls the page, then the worker\'s copy', async ({ page, browser, baseURL }) => {
   const plain = await browser.newContext({ baseURL, serviceWorkers: 'block' });
   const noWorker = await plain.newPage();
   await noWorker.goto('./');
   await noWorker.waitForFunction(() => !!window.ScamBunker);
-  expect((await browserManifest(noWorker)).share_target, 'without the worker the browser is never offered a share address').toBeUndefined();
+  expect(await noWorker.locator('link[rel="manifest"]').count(), 'without the worker there is nothing to install').toBe(0);
+  expect(await browserManifest(noWorker), 'Chrome sees no manifest, so it cannot install a copy without sharing').toBeNull();
   await plain.close();
 
-  // A first visit: the page read the plain manifest before the worker took over, then reads it again through it.
+  // A first visit: the manifest link appears only once the worker has taken over, so it is read through the worker.
   await openApp(page, { mode: 'simple' });
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await expect.poll(async () => (await browserManifest(page)).share_target?.action, { timeout: 10000 }).toBe('./share-target/');
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
   const st = (await browserManifest(page)).share_target;
+  expect(st.action).toBe('./share-target/');
   expect(st.method).toBe('POST');
   expect(st.enctype).toBe('multipart/form-data');
+
+  // Later visits start under the worker, with the manifest at once.
+  await page.reload();
+  await expect(page.locator('link[rel="manifest"]')).toHaveCount(1);
+  expect((await browserManifest(page)).share_target.action).toBe('./share-target/');
 });

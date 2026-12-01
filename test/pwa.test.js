@@ -160,9 +160,10 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
     for (const [name, size, opts] of ICONS) assert.ok(render(size, opts).equals(fs.readFileSync(path.join(PUB, 'icons', name))), `${name} is stale: run node scripts/make-icons.js`);
   });
 
-  await test('index.html links the manifest, theme colours and pwa.js', () => {
+  await test('index.html has theme colours and pwa.js; the manifest link is added only under the service worker', () => {
     const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
-    assert.match(html, /<link rel="manifest" href="manifest\.webmanifest">/);
+    assert.doesNotMatch(html, /<link rel="manifest"/, 'share-target.js adds it once the worker controls the page');
+    assert.match(fs.readFileSync(path.join(PUB, 'share-target.js'), 'utf8'), /link\.rel = 'manifest'; link\.href = 'manifest\.webmanifest';/);
     assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)">/);
     assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)">/);
     assert.match(html, /<script src="pwa\.js"><\/script>/);

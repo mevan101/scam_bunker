@@ -79,7 +79,23 @@
     return !!isStatic && !standalone && /Android/i.test(ua) && !/Firefox|FxiOS|; wv\)/i.test(ua);
   }
 
-  const api = { INBOX, MAX_AGE_MS, composeText, parseHash, takeShare, pruneInbox, autoRun, shareHintWanted };
+  // The app can be installed only once the service worker controls the page: the manifest link is added then, so
+  // every installed copy gets the worker's manifest, which carries the share option (share-sw.js). Before that,
+  // and in server mode (no worker), the page has no manifest, so Chrome cannot install a copy without sharing.
+  function manifestWhenControlled(doc, sw) {
+    const add = () => {
+      if (doc.querySelector('link[rel="manifest"]')) return;
+      const link = doc.createElement('link');
+      link.rel = 'manifest'; link.href = 'manifest.webmanifest';
+      doc.head.appendChild(link);
+    };
+    if (!sw) return false;
+    if (sw.controller) { add(); return true; }
+    if (sw.addEventListener) sw.addEventListener('controllerchange', () => { if (sw.controller) add(); });
+    return false;
+  }
+
+  const api = { INBOX, MAX_AGE_MS, composeText, parseHash, takeShare, pruneInbox, autoRun, shareHintWanted, manifestWhenControlled };
   root.ScamBunkerShareTarget = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   if (typeof document === 'undefined' || !document.getElementById || !document.getElementById('s-form')) return;
@@ -132,16 +148,7 @@
   root.addEventListener('hashchange', fromHash);
   if (root.caches) pruneInbox(root.caches).catch(() => { });
 
-  // The share option comes from the service worker's copy of the manifest (share-sw.js). On a first visit the page
-  // read the plain manifest before the worker took over, so put the manifest link back once it has: the browser
-  // then reads the manifest again, through the worker, before offering to install.
-  const sw = root.navigator && navigator.serviceWorker;
-  if (sw && !sw.controller && sw.addEventListener) {
-    sw.addEventListener('controllerchange', () => {
-      const link = document.querySelector('link[rel="manifest"]');
-      if (link) link.replaceWith(link.cloneNode(true));
-    }, { once: true });
-  }
+  manifestWhenControlled(document, root.navigator && navigator.serviceWorker);
 
   // Android-only hint, with an Install button when the browser offers one.
   let installEvent = null;

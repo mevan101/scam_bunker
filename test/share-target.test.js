@@ -92,9 +92,28 @@ const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
     assert.strictEqual(gone.status, 404);
   });
 
-  await test('share-target.js re-reads the manifest once the worker takes over a first visit', () => {
-    const src = fs.readFileSync(path.join(PUB, 'share-target.js'), 'utf8');
-    assert.match(src, /!sw\.controller[\s\S]{0,80}controllerchange[\s\S]{0,200}link\.replaceWith\(link\.cloneNode\(true\)\)/);
+  await test('manifestWhenControlled(): no manifest (so nothing to install) until the worker controls the page, then exactly one', () => {
+    const doc = () => {
+      const head = [];
+      return { head: { appendChild: (el) => head.push(el) }, createElement: () => ({}), querySelector: () => (head.length ? head[0] : null), links: head };
+    };
+    const ctl = (controller) => { const fns = []; return { controller, addEventListener: (t, fn) => { assert.strictEqual(t, 'controllerchange'); fns.push(fn); }, fire() { fns.forEach((f) => f()); } }; };
+
+    const early = doc(), sw = ctl(null);
+    assert.strictEqual(ST.manifestWhenControlled(early, sw), false);
+    assert.strictEqual(early.links.length, 0, 'a first visit offers no manifest before the worker takes over');
+    sw.fire();
+    assert.strictEqual(early.links.length, 0, 'a controllerchange with no controller adds nothing');
+    sw.controller = {}; sw.fire(); sw.fire();
+    assert.deepStrictEqual(early.links, [{ rel: 'manifest', href: 'manifest.webmanifest' }]);
+
+    const later = doc();
+    assert.strictEqual(ST.manifestWhenControlled(later, ctl({})), true);
+    assert.deepStrictEqual(later.links, [{ rel: 'manifest', href: 'manifest.webmanifest' }], 'a controlled page gets it at once');
+
+    const server = doc();
+    assert.strictEqual(ST.manifestWhenControlled(server, undefined), false);
+    assert.strictEqual(server.links.length, 0, 'no worker (server mode, old browsers): no manifest');
   });
 
   await test('a static ./share-target/ page exists for shares that arrive without the service worker', () => {
