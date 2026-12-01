@@ -120,6 +120,7 @@
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
+      (c.simpleActions || []).filter(a => a.first).forEach(a => add(a.key ? tx(a.key, a.text, a.vars) : a.text, a.href, a.label));
       if ((h.links || []).length) add(t('act.noLink'));
       if (/Phishing|Impersonation/.test(cat)) add(t('act.phishing'));
       if (/Job/.test(cat)) add(t('act.job'));
@@ -131,7 +132,7 @@
       if (/Tech support/.test(cat)) add(t('act.tech'));
       if (/Giveaway|Advance-fee/.test(cat)) add(t('act.prize'));
       add(t('act.block', { where }));
-      add(t('act.paid'), 'https://www.econsumer.gov/', t('act.paid.label'));
+      add(t('act.paid'), ...(c.reportCountry ? [] : ['https://www.econsumer.gov/', t('act.paid.label')]));
       if ((h.links || []).some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
     } else if (v.verdict === 'Misleading / manipulated') {
       add(t('act.misleading.1')); add(t('act.misleading.2')); add(t('act.misleading.3'));

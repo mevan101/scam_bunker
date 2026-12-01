@@ -187,7 +187,7 @@
 
       <section class="s-card s-sec" data-tour="actions" aria-labelledby="s-do-h">
         <h3 id="s-do-h">${esc(t('result.do'))}</h3>
-        <ol class="s-actions">${acts.map(a => `<li><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
+        <ol class="s-actions">${acts.map(a => `<li><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || new URL(a.href).hostname)}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
       </section>
 
       ${checks.length ? `<section class="s-card s-sec" aria-labelledby="s-self-h">
