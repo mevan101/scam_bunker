@@ -194,6 +194,7 @@ ok('a different scammer number, link or wording is NOT lowered', () => {
   // Codes followed by a word are not domains, so a new code does not break the match.
   assert.deepStrictEqual(cp('Your code is 123456.Please do not share it'), [], 'a code is not a domain');
   assert(same('Your code is 123456.Please do not share it', 'Your code is 654321.Please do not share it'), 'a new code still matches');
+assert(same('Your code is 123456.If you did not ask, ignore this', 'Your code is 654321.If you did not ask, ignore this'), 'a new code before "If" still matches');
   for (const [a2, b2] of [['Visit 1337.top now', 'Visit 1338.top now'], ['Visit 1337[.]top now', 'Visit 1338[.]top now'], ['Visit 1337.Top/pay now', 'Visit 1338.Top/pay now'], ['Visit 1337.Top now', 'Visit 1338.Top now'], ['Visit 1337.COM now', 'Visit 1338.COM now'], ['Visit 1337.Bd now', 'Visit 1338.Bd now'], ['Visit 203.0.113.5/login now', 'Visit 203.0.113.9/login now']])
     assert(!same(a2, b2), `a numeric domain is part of the pattern: ${a2}`);
 });

@@ -182,13 +182,14 @@
     const raw = (m[1] || 'https://') + (fromText ? m[2].replace(/\[\.\]|\(\.\)/g, '.') : m[2]) + m[3];
     try { const u = new URL(raw); return 'h:' + u.protocol + '//' + u.host.toLowerCase() + u.pathname.replace(/\/+$/, '') + u.search; } catch { return 'h:' + raw.toLowerCase(); }
   };
-  // An all-digit name before a dot is a domain ("1337.top", "1337[.]top", "1337.Top/pay", "1337.Top") unless the
-  // word after the dot is a capitalised word that is not a common TLD: "123456.Please" is a code and a sentence.
-  const COMMON_TLD = new Set('com net org info biz io co me top xyz site online shop club live app dev link click store tech space website fun pro mobi asia tv cc ws icu vip win bid loan work support help cam buzz rest sbs cfd lat quest monster cyou zip mov'.split(' '));
+  // An all-digit name before a dot is a domain ("1337.top", "1337[.]top", "1337.Top/pay", "1337.Bd") unless the
+  // word after the dot is a capitalised word that is not a real TLD: "123456.Please" and "123456.If" are a code and a sentence.
+  const KNOWN_TLD = new Set(('com net org info biz io co me top xyz site online shop club live app dev link click store tech space website fun pro mobi asia tv cc ws icu vip win bid loan work support help cam buzz rest sbs cfd lat quest monster cyou zip mov ' +
+    'ac ad ae af ag ai al am ao aq ar as at au aw ax az ba bb bd be bf bg bh bi bj bm bn bo br bs bt bw by bz ca cc cd cf cg ch ci ck cl cm cn co cr cu cv cw cx cy cz de dj dk dm do dz ec ee eg er es et eu fi fj fk fm fo fr ga gd ge gf gg gh gi gl gm gn gp gq gr gs gt gu gw gy hk hm hn hr ht hu id ie il im in io iq ir is it je jm jo jp ke kg kh ki km kn kp kr kw ky kz la lb lc li lk lr ls lt lu lv ly ma mc md me mg mh mk ml mm mn mo mp mq mr ms mt mu mv mw mx my mz na nc ne nf ng ni nl no np nr nu nz om pa pe pf pg ph pk pl pm pn pr ps pt pw py qa re ro rs ru rw sa sb sc sd se sg sh si sk sl sm sn so sr ss st su sv sx sy sz tc td tf tg th tj tk tl tm tn to tr tt tv tw tz ua ug uk us uy uz va vc ve vg vi vn vu wf ws ye yt za zm zw').split(' '));
   const isDomainLike = x => {
     const host = x.split('/')[0], labels = host.split(/\[\.\]|\(\.\)|\./), tld = labels[labels.length - 1];
     if (/[a-z]/i.test(labels.slice(0, -1).join('')) || /\[\.\]|\(\.\)/.test(host) || x.includes('/')) return true;
-    return !/^[A-Z]/.test(tld) || tld.length <= 2 || COMMON_TLD.has(tld.toLowerCase());
+    return !/^[A-Z]/.test(tld) || KNOWN_TLD.has(tld.toLowerCase());
   };
   function contactPoints(text, url) {
     const t = String(text || '').normalize('NFC'), out = new Set();
