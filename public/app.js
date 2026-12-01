@@ -113,6 +113,8 @@ How I want you to work:
     const c = current = { id: prior?.id || Date.now().toString(36), at: new Date().toISOString(), text, url, persona: $('#persona').value, agents: {}, imagePreview: imageFile ? $('#preview').src : null };
     try {
       // 1. Local engines
+      // A re-run of the same image keeps its provenance trace; provenance.js feeds it into the new verdict and summary.
+      if (prior?.provenance) Object.assign(c, { provenance: prior.provenance, provCands: prior.provCands ?? null });
       c.heuristics = LINKS().refine(DeduceHeuristics.analyze({ text, url }));
       c.platform = $('#platform').value || c.heuristics.platform || '';
       c.agents.heuristics = { status: 'done', report: heuristicsReport(c.heuristics) };

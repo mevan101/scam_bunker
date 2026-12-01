@@ -375,6 +375,8 @@
     const has = !!(c && c.forensics);
     t.hidden = !has || isSimple();
     if (!has && t.getAttribute('aria-selected') === 'true') SB.showTab('deduction');
+    // A carried-over trace (identical re-run) re-enters the new verdict once, as it did after the original trace.
+    if (c && c.forensics && c.provenance && c.provenance.verdict && c._provFinished !== c.id) { c._provFinished = c.id; finish(c); return; }
     render(c);
   }
 
