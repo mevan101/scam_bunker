@@ -73,7 +73,7 @@
         : v.verdict === 'Edited image' ? t('sub.edited')
         : t('sub.warn'),
       none: t('sub.none'),
-      info: t('sub.info'),
+      info: v.category === 'Picture could not be read' ? t('sub.unreadable') : t('sub.info'),
     }[base.tone];
     const rw = riskWord(v.risk);
     return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
@@ -104,7 +104,8 @@
     if (!out.length) out.push({ weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
-    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => { const k = `${r.text}|${r.quote}`; if (!keys.has(k)) { keys.add(k); uniq.push(r); } });
+    // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.
+    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => { const k = r.text; if (!keys.has(k)) { keys.add(k); uniq.push(r); } });
     return uniq.slice(0, 5);
   }
 
@@ -115,8 +116,10 @@
     const where = !c.platform ? t('act.where.app') : /Email|SMS/i.test(c.platform) ? t('act.where.email') : t('act.where.on', { platform: c.platform });
     const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text || (href && a.href === href))) acts.push({ text, href, label }); }; // one step per destination
     const ADV = root.DeduceHeuristics?.ADVICE;
+    // "Don't tap the link" only when there is a link (a bare email address or a phone number has none).
+    const hasLink = !!(c.url || (h.links || []).length || (h.entities?.urls || []).length);
     if (['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict)) add(tx('act.noMoney', 'Don’t send money, gift cards or crypto, and never share codes, PINs or passwords.'));
-    if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
+    if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; if (x.advice === 'dont_click' && !hasLink) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
