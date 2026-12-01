@@ -137,6 +137,12 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   // A homepage is not a page of its own, whatever settings its query carries.
   await runText(page, 'Search it yourself: https://www.google.com/?hl=en');
   expect(await keys()).toEqual([]);
+  // Documents named only by the query are told apart by it.
+  await runText(page, 'The invoice: https://invented.sharepoint.com/_layouts/15/Doc.aspx?sourcedoc=%7BAAA%7D');
+  await runText(page, 'The invoice: https://invented.sharepoint.com/_layouts/15/Doc.aspx?sourcedoc=%7BBBB%7D');
+  await expect(off).toHaveCount(0);
+  await runText(page, 'The file: https://onedrive.live.com/?id=INVENTED1&cid=INVENTED');
+  expect(await keys()).toEqual(['page:onedrive.live.com?cid=INVENTED&id=INVENTED1']);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {
