@@ -298,8 +298,9 @@ test.describe('simple mode', () => {
     await expect(page.locator('#s-verdict-h')).toHaveText('We found a warning sign, but not enough to call it a scam');
   });
   test('handoff: consent first, then the footer says it was sent', async ({ page, context }) => {
-    // Use viral (no URL to fetch) so the prompt stays under URL_LIMIT and actually transfers via ?q=.
-    await runSample(page, 'viral');
+    // Use a short message so the prompt stays under URL_LIMIT (7000) and actually transfers via ?q=.
+    await page.fill('#s-text', 'Your parcel is on hold. Pay the 1.99 redelivery fee.');
+    await completeCase(page, () => page.locator('#simple form [type=submit]').click());
     const foot = page.locator('.s-foot .s-quiet');
     await expect(foot).toContainText('Nothing was uploaded');
     let opened = 0; context.on('page', p => { opened++; p.close().catch(() => {}); });
