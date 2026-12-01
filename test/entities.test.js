@@ -60,6 +60,9 @@ const sig = [
   ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
   ['rw-share-code', 'Dear customer, your bKash account will be blocked today. Share the 6 digit OTP code with our agent'],
   ['rw-job-fee', 'Pay the training fee of 500 Tk to get the job'],
+  ['rw-share-pin', 'Your bKash account is blocked. Send your PIN to 01700000000 to unblock it.'],
+  ['rw-fee-release', 'Dear winner, send 50 USD to unlock your prize.'],
+  ['rw-money-parcel', 'I am Captain James, a UN peacekeeper. I have a box of 2 million USD for you. The courier needs 300 USDT for delivery.'],
 ];
 for (const [id, t] of sig) { const v = H.analyze({ text: t }); check(v.hits.some(h => h.id === id && h.signature) && v.score >= 55 && ['Likely scam', 'Scam'].includes(v.verdict), `signature ${id} + ask → ${v.verdict} (${v.score}, ${v.category})`); }
 const mumPhotos = H.analyze({ text: 'Hi Mum, this is my new number. Can you send me some photos of the dog?' });
@@ -69,6 +72,14 @@ check(mumUsd.signatureFloor && mumUsd.verdict === 'Likely scam', `an amount with
 const mumOnly = H.analyze({ text: 'Hi Mum, this is my new number, my phone broke' });
 check(!mumOnly.signatureFloor && mumOnly.verdict === 'Suspicious', `signature without an ask is not floored → ${mumOnly.verdict} (${mumOnly.score})`);
 check(H.analyze({ text: 'Buy three Apple gift cards and send me the codes' }).category === 'Gift-card payment scam', 'gift-card signature gets a scheme category');
+const unParcel = H.analyze({ text: 'I am Captain James, a UN peacekeeper. I have a box of 2 million USD for you. The courier needs 300 USDT for delivery.' });
+check(unParcel.category === 'Advance-fee', `crypto as the payment method does not set the category → ${unParcel.category}`);
+check(H.analyze({ text: 'He keeps his savings in USDT and bitcoin, and keeps asking me to invest too' }).hits.some(h => h.id === 'crypto-vocab'), 'crypto vocabulary alone still fires');
+const enPrize = H.analyze({ text: 'Congratulations! You won a lottery prize. Pay the 500 tk processing fee and send it to claim.' });
+check(enPrize.hits.every(h => !/Bangla \/ Banglish/.test(h.label)), `English wording is not labelled Bangla / Banglish → ${enPrize.hits.map(h => h.label).join('; ')}`);
+check(H.analyze({ text: 'অভিনন্দন! আপনি লটারিতে ৫ লাখ টাকা জিতেছেন। পুরস্কার পেতে ৫০০ টাকা ফি বিকাশ করুন।' }).hits.some(h => /Bangla \/ Banglish/.test(h.label)), 'Bangla wording keeps the Bangla / Banglish label');
+check(!H.analyze({ text: 'Hi, add me on WhatsApp so we can talk about the event next week.' }).hits.some(h => h.category === 'Impersonation'), 'a platform name alone is not impersonation');
+check(H.analyze({ text: 'Lemon water cures cancer, doctors confirm.' }).verdict === 'Misleading / manipulated', 'miracle cure + vague doctors is Misleading');
 for (const u of ['http://paypa1-secure-login.top/verify', 'https://paypa1.com/login', 'http://www.bkash-verify-account.com/login.php', 'http://chase.com.secure-verify-account.top']) { const v = H.analyze({ text: '', url: u }); check(['Likely scam', 'Scam'].includes(v.verdict), `brand look-alike + login link ${u} → ${v.verdict} (${v.score})`); }
 for (const u of ['https://www.paypal.com/signin', 'https://www.bkash.com/', 'https://www.sonalibank.com.bd/']) { const v = H.analyze({ text: '', url: u }); check(!['Likely scam', 'Scam', 'Suspicious'].includes(v.verdict), `official brand link is not flagged ${u} → ${v.verdict} (${v.score})`); }
 const jobFee = H.analyze({ text: 'Congratulations! You are selected for the job. Pay 2000 tk registration fee by bKash to join.' });
