@@ -153,7 +153,9 @@
         state: 'remote',
         homePrivacy: `Free. Built-in checks run on your device. Because you turned on ${names}, message text (with contacts removed) leaves your device to ${names}.`,
         aiStatus: `AI check: ${names} (leaves this device)`,
-        footerPrivacy: `Built-in checks ran on your device. Message text (with contacts removed) can leave your device to ${names}.${handoffNote}`,
+        footerPrivacy: handedOff
+          ? `Built-in checks ran on your device. You sent this case to claude.ai.`
+          : `Built-in checks ran on your device. Message text (with contacts removed) can leave your device to ${names}.`,
       };
     }
     if (serverLocalPs.length) {
@@ -161,7 +163,9 @@
         state: 'local-computer',
         homePrivacy: 'Free and private. Checked on your device and with an AI model on this computer; nothing leaves your computer.',
         aiStatus: 'AI check: an AI model on this computer',
-        footerPrivacy: `Checked on your device and with an AI model on this computer. Nothing left your computer.${agentsRan ? ' Agents on this computer reviewed it too.' : ''}${handoffNote}`,
+        footerPrivacy: handedOff
+          ? `Checked on your device and with an AI model on this computer. You sent this case to claude.ai.`
+          : `Checked on your device and with an AI model on this computer. Nothing left your computer.${agentsRan ? ' Agents on this computer reviewed it too.' : ''}`,
       };
     }
     if (devicePs.length) {
@@ -169,7 +173,9 @@
         state: 'on-device',
         homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
         aiStatus: 'AI check: on this device',
-        footerPrivacy: `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.${handoffNote}`,
+        footerPrivacy: handedOff
+          ? `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} You sent this case to claude.ai.`
+          : `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.`,
       };
     }
     if (unconsentedServer) {
@@ -177,14 +183,18 @@
         state: 'unconsented',
         homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
         aiStatus: 'AI check: off',
-        footerPrivacy: `Checked on your device. Nothing was uploaded. AI check is off until you approve it.${handoffNote}`,
+        footerPrivacy: handedOff
+          ? 'Checked on your device. You sent this case to claude.ai.'
+          : 'Checked on your device. Nothing was uploaded. AI check is off until you approve it.',
       };
     }
     return {
       state: 'off',
       homePrivacy: 'Free and private. Everything is checked on your device; nothing is uploaded.',
       aiStatus: 'AI check: off',
-      footerPrivacy: `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.${handoffNote}`,
+      footerPrivacy: handedOff
+        ? `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} You sent this case to claude.ai.`
+        : `${staticMode ? 'Checked in your browser.' : 'Checked on your device.'} Nothing was uploaded.`,
     };
   }
 
@@ -380,7 +390,8 @@
       if (!rst) {
         rst = document.createElement('p');
         rst.id = 's-result-ai-status';
-        rst.className = 's-quiet s-ai-status';
+        rst.className = 's-ai-status';
+        rst.style.cssText = 'color:var(--muted);font-size:var(--fs-sm);margin:6px 0 0';
         rst.setAttribute('role', 'status');
         rst.setAttribute('aria-live', 'polite');
         foot.appendChild(rst);

@@ -36,10 +36,14 @@ test('reopening a QR image check in Investigator never sends its pixels to the a
   const sent = await openWithAi(page, { local: true });
   await simpleCheck(page);
   // Open the full report and investigate the same attachment again: the Simple reading is already used up.
+  // Before consenting, nothing is sent to the local server AI provider.
   await page.click('[data-open-full]');
-  const before = sent.filter(x => x.path === '/api/agent').length;
   await page.click('#go');
-  await expect.poll(() => sent.filter(x => x.path === '/api/agent').length, { timeout: 30_000 }).toBeGreaterThan(before);
+  await expect(page.locator('#report')).toBeVisible();
+  expect(sent.filter(x => x.path === '/api/agent').length, 'server AI stays off until consented').toBe(0);
+  // Consent via the agent team dialog; once consented, agents run but never receive QR pixels or decoded link.
+  await sendTeam(page);
+  await expect.poll(() => sent.filter(x => x.path === '/api/agent').length, { timeout: 30_000 }).toBeGreaterThan(0);
   await expect.poll(() => sent.some(x => x.path === '/api/lead'), { timeout: 30_000 }).toBe(true);
   for (const x of sent) {
     expect(x.body, `${x.path} must not carry the image`).not.toMatch(/data:image|imageData"\s*:\s*"/);

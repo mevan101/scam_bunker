@@ -173,7 +173,7 @@
     const s = SB.server(); if (SB.isStatic() || !s.ai) return;
     SB.ai.register({
       id: 'server',
-      label: s.local ? 'an AI model on this computer' : `${s.provider} (via local app)`,
+      label: s.local ? 'an AI model on this computer' : `Local app (${s.provider})`,
       shortLabel: s.local ? 'an AI model on this computer' : s.provider,
       kind: s.local ? 'local' : 'cloud',
       via: 'server',
