@@ -49,6 +49,11 @@ test('I-3 re-running identical content replaces the case and is not a repeat off
   await runText(page, text); const first = await page.evaluate(() => window.ScamBunker.current.id);
   await runText(page, text);
   expect(await page.evaluate(() => window.ScamBunker.current.id), 'the re-run keeps the case id (custody log, notes)').toBe(first);
+  // The same content pasted with different case and spacing is the same case, and custody records the re-pasted copy too.
+  await runText(page, '  ' + text.toUpperCase().replace(/ /g, '   '));
+  expect(await page.evaluate(() => window.ScamBunker.current.id)).toBe(first);
+  const texts = await page.evaluate(id => new Promise(res => { const r = indexedDB.open('scambunker-custody', 1); r.onsuccess = () => { const g = r.result.transaction('logs').objectStore('logs').get(id); g.onsuccess = () => res(g.result ? g.result.entries.filter(e => e.action === 'evidence-added' && e.input.kind === 'text').length : -1); g.onerror = () => res(-1); }; r.onerror = () => res(-1); }), first);
+  if (texts !== -1) expect(texts, 'both text copies are in the custody log').toBe(2);
   const r = await page.evaluate(() => ({ saved: window.ScamBunker.store.get('scambunker.cases', []).length, offenders: (window.ScamBunker.current.offenders || []).length, similar: (window.ScamBunker.current.similar || []).length, deduction: document.querySelector('[data-panel=deduction]').innerText }));
   expect(r.saved).toBe(1);
   expect(r.offenders).toBe(0); expect(r.similar).toBe(0);

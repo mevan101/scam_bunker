@@ -400,7 +400,13 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
 
   async function intake(c) {
     const rec = await loadRecord(c.id);
-    if (rec.entries.length) return;
+    if (rec.entries.length) {
+      // A re-run of the same case (same content after normalisation) records a re-pasted text that hashes differently.
+      const sha = c.text ? await textDigest(c.text) : null;
+      if (sha && !rec.entries.some(e => e.action === 'evidence-added' && e.input && e.input.kind === 'text' && e.input.sha256 === sha))
+        await addTextEvidence(rec, c, 'Re-run: the text was pasted again with formatting differences; hashed as UTF-8 after NFC normalisation');
+      return;
+    }
     await add(rec, { action: 'case-created', input: { platform: c.platform || null, url: safeUrl(c.url), openedAt: c.at, text: c.text ? { sha256: await textDigest(c.text), chars: normText(c.text).length } : null, image: !!c.forensics } });
     if (c.text) await addTextEvidence(rec, c, 'Text pasted into the intake form; hashed as UTF-8 after NFC normalisation');
     if (safeUrl(c.url)) await add(rec, { action: 'evidence-added', input: evidenceRecord({ kind: 'link', name: c.url, type: 'text/uri-list', size: utf8Length(c.url), sha256: await textDigest(c.url), acquiredAt: c.at, sourceUrl: c.url, note: 'Link entered by the investigator (the URL string is hashed, not the page)' }) });
