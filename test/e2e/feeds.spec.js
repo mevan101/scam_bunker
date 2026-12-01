@@ -145,6 +145,24 @@ test('repeat offenders on shared hosting are linked on the exact page, never the
   await expect(off).toHaveCount(0);
   await runText(page, 'The file: https://onedrive.live.com/?id=INVENTED1&cid=INVENTED');
   expect(await keys()).toEqual(['page:onedrive.live.com?cid=INVENTED&id=INVENTED1']);
+  // One Apps Script deployment can serve different pages by ?app=.
+  await runText(page, 'The form: https://script.google.com/macros/s/INVENTED/exec?app=pay');
+  await runText(page, 'The form: https://script.google.com/macros/s/INVENTED/exec?app=news');
+  await expect(off).toHaveCount(0);
+});
+
+test('cases saved before page keys are re-filed on their exact page', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page);
+  await page.evaluate(() => localStorage.setItem('scambunker.cases', JSON.stringify([{ id: 'legacy1', at: '2026-01-01T00:00:00Z', verdict: 'Suspicious', platform: '', url: '',
+    text: 'Photos: https://www.dropbox.com/s/old111/pics.zip.', indicators: [{ type: 'domain', key: 'domain:dropbox.com', label: 'dropbox.com' }] }])));
+  const off = page.locator('#panel-deduction .offender');
+  await runText(page, 'Hi! The photos from Saturday are here: https://www.dropbox.com/s/new222/other.zip');
+  await expect(off).toHaveCount(0);
+  await runText(page, 'Hi again: https://dropbox.com/s/old111/pics.zip');
+  await expect(off.locator('.linkcard', { hasText: 'dropbox.com/s/old111/pics.zip' })).toContainText('1× before');
+  const legacy = await page.evaluate(() => JSON.parse(localStorage.getItem('scambunker.cases')).find(c => c.id === 'legacy1').indicators.map(i => i.key));
+  expect(legacy).toEqual(['page:dropbox.com/s/old111/pics.zip']);
 });
 
 test('shared hosts and unlisted links are not flagged', async ({ page }, info) => {

@@ -119,6 +119,8 @@ const idx = (id, raw) => K.buildIndex(K.serialize(K.parseList(id, raw)));
     const www = K.savedIndicators({}, ind, [{ host: 'www.parcel-fee.example', level: 'page' }, { host: 'parcel-fee.example', level: 'domain' }], true);
     assert.ok(www.indicators.some(i => i.key === 'domain:parcel-fee.example'), 'a domain hit on the bare host keeps the indicator');
     assert.strictEqual(K.savedIndicators({}, ind, [page], false).indicators.length, 2, 'kept when feeds did not raise the verdict');
+    const wwwOnly = K.savedIndicators({}, [{ type: 'domain', key: 'domain:parcel-fee.example', label: 'parcel-fee.example' }], [{ host: 'parcel-fee.example', level: 'page' }, { host: 'www.parcel-fee.example', level: 'domain' }], true);
+    assert.strictEqual(wwwOnly.indicators.length, 0, 'a www-only listing does not cover a page-only hit on the bare domain');
   });
 
   await t('page-level and domain-level listings are graded and worded separately', () => {

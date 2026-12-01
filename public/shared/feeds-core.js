@@ -159,8 +159,10 @@ function plainReason(host, hits, level = 'domain') {
 // whole domain an indicator. The unfiltered list is kept in feedsIndicators so turning the list off restores it.
 function savedIndicators(row, current, hits, raised) {
   const base = row.feedsIndicators || row.indicators || current || [], bare = h => h.replace(/^www\./, '');
-  const dom = new Set((hits || []).filter(h => h.level !== 'page').map(h => bare(h.host)));
-  const drop = new Set(raised ? (hits || []).filter(h => h.level === 'page' && !dom.has(bare(h.host))).map(h => 'domain:' + bare(h.host)) : []);
+  // A domain listing covers a page-only hit when it names that host or a parent of it: a listing of example.test covers
+  // www.example.test, but a listing of www.example.test does not cover pages on example.test.
+  const dom = new Set((hits || []).filter(h => h.level !== 'page').map(h => h.host));
+  const drop = new Set(raised ? (hits || []).filter(h => h.level === 'page' && !parents(h.host).some(p => dom.has(p))).map(h => 'domain:' + bare(h.host)) : []);
   const indicators = base.filter(i => !drop.has(i.key));
   return { indicators, feedsIndicators: indicators.length === base.length ? undefined : base };
 }
