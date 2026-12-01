@@ -14,7 +14,7 @@
   ];
   const EXPLORER = /^https:\/\/toolbox\.google\.com\/factcheck\/explorer\/search\/([^;?#]+)/;
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const clean = q => String(q || '').replace(/[…"“”]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  const clean = q => String(q || '').replace(/…/g, ' ').replace(/\s+/g, ' ').trim();
 
   function queryFromExplorer(href) {
     const m = EXPLORER.exec(String(href || ''));

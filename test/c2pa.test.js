@@ -162,4 +162,18 @@ test('c2pa: the AI tool named is the action softwareAgent, never the claim gener
   assert.strictEqual(C.summarise(S.generatedAi).aiAgent, 'Invented Image Model');
 });
 
+test('factcheck-bd: every link carries the whole claim, Bangla, quotes, emoji and all', () => {
+  const claim = 'ভাইরাল ভিডিওতে দাবি: "সরকার সবাইকে ৫০০০ টাকা ঈদ বোনাস দিচ্ছে" 🎁 — বিকাশে লিংকে ক্লিক করে নাম, NID আর পিন দিলেই টাকা পাবেন, অফার আজ রাত ১২টা পর্যন্ত';
+  assert(claim.length > 120);
+  const L = BD.links(claim);
+  assert.strictEqual(L.length, 6);
+  for (const l of L) {
+    const u = new URL(l.href), q = u.searchParams.get(l.id === 'boombd' || l.id === 'jachai' || l.id === 'afpbangla' ? 'q' : 's');
+    assert.strictEqual(l.id === 'afpbangla' ? q.replace(/^site:factcheckbangla\.afp\.com /, '') : q, claim, l.id);
+  }
+  const href = 'https://toolbox.google.com/factcheck/explorer/search/' + encodeURIComponent(claim) + ';hl=bn';
+  assert.strictEqual(BD.queryFromExplorer(href), claim);
+  assert.strictEqual(BD.queryFromExplorer('https://toolbox.google.com/factcheck/explorer/search/' + encodeURIComponent('free Eid gift…') + ';hl=en'), 'free Eid gift');
+});
+
 if (failed) { console.log(`\n${failed} failed`); process.exit(1); }
