@@ -274,5 +274,6 @@ const J = x => JSON.parse(JSON.stringify(x)); // values from the vm realm
   assert.match(appSrc, /new CustomEvent\('sb:team-change'\)/, 'app.js notifies on serverTeam start/finish');
   assert.match(aiSrc, /SB\.serverTeamRunning\?\.\(\)/, 'ai.js checks serverTeamRunning in Simple mode');
   assert.match(aiSrc, /data-server-team-cancel/, 'ai.js renders Cancel button in Simple mode while serverTeam is running');
-  console.log('✓ Simple mode exposes Cancel for automatic local agent teams');
+  assert.match(aiSrc, /if \(teamOn && aiOn\)/, 'ai.js keeps both AI check Cancel and agent team Cancel visible when both run');
+  console.log('✓ Simple mode exposes Cancel for automatic local agent teams (including alongside AI check)');
 })().catch(e => { console.error(e); process.exit(1); });
