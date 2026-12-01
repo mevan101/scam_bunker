@@ -57,8 +57,8 @@ t('guide.html English text matches en.json, so the page reads the same without J
   const html = read('guide.html');
   for (const m of html.matchAll(/<(\w+)[^>]*data-i18n-html="([^"]+)"[^>]*>(.*?)<\/\1>/g)) assert.strictEqual(m[3], en[m[2]], m[2]);
 });
-t('every t() key used by simple.js and tour.js exists in en.json', () => {
-  for (const f of ['simple.js', 'tour.js']) {
+t('every t() key used by simple.js, shared/plain-words.js and tour.js exists in en.json', () => {
+  for (const f of ['simple.js', 'shared/plain-words.js', 'tour.js']) {
     const src = read(f);
     for (const m of src.matchAll(/\bt\('([a-z][\w.-]+)'/g)) assert.ok(m[1] in en, `${f}: ${m[1]}`);
     for (const m of src.matchAll(/\btx\('([a-z][\w.-]+)'/g)) assert.ok(m[1] in en, `${f}: ${m[1]}`);
@@ -109,7 +109,7 @@ t('simple.js renders Bangla reasons and actions, including rule plain/advice ove
   vm.runInContext(read('i18n.js'), ctx);
   const I = ctx.window.ScamBunkerI18n;
   I.add('en', en); I.add('bn', bn);
-  vm.runInContext(read('scam.js'), ctx); vm.runInContext(read('simple.js'), ctx);
+  vm.runInContext(read('scam.js'), ctx); vm.runInContext(read('shared/plain-words.js'), ctx); vm.runInContext(read('simple.js'), ctx);
   const S = ctx.window.ScamBunkerSimple, H = ctx.window.DeduceHeuristics;
   const c = { text: 'আপনার bKash অ্যাকাউন্ট বন্ধ হয়ে যাবে। এখনই পিন নম্বর দিন।' };
   c.heuristics = H.analyze ? H.analyze(c.text, '') : H.run(c.text);
@@ -125,7 +125,7 @@ t('Bangla context: verdict, reasons and actions come from bn.json', () => {
   vm.runInContext(read('i18n.js'), ctx);
   const I = ctx.window.ScamBunkerI18n; I.add('en', en); I.add('bn', bn);
   I.use('bn');
-  vm.runInContext(read('scam.js'), ctx); vm.runInContext(read('simple.js'), ctx);
+  vm.runInContext(read('scam.js'), ctx); vm.runInContext(read('shared/plain-words.js'), ctx); vm.runInContext(read('simple.js'), ctx);
   const S = ctx.window.ScamBunkerSimple;
   const v = { verdict: 'Scam', risk: 80, category: 'Mobile-money fraud' };
   const c = { heuristics: { hits: [{ id: 'mfs-pin', weight: 24, match: 'পিন নম্বর', category: 'Mobile-money fraud', plain: 'English rule text.', advice: 'x' }], links: [], entities: {}, coordination: [] } };
