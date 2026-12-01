@@ -523,6 +523,10 @@
     results.set(file, p); active = { file, ctrl, p };
     return p;
   }
+  // Nothing in the picture was read: no text, no QR payload, and a reader failed (or a screenshot came back empty).
+  // A camera photo of a QR code counts too: it is not a screenshot, but its code went unchecked.
+  const unreadPicture = r => !(r.ocr && r.ocr.text) && !r.qr.length
+    && !!(r.ocrFailed || r.qrFailed || (r.screenshot && r.screenshot.isScreenshot && r.ocr));
   const NO_TEXT = 'We couldn’t read the text in this picture. Paste the text instead.';
   const NO_QR = 'This browser can’t read QR codes yet. Type or paste the link under the code.';
   // The reader itself failed (usually it could not be downloaded): say so, rather than blaming the picture or the browser.
@@ -639,8 +643,7 @@
           }
         }
         // Nothing in a screenshot could be read and the person typed nothing: a calm verdict would be a guess.
-        const unread = r.screenshot && r.screenshot.isScreenshot && !(r.ocr && r.ocr.text) && !r.qr.length && (r.ocrFailed || r.qrFailed || r.ocr);
-        if (unread && !(c.text || '').trim() && ['Likely legitimate', 'No strong red flags'].includes(v.verdict)) {
+        if (unreadPicture(r) && !(c.text || '').trim() && ['Likely legitimate', 'No strong red flags'].includes(v.verdict)) {
           v.verdict = 'Insufficient evidence'; v.category = 'Picture could not be read'; v.headline = UNREAD_HEADLINE; v.advice = UNREAD_HEADLINE;
           if (v.deduction) v.deduction = UNREAD_HEADLINE;
         }
@@ -721,8 +724,7 @@
     // Check again replaces this case, even when the corrected text was cleared and there is nothing to add.
     r.case = c;
     // A screenshot whose reader failed still has to change the answer: nothing in it was checked.
-    const unreadShot = r.screenshot && r.screenshot.isScreenshot && (r.ocrFailed || r.qrFailed || (r.ocr && !r.ocr.text));
-    if (!(r.qr.length || (r.ocr && r.ocr.text) || unreadShot)) return;
+    if (!(r.qr.length || (r.ocr && r.ocr.text) || unreadPicture(r))) return;
     r.consumed = true;
     try { applyToCase(c, r); } catch (err) { console.debug('intake-media: could not add reasons', err); }
   });

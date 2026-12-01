@@ -105,25 +105,41 @@
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
     // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.
-    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => { const k = r.text; if (!keys.has(k)) { keys.add(k); uniq.push(r); } });
+    // A link warning that applies to several destinations keeps every destination (joined in the quote).
+    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => {
+      const k = r.text; if (!keys.has(k)) { keys.add(k); uniq.push({ ...r }); return; }
+      const first = uniq.find(x => x.text === k);
+      if (r.source === 'links' && r.quote && first.quote && !first.quote.split(' · ').includes(r.quote)) first.quote += ' · ' + r.quote;
+    });
     return uniq.slice(0, 5);
   }
 
   // What to do now, tailored to the verdict and scheme. Rule hits may carry an `advice` key into DeduceHeuristics.ADVICE;
   // a translation under "advice.<key>" (and "advice.<key>.label") wins in other languages.
+  // Links that appear as links, not only as the domain after an @ in an email address. `links` and
+  // `entities.urls` are in the same order (scam.js analyzes urls.slice(0, 15)).
+  function realLinks(c, h) {
+    const text = String(c.text || ''), urls = h.entities?.urls || [];
+    return (h.links || []).filter((l, i) => {
+      const u = urls[i]; if (!u || (c.url && u === c.url)) return true;
+      for (let k = text.indexOf(u); k >= 0; k = text.indexOf(u, k + 1)) if (text[k - 1] !== '@') return true;
+      return text.indexOf(u) < 0;
+    });
+  }
   function plainActions(c, v) {
     const h = c.heuristics || { hits: [], links: [], entities: {} }, cat = v.category || h.category || '';
     const where = !c.platform ? t('act.where.app') : /Email|SMS/i.test(c.platform) ? t('act.where.email') : t('act.where.on', { platform: c.platform });
     const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text || (href && a.href === href))) acts.push({ text, href, label }); }; // one step per destination
     const ADV = root.DeduceHeuristics?.ADVICE;
-    // "Don't tap the link" only when there is a link (a bare email address or a phone number has none).
-    const hasLink = !!(c.url || (h.links || []).length || (h.entities?.urls || []).length);
+    // "Don't tap the link" only for real links. A phone number has none, and the domain of an email address
+    // (support@pay-bill.top) is sender evidence, not a link to tap.
+    const links = realLinks(c, h), hasLink = !!(c.url || links.length);
     if (['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict)) add(tx('act.noMoney', 'Don’t send money, gift cards or crypto, and never share codes, PINs or passwords.'));
     if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; if (x.advice === 'dont_click' && !hasLink) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
-      if ((h.links || []).length) add(t('act.noLink'));
+      if (hasLink) add(t('act.noLink'));
       if (/Phishing|Impersonation/.test(cat)) add(t('act.phishing'));
       if (/Job/.test(cat)) add(t('act.job'));
       if (/Investment|Romance/.test(cat)) add(t('act.investment'));
@@ -135,7 +151,7 @@
       if (/Giveaway|Advance-fee/.test(cat)) add(t('act.prize'));
       add(t('act.block', { where }));
       add(t('act.paid'), 'https://www.econsumer.gov/', t('act.paid.label'));
-      if ((h.links || []).some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
+      if (links.some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
     } else if (v.verdict === 'Misleading / manipulated') {
       add(t('act.misleading.1')); add(t('act.misleading.2')); add(t('act.misleading.3'));
     } else if (v.verdict === 'Coordinated / inauthentic') {

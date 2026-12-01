@@ -1,5 +1,5 @@
 // Regressions found by a hands-on QA pass of Simple mode. Invented messages only.
-const { test, expect, openApp } = require('./fixtures');
+const { test, expect, openApp, gpsJpeg, INVENTED_PHOTO } = require('./fixtures');
 
 test.beforeEach(async ({ page }) => { await openApp(page, { mode: 'simple' }); });
 
@@ -37,4 +37,30 @@ test('a bare email address is not told to avoid a link it does not have', async 
   await page.click('#s-go');
   await expect(page.locator('#s-result .s-actions li').first()).toBeVisible();
   await expect(page.locator('#s-result .s-actions')).not.toContainText('Do not tap the link');
+});
+
+test('a risky email domain is sender evidence, not a link to avoid', async ({ page }) => {
+  await page.fill('#s-text', 'support@paypal-billing.top');
+  await page.click('#s-go');
+  await expect(page.locator('#s-result .s-actions li').first()).toBeVisible();
+  await expect(page.locator('#s-result .s-actions')).not.toContainText('Don’t open the link');
+  await expect(page.locator('#s-result .s-actions')).not.toContainText('Do not tap the link');
+});
+
+test('one link warning that fits two links names both', async ({ page }) => {
+  await page.fill('#s-text', 'Claim your refund at https://refund-desk.top/claim or https://refund-help.top/claim today.');
+  await page.click('#s-go');
+  await expect(page.locator('#s-result .s-reasons')).toBeVisible();
+  const quotes = (await page.locator('#s-result .s-reasons q').allTextContents()).join(' ');
+  expect(quotes).toContain('refund-desk.top');
+  expect(quotes).toContain('refund-help.top');
+});
+
+test('a camera photo whose QR reader failed is never called safe', async ({ page }) => {
+  await page.evaluate(() => { delete window.BarcodeDetector; });
+  await page.route('**/jsqr@*/**', r => r.abort());
+  await page.setInputFiles('#s-fileinput', { name: 'IMG_0412.jpg', mimeType: 'image/jpeg', buffer: await gpsJpeg(page, INVENTED_PHOTO) });
+  await page.click('#s-go');
+  await expect(page.locator('#s-result .s-reasons')).toBeVisible({ timeout: 60_000 });
+  await expect(page.locator('#s-verdict-h')).not.toHaveText(/didn’t find known scam patterns/);
 });
