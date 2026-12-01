@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Share to Scam Bunker</title>
+<script>try { var t = localStorage.getItem('scambunker.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { }
+// Reached only when the app's service worker did not answer a share (not installed yet, or updating).
+// Hand any shared words to the app in the fragment (never sent to a server) so they appear in the box.
+(function () {
+  try {
+    var q = new URLSearchParams(location.search), out = new URLSearchParams();
+    ['title', 'text', 'url'].forEach(function (k) { var v = q.get(k); if (v) out.set(k, v.slice(0, 20000)); });
+    var s = out.toString();
+    if (s) location.replace('../#' + s);
+  } catch (e) { }
+})();</script>
+<link rel="stylesheet" href="../app.css">
+</head>
+<body>
+<main class="simple" id="simple" style="max-width: 40rem; margin: 0 auto; padding: var(--s6) var(--s4);">
+  <h1>Share to Scam Bunker</h1>
+  <p>Nothing came through from the share this time. Open Scam Bunker and paste the message or link, or add the screenshot with the button under the box.</p>
+  <p><a class="primary" href="../">Open Scam Bunker</a></p>
+</main>
+</body>
+</html>
