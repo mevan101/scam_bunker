@@ -140,3 +140,14 @@ Simple mode uses the same tokens with bigger type (17px input, 28px verdict), `-
 - **Controls use `min-height`, never a fixed `height`**, so longer translated labels grow instead of clipping.
 - **Strength labels in Simple mode are sentence case** ("Strong sign"). Uppercase `.w` badges are Investigator-only.
 - **Bangla (`lang="bn"`):** the font stack falls through to Noto Sans Bengali (loaded only for Bengali text, via unicode-range). `:lang(bn)` sets line-height 1.7 (headings 1.4), forces letter-spacing to normal and removes uppercase transforms. Set `lang="bn"` on `<html>` or on translated elements.
+
+## Visual layer: the evidence desk (`public/look.css`)
+
+Loaded after `app.css`. It changes look, never structure or controls.
+
+- **Shell:** the top bar and the Simple-mode hero are one ink-teal band (`--shell`, `--on-shell`, `--on-shell-2`). Investigator's tools row stays on the paper ground.
+- **Ground:** warm paper (`--bg`) with near-white sheets (`--surface`). Dark mode is the same world at night, not an inversion.
+- **Type:** Bricolage Grotesque (`--display`) for headings and the verdict only; IBM Plex Sans for everything people read; Noto Sans Bengali for Bangla.
+- **Signature move: the highlighter.** The primary action is highlighter yellow (`--hl`). In a result, the person's own message is shown back with each quoted phrase marked (`.s-mark`: yellow = warning sign, coral = strong sign) and numbered like the reason it supports (`.s-r-n`). Colour is never the only cue: every mark has a number and every reason states its strength in words.
+- **Result layout:** the verdict spans the page; evidence and reasons on the left (`.s-main`), a short "What to do now" (four steps, the rest behind "Show more") and the share/handoff buttons in a sticky right column (`.s-side`). One column below 960px.
+- State colours (red, amber, green) appear only where they carry meaning.
