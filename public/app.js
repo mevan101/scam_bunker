@@ -181,9 +181,11 @@ How I want you to work:
     (h.entities.emails || []).forEach(x => add('email', x.toLowerCase()));
     // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
     const FC = window.ScamBunkerFeedsCore;
+    // The query stays in the key: on many platforms it names the page (youtube.com/watch?v=…).
+    const pageKey = raw => { try { const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), p = u.pathname.replace(/\/+$/, ''); return p || u.search ? u.hostname.toLowerCase().replace(/^www\./, '') + p + u.search : ''; } catch { return ''; } };
     (h.links || []).forEach(l => {
       if (!l.host) return;
-      if (SHARED_HOST_PARENT.test(l.host) || (FC && FC.isShared(FC.normHost(l.host) || ''))) { const k = FC && FC.urlKey(l.url || l.host)?.replace(/^www\./, ''); if (k && k.includes('/')) add('page', k, `Page ${k}`); return; }
+      if (SHARED_HOST_PARENT.test(l.host) || (FC && FC.isShared(FC.normHost(l.host) || ''))) { const k = pageKey(l.url || l.host); if (k) add('page', k, `Page ${k}`); return; }
       if (!NOT_IDENTIFYING.test(l.host)) add('domain', l.host.replace(/^www\./, ''));
     });
     if (f?.sha256) add('image', f.sha256, `Identical image (SHA-256 ${f.sha256.slice(0, 12)}…)`);

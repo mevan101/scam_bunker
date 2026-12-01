@@ -30,6 +30,13 @@ test('shared-only graph: cases linked by a shared strong identifier; edges are l
   assert.deepStrictEqual(g.counts, { cases: 5, indicators: 3, edges: 6, clusters: 2 });
 });
 
+test('an exact page on a shared host links the cases that share it', () => {
+  const pg = ind('page', 'dropbox.com/s/invented1/pay.html');
+  const g = plain(G.buildGraph([{ id: 'a', at: '2026-01-01', verdict: 'Scam', indicators: [pg] }, { id: 'b', at: '2026-02-01', verdict: 'Suspicious', indicators: [pg] }, { id: 'c', at: '2026-03-01', verdict: 'Suspicious', indicators: [ind('page', 'dropbox.com/s/invented2/other.html')] }]));
+  assert.deepStrictEqual(g.nodes.filter(n => n.kind === 'case').map(n => n.caseId), ['a', 'b']);
+  assert.deepStrictEqual(g.nodes.filter(n => n.kind === 'indicator').map(n => n.key), ['page:dropbox.com/s/invented1/pay.html']);
+});
+
 test('clusters get pseudonymous letters, largest first; refs number cases by date', () => {
   const g = plain(G.buildGraph(sample()));
   assert.deepStrictEqual(g.clusters.map(c => [c.id, c.cases.length]), [['A', 3], ['B', 2]]);

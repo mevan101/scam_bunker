@@ -7,7 +7,7 @@
 
   // ---------- Pure core ----------
   // Same identifying types as dossier.js STRONG_TYPES. Hashtags, amounts and platforms never link cases.
-  const TYPES = ['wallet', 'handle', 'phone', 'email', 'domain', 'image', 'camera'];
+  const TYPES = ['wallet', 'handle', 'phone', 'email', 'domain', 'page', 'image', 'camera'];
   // Colour shows the identifier type only, never risk. The glyph repeats the type so colour is never the only cue.
   const TYPE_INFO = {
     wallet: { name: 'Wallet', glyph: 'W', color: 'var(--violet)' },
