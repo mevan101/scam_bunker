@@ -149,7 +149,7 @@ async function llm({ lead = false, system, content, maxTokens = 1800, timeoutMs,
     return j.choices?.[0]?.message?.content || '';
   };
   const hasImage = content.some(c => c.type === 'image');
-  if (hasImage && provider.vision) { try { return await call(true); } catch { /* model can't see images: fall back to text */ } }
+  if (hasImage && provider.vision) { try { return await call(true); } catch (e) { if (e?.code === 'ai_timeout' || e?.code === 'ai_cancelled') throw e; /* model can't see images: fall back to text */ } }
   return call(false);
 }
 
