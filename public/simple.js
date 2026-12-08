@@ -192,6 +192,12 @@
       </article>
 
       <div class="s-cols">
+      <section class="s-card s-sec s-do" data-tour="actions" aria-labelledby="s-do-h">
+        <h3 id="s-do-h">${esc(t('result.do'))}</h3>
+        <ol class="s-actions${acts.length > MAX_ACTS ? ' is-clipped' : ''}">${acts.map((a, i) => `<li${i >= MAX_ACTS ? ' class="s-more"' : ''}><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
+        ${acts.length > MAX_ACTS ? `<button type="button" class="link s-more-btn" data-more-acts aria-expanded="false">${esc(tx('result.moreSteps', 'Show {n} more steps', { n: acts.length - MAX_ACTS }))}</button>` : ''}
+      </section>
+
       <div class="s-main">
       ${ev ? `<section class="s-card s-sec s-evidence" aria-labelledby="s-ev-h">
         <h3 id="s-ev-h">${esc(tx('result.evidence', 'What we spotted in it'))}</h3>
@@ -216,23 +222,15 @@
       </section>` : ''}
       </div>
 
-      <aside class="s-side">
-      <section class="s-card s-sec s-do" data-tour="actions" aria-labelledby="s-do-h">
-        <h3 id="s-do-h">${esc(t('result.do'))}</h3>
-        <ol class="s-actions${acts.length > MAX_ACTS ? ' is-clipped' : ''}">${acts.map((a, i) => `<li${i >= MAX_ACTS ? ' class="s-more"' : ''}><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
-        ${acts.length > MAX_ACTS ? `<button type="button" class="link s-more-btn" data-more-acts aria-expanded="false">${esc(tx('result.moreSteps', 'Show {n} more steps', { n: acts.length - MAX_ACTS }))}</button>` : ''}
-      </section>
-
       <footer class="s-foot">
         <div class="s-foot-actions">
+          <button type="button" class="primary s-btn s-btn-main" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
-          <button type="button" class="ghost s-btn" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
         ${SB.aiFooter ? SB.aiFooter(c) : ''}
         </div>
         <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>
-      </aside>
       </div>`;
     if (reveal) {
       const h = $('#s-verdict-h');
@@ -286,7 +284,7 @@
     });
     let html = '', pos = 0;
     groups.forEach(g => {
-      html += esc(text.slice(pos, g.a)) + `<mark class="s-mark m-${esc(g.w)}"><span class="s-mark-n" aria-hidden="true">${g.ns.sort((x, y) => x - y).join(',')}</span>${esc(text.slice(g.a, g.b))}</mark>`;
+      html += esc(text.slice(pos, g.a)) + `<mark class="s-mark m-${esc(g.w)}"><span class="s-mark-ns" aria-hidden="true">${g.ns.sort((x, y) => x - y).map(n => `<span class="s-mark-n">${n}</span>`).join('')}</span>${esc(text.slice(g.a, g.b))}</mark>`;
       pos = g.b;
     });
     return html + esc(text.slice(pos)) + (String(c.text).length > 1500 ? '…' : '');

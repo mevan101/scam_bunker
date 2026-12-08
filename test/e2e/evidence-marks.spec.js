@@ -6,9 +6,9 @@ test.beforeEach(async ({ page }) => { await openApp(page, { mode: 'simple' }); }
 // Text of each mark without its number badge, plus the numbers it carries.
 async function marks(page) {
   return page.$$eval('#s-result .s-ev-text .s-mark', els => els.map(m => {
-    const n = m.querySelector('.s-mark-n');
+    const ns = m.querySelector('.s-mark-ns');
     const prev = m.previousSibling, before = prev && prev.nodeType === 3 ? prev.textContent.slice(-1) : '';
-    return { nums: (n ? n.textContent : '').split(',').filter(Boolean).map(Number), text: m.textContent.slice(n ? n.textContent.length : 0), before };
+    return { nums: [...m.querySelectorAll('.s-mark-n')].map(n => Number(n.textContent)), text: m.textContent.slice(ns ? ns.textContent.length : 0), before };
   }));
 }
 

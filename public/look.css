@@ -8,7 +8,8 @@
   --on-shell: #f4f1ea; --on-shell-2: #b9c8c5;
   --bg: #f4f1ea; --surface: #fffdf9; --subtle: #ede8de; --subtle-2: #e2dccf; --line: #e1dacb; --line-2: #c7bfae;
   --ink: #14201f; --ink-2: #364341; --muted: #56615f;
-  --accent: #1d4fbf; --accent-hover: #173f99; --accent-soft: #e8eefb; --focus: #1d4fbf;
+  --accent: #0b5f6b; --accent-hover: #084852; --accent-soft: #e3efef; --focus: #0b5f6b;
+  --btn: #0b5f6b; --btn-hover: #084852; --on-btn: #ffffff; --on-accent: #ffffff;
   --hl: #ffd23f; --hl-hover: #ffdc66; --on-hl: #14201f;
   --mark-warn: #ffe58a; --mark-strong: #ffc4b5; --on-mark: #14201f;
   --display: 'Bricolage Grotesque', 'Noto Sans Bengali', var(--sans);
@@ -18,7 +19,8 @@
     --shell: #091619; --shell-2: #102328; --shell-line: #23404a; --on-shell: #eef0ec; --on-shell-2: #a9bbb8;
     --bg: #0e1a1c; --surface: #142326; --subtle: #1a2c30; --subtle-2: #22383d; --line: #24393e; --line-2: #375258;
     --ink: #e8eeec; --ink-2: #bccac7; --muted: #94a5a2;
-    --accent: #8fb1ff; --accent-hover: #adc6ff; --accent-soft: rgba(143, 177, 255, .12); --focus: #8fb1ff;
+    --accent: #7fd3da; --accent-hover: #a3e2e7; --accent-soft: rgba(127, 211, 218, .12); --focus: #7fd3da;
+    --btn: #7fd3da; --btn-hover: #a3e2e7; --on-btn: #0e1a1c; --on-accent: #0e1a1c;
     --mark-warn: #f5d76e; --mark-strong: #ffb3a1;
   }
 }
@@ -26,7 +28,8 @@
   --shell: #091619; --shell-2: #102328; --shell-line: #23404a; --on-shell: #eef0ec; --on-shell-2: #a9bbb8;
   --bg: #0e1a1c; --surface: #142326; --subtle: #1a2c30; --subtle-2: #22383d; --line: #24393e; --line-2: #375258;
   --ink: #e8eeec; --ink-2: #bccac7; --muted: #94a5a2;
-  --accent: #8fb1ff; --accent-hover: #adc6ff; --accent-soft: rgba(143, 177, 255, .12); --focus: #8fb1ff;
+  --accent: #7fd3da; --accent-hover: #a3e2e7; --accent-soft: rgba(127, 211, 218, .12); --focus: #7fd3da;
+    --btn: #7fd3da; --btn-hover: #a3e2e7; --on-btn: #0e1a1c; --on-accent: #0e1a1c;
   --mark-warn: #f5d76e; --mark-strong: #ffb3a1;
 }
 
@@ -97,12 +100,14 @@ html:has(#s-result:not([hidden])) .s-cover { display: none; }
 .s-verdict h2 { font-family: var(--display); font-size: clamp(28px, 3.4vw, 40px); line-height: 1.08; font-weight: 800; letter-spacing: -.025em; }
 .s-v-sub { font-size: 17px; max-width: 70ch; }
 
-.s-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; align-items: start; }
-.s-main, .s-side { display: grid; gap: 16px; min-width: 0; }
-.s-side { position: sticky; top: calc(var(--topbar-h) + 16px); }
+.s-cols { display: grid; grid-template-columns: minmax(0, 1fr) 380px; grid-template-rows: auto 1fr; grid-template-areas: "main do" "main foot"; gap: 16px; align-items: start; }
+.s-main { grid-area: main; display: grid; gap: 16px; min-width: 0; }
+.s-cols > .s-do { grid-area: do; }
+.s-cols > .s-foot { grid-area: foot; position: sticky; top: calc(var(--topbar-h) + 16px); }
 @media (max-width: 960px) {
-  .s-cols { grid-template-columns: minmax(0, 1fr); }
-  .s-side { position: static; }
+  /* Small screens read top to bottom: the answer, what to do, then the evidence. */
+  .s-cols { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-template-areas: "do" "main" "foot"; }
+  .s-cols > .s-foot { position: static; }
 }
 
 /* The signature move: the message, marked up. */
@@ -110,7 +115,8 @@ html:has(#s-result:not([hidden])) .s-cover { display: none; }
 .s-ev-text { margin: 12px 0 10px; padding: 18px 20px; border-radius: 10px; background: var(--subtle); font-size: 17px; line-height: 1.9; color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; }
 .s-mark { position: relative; padding: 2px 4px 2px 3px; margin: 0 1px; border-radius: 4px; background: var(--mark-warn); color: var(--on-mark); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .s-mark.m-strong, .s-mark.m-proof { background: var(--mark-strong); }
-.s-mark-n { display: inline-grid; place-items: center; min-width: 18px; height: 18px; margin-right: 4px; padding: 0 4px; border-radius: 9px; background: var(--ink); color: var(--surface); font: 700 11px/1 var(--sans); vertical-align: 2px; }
+.s-mark-ns { display: inline-flex; gap: 2px; margin-right: 4px; vertical-align: 1px; }
+.s-mark-n { display: inline-grid; place-items: center; width: 17px; height: 17px; border-radius: 50%; background: var(--ink); color: var(--surface); font: 700 10.5px/1 var(--sans); font-variant-numeric: tabular-nums; }
 .s-reasons > li { display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; align-items: start; }
 .s-r-n { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 13px; background: var(--ink); color: var(--surface); font: 700 13px/1 var(--sans); }
 .s-reasons > li.w-info .s-r-n, .s-reasons > li.w-ok .s-r-n { background: var(--subtle-2); color: var(--ink-2); }
@@ -122,6 +128,29 @@ html:has(#s-result:not([hidden])) .s-cover { display: none; }
 .s-foot { margin-top: 0; }
 .s-foot .s-foot-actions { display: grid; grid-template-columns: 1fr; gap: 8px; }
 .s-foot .s-btn { width: 100%; justify-content: center; min-height: 44px; }
+/* One main action; the rest are quieter. */
+.s-foot .ghost.s-btn { background: transparent; border-color: var(--line-2); color: var(--ink); font-weight: 500; }
+.s-foot .ghost.s-btn:hover { background: var(--subtle); }
+.s-foot .s-btn-main { background: var(--ink); color: var(--surface); font-weight: 700; }
+.s-foot .s-btn-main:hover { background: var(--ink-2); }
+.s-foot .s-btn-main:focus-visible { outline: 3px solid var(--hl); outline-offset: 2px; }
+.s-foot .s-quiet { margin-top: 10px; }
+
+/* Optional extras (the on-device AI model) are offers, not the main action. */
+.ail-row .primary.s-btn { width: auto; background: transparent; color: var(--accent); border: 1px solid currentColor; }
+.ail-row .primary.s-btn:hover { background: var(--accent-soft); }
+
+/* Once there is an answer the question band shrinks, so the answer is what you see. */
+html:has(#s-result:not([hidden])) .s-home { padding: 20px 0 24px; }
+html:has(#s-result:not([hidden])) .s-home h1,
+html:has(#s-result:not([hidden])) .s-lede { display: none; }
+html:has(#s-result:not([hidden])) .s-box textarea { min-height: 0; height: calc(3lh + 28px); }
+html:has(#s-result:not([hidden])) .s-result { margin-top: 24px; }
+
+/* Links inside the answer: underlined, in the accent, so they read as links without a stray colour. */
+.s-tool b { color: var(--accent); text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.s-tool:hover b { text-decoration-thickness: 2px; }
+.link.s-more-btn { color: var(--accent); font-size: 15px; }
 
 /* Phone */
 @media (max-width: 640px) {
@@ -134,3 +163,20 @@ html:has(#s-result:not([hidden])) .s-cover { display: none; }
 }
 @media (min-width: 641px) and (max-width: 960px) { .s-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .s-kind { transition: none; } .s-kind:hover { transform: none; } }
+
+/* The tour card: a compact sheet on phones, so it never hides the answer it is pointing at. */
+@media (max-width: 640px) {
+  body .tour { left: 8px; right: 8px; bottom: 8px; width: auto; max-height: 42vh; padding: 12px 14px; font-size: 14px; }
+  body .tour h2 { font-size: 16px; }
+}
+
+/* Phone header: two rows instead of three. Row 1 brand + links, row 2 language, mode and theme side by side. */
+@media (max-width: 640px) {
+  .topbar .brand-sub { display: none; }
+  .topbar .topbar-row { column-gap: 4px; row-gap: 6px; padding-inline: 12px; }
+  .topbar .mode-switch { flex: 0 1 auto; min-width: 0; }
+  .topbar .mode-switch button { flex: 0 1 auto; padding: 0 7px; font-size: 13px; height: 36px; }
+  .topbar .theme-toggle { order: 4; flex: 0 0 auto; margin-left: auto; padding: 2px; }
+  .topbar .theme-toggle button { width: 26px; height: 36px; }
+  .topbar .brand { flex: 0 1 auto; }
+}
