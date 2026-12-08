@@ -408,12 +408,12 @@
       plainBn: 'আপনার ফোনে আসা ওটিপি বা কোড কাউকে দিতে বলা হচ্ছে। এই কোড পেলে যে কেউ আপনার অ্যাকাউন্ট দখল করতে পারে।',
       advice: 'dont_share_code' }],
     ['Phishing', 35, /\b(send|share|forward|tell|give|text|reply with)\b( me| us)?[^.!?\n]{0,15}\b(your|ur|the)\s+(\d[- ]?digit\s+)?(m?pin( number| code)?|password|passcode)\b(?![- ]*(protected|reset|change|manager|hint|strength|policy))/i, 'Asks you to send your PIN or password', {
-      id: 'rw-share-pin', signature: true, ask: true, rescan: true, unlessMessage: WARNING_NOTICE, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i,
+      id: 'rw-share-pin', signature: true, ask: true, rescan: true, unlessScope: 'clause', unlessMessage: WARNING_NOTICE, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for|and)\s+){0,6}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit)\b/i,
       plain: 'It asks you to send your PIN or password. No real bank, wallet or company ever asks for it.',
       plainBn: 'আপনার পিন বা পাসওয়ার্ড পাঠাতে বলা হচ্ছে। কোনো আসল ব্যাংক, ওয়ালেট বা প্রতিষ্ঠান কখনো এটি চায় না।',
       advice: 'dont_share_code' }],
     ['Advance-fee', 30, /(\bpay\b|(\b(transfer|deposit|wire)\b[^.!?\n]{0,25}|\bsend\b(?:(?!receipt|proof|photo|picture|screenshot|copy)[^.!?\n]){0,25})(\d|\b(money|fees?|charges?|tax|usd|usdt|dollars?|taka|tk|cash|payment|amount|sum|deposit|(invoice|outstanding|remaining|unpaid) balance|balance (due|owed|payable))\b))[^.!?\n]{0,40}\b(to|before (you|we|u) can|so (that )?(you|we|u) can|in order to)\s+(unlock|release|claim|receive|collect|redeem|get)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b|\b(to|before you can) (unlock|release|claim|receive|collect|redeem)\b[^.!?\n]{0,25}\b(prize|reward|winnings|gift|lottery|jackpot|inheritance|payout|compensation|consignment|funds)\b[^.!?\n]{0,25}\b(pay|send|transfer|deposit|wire)\b[^.!?\n]{0,30}(\b(fee|charge|tax)\b|\d)/i, 'Asks you to pay first to unlock a prize, gift or funds', {
-      id: 'rw-fee-release', signature: true, ask: true, rescan: true, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit|wire)\b(?!\s+(it|them|this|that|the (money|fee|payment|funds))\s+(to|into)\s+(any |an |a )?(other|another|different|third[- ]party) (account|number|wallet|person)s?\b|\s+(anyone|anybody|others)\s+about\b)/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
+      id: 'rw-fee-release', signature: true, ask: true, rescan: true, unlessScope: 'clause', unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for|and)\s+){0,6}(share|send|forward|tell|give|ask|reply|read|text|pay|transfer|deposit|wire)\b(?!\s+(it|them|this|that|the (money|fee|payment|funds))\s+(to|into)\s+(any |an |a )?(other|another|different|third[- ]party) (account|number|wallet|person)s?\b|\s+(anyone|anybody|others)\s+about\b)/i, unlessMessage: notDisclaimer(any(BN_WARNING, /\b(beware|scam alert|fraudsters|scammers|scams)\b/i)),
       plain: 'It asks you to pay money first to unlock a prize, gift or funds. Real prizes and payouts never cost money to collect.',
       plainBn: 'পুরস্কার, উপহার বা টাকা পেতে আগে টাকা দিতে বলা হচ্ছে। আসল পুরস্কার পেতে কখনো টাকা লাগে না।',
       advice: 'dont_pay' }],
@@ -757,6 +757,16 @@
     let a = back(i), b = fwd(i + len);
     if (scope === 'message') return s;
     if (scope === 'adjacent') { if (a > 0) a = back(a - 1); if (b < s.length) b = fwd(b + 1); }
+    // 'clause': only the clause that makes the request, up to the end of the match. A warning elsewhere in the sentence
+    // ("…and do not share it with anyone else", "Do not tell anyone, send me your PIN") does not cancel the request.
+    // A request that is only being described ("If someone asks you to pay…, do not", "When a caller says: send…")
+    // keeps the whole-sentence check.
+    if (scope === 'clause') {
+      const head = s.slice(a, i);
+      if (/\b(if|when|whenever|even if|in case)\b[^.!?\n]{0,40}\b(ask|asks|asked|asking|say|says|said|tell|tells|told|want|wants|demand|demands|request|requests)\b/i.test(head)) return s.slice(a, b);
+      const cuts = [...head.matchAll(/[,;:—–]|\b(but|however|instead|then|and then)\b/gi)];
+      return s.slice(cuts.length ? a + cuts[cuts.length - 1].index + cuts[cuts.length - 1][0].length : a, i + len);
+    }
     return s.slice(a, b);
   };
 
