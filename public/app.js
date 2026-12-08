@@ -191,6 +191,36 @@ How I want you to work:
   // Identifiers a scammer reuses across campaigns. Big platforms and shorteners are excluded: they identify nobody.
   const SHARED_HOST_PARENT = /^(www\.)?(github\.io|pages\.dev|vercel\.app|netlify\.app|web\.app|firebaseapp\.com|blogspot\.com|wixsite\.com|square\.site|carrd\.co|notion\.site|linktr\.ee|beacons\.ai|bio\.link)$/i; // the parent itself is shared; subdomains (scam-x.vercel.app) still identify
   const NOT_IDENTIFYING = /(^|\.)(facebook|instagram|linkedin|twitter|x|tiktok|youtube|google|whatsapp|telegram|reddit|threads|bsky|discord|snapchat|bit|t|lnkd|tinyurl|goo|ow|is|buff|rebrand|cutt|rb|linktr|wa)\.(com|net|org|ly|me|in|gl|gd|co|ee|app)$/i;
+  // On shared hosting and big platforms anyone can publish, so the host says nothing about who did: cases are linked on the exact page.
+  const sharedLink = h => { const FC = window.ScamBunkerFeedsCore, b = String(h).toLowerCase().replace(/^www\./, ''); return SHARED_HOST_PARENT.test(h) || !!(FC && [h, b].some(x => FC.isShared(FC.normHost(x) || ''))); };
+  // The query often names the page (youtube.com/watch?v=…, onedrive.live.com/?id=…, script.google.com/…/exec?app=…), so it stays
+  // in the key, without tracking and display settings. A homepage is not a page of its own unless its query names an item.
+  const NOT_PAGE_PARAM = /^(utm_.*|hl|gl|lang|locale|dl|raw|si|feature|fbclid|gclid|igshid|mibextid|ref|ref_src|s|t|ab_channel|pp|persist_app)$/i;
+  const ITEM_PARAM = /^(id|.*id|v|p|sourcedoc)$/i;
+  function pageKey(raw) {
+    try {
+      // On bucket hosts www. names a bucket (www.s3.amazonaws.com), not an alias, so it stays.
+      const u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw), h0 = u.hostname.toLowerCase(), host = /\.(amazonaws|googleapis)\.com$/.test(h0) ? h0 : h0.replace(/^www\./, ''), p = u.pathname.replace(/\/+$/, '');
+      const keep = k => !NOT_PAGE_PARAM.test(k) && !(k === 'app' && /(^|\.)youtube\.com$/.test(host));
+      const q = new URLSearchParams([...u.searchParams].filter(([k]) => keep(k)).sort()).toString();
+      return p || [...new URLSearchParams(q).keys()].some(k => ITEM_PARAM.test(k)) ? host + p + (q ? '?' + q : '') : '';
+    } catch { return ''; }
+  }
+  // Cases saved before page keys filed links on shared hosts under the bare host (domain:dropbox.com). Re-file them on their exact pages.
+  function upgradeSavedKeys() {
+    const list = store.get('scambunker.cases', []); let changed = false;
+    for (const p of list) {
+      const old = (p.indicators || []).filter(i => i && i.type === 'domain' && sharedLink(String(i.key).slice(7)));
+      if (!old.length) continue;
+      const hosts = new Set(old.map(i => String(i.key).slice(7))), seen = new Set();
+      const urls = [p.url, ...(String(p.text || '').match(/https?:\/\/[^\s<>"']+/gi) || [])].filter(Boolean).map(u => u.replace(/[.,;:!?)\]]+$/, ''));
+      const pages = urls.map(pageKey).filter(k => k && hosts.has(k.split(/[/?]/)[0].replace(/^www\./, '')) && !seen.has(k) && seen.add(k)).map(k => ({ type: 'page', key: `page:${k}`, label: `Page ${k}` }));
+      p.indicators = [...p.indicators.filter(i => !old.includes(i)), ...pages.filter(n => !p.indicators.some(i => i.key === n.key))];
+      changed = true;
+    }
+    if (changed) store.set('scambunker.cases', list);
+  }
+  document.addEventListener('DOMContentLoaded', upgradeSavedKeys);
   function indicators(h, f) {
     const out = [];
     const add = (type, value, label) => value && out.push({ type, key: `${type}:${value}`, label: label || value });
@@ -199,13 +229,18 @@ How I want you to work:
     (h.entities.handles || []).forEach(x => add('handle', x.replace(/^@/, '').toLowerCase(), x));
     (h.entities.phones || []).forEach(x => { const d = x.replace(/\D/g, ''); if (d.length >= 9) add('phone', x.startsWith('+') ? d : d.slice(-10), x); });
     (h.entities.emails || []).forEach(x => add('email', x.toLowerCase()));
-    (h.links || []).forEach(l => { if (l.host && !NOT_IDENTIFYING.test(l.host) && !SHARED_HOST_PARENT.test(l.host)) add('domain', l.host.replace(/^www\./, '')); });
+    (h.links || []).forEach(l => {
+      if (!l.host) return;
+      if (sharedLink(l.host)) { const k = pageKey(l.url || l.host); if (k) add('page', k, `Page ${k}`); return; }
+      if (!NOT_IDENTIFYING.test(l.host)) add('domain', l.host.replace(/^www\./, ''));
+    });
     if (f?.sha256) add('image', f.sha256, `Identical image (SHA-256 ${f.sha256.slice(0, 12)}…)`);
     if (f?.exif?.BodySerialNumber) add('camera', f.exif.BodySerialNumber, `Camera serial ${f.exif.BodySerialNumber}`);
     const seen = new Set(); return out.filter(i => !seen.has(i.key) && seen.add(i.key));
   }
   function matchOffenders(c) {
     c.indicators = indicators(c.heuristics, c.forensics);
+    upgradeSavedKeys();
     const same = window.ScamBunkerSimilar?.sameContent || (() => false);
     const past = store.get('scambunker.cases', []).filter(p => p.id !== c.id && !same(p, c));
     const hits = [];

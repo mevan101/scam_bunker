@@ -116,6 +116,8 @@ const test = base.extend({
     // Only the app under test is reachable. claude.ai gets a stub page; fonts, maps and explorers are cut off.
     await page.context().route('**/*', route => {
       const u = route.request().url();
+      // The local app would download the real phishing lists; feeds.spec.js serves invented ones instead.
+      if (LOCAL.test(u) && /\/api\/(feeds\/list|corroborate\/scamsniffer)$/.test(new URL(u).pathname)) return route.fulfill({ status: 503, contentType: 'application/json', body: '{"error":"Lists are not downloaded in tests."}' });
       if (LOCAL.test(u) || u.startsWith('data:') || u.startsWith('blob:')) return route.continue();
       if (u.startsWith('https://claude.ai/')) return route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>Claude (stub)</title><p>stub</p>' });
       return route.abort();

@@ -119,6 +119,16 @@
     $('#go').click();
   });
 
+  // "What you can check" tiles: point the person at the right input.
+  document.addEventListener('click', e => {
+    const k = e.target.closest('#simple [data-kind]'); if (!k) return;
+    const kind = k.dataset.kind;
+    if (kind === 'screenshot' || kind === 'photo') { $('#s-fileinput').click(); return; }
+    ta.placeholder = t(`cover.hint.${kind}`);
+    ta.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'center' });
+    ta.focus({ preventScroll: true });
+  });
+
   // Example chips reuse app.js samples ([data-sample]); clear any attached file first, then mirror the text.
   document.addEventListener('click', e => {
     const chip = e.target.closest('#simple [data-sample]'); if (!chip) return;
@@ -167,7 +177,11 @@
     const srv = SB.server(), agents = esc(srv.ai ? t('foot.agents', { provider: srv.provider || 'on' }) : t('foot.askClaude'));
     const intakeNote = c.intake && c.intake.adapter !== 'example' ? [esc(t('foot.checkedAs', { what: intakeLabel({ id: c.intake.adapter, label: c.intake.label }) })), ...(c.intake.notes || []).map(esc)].join(' ') : '';
     const n = BAR_N[vc.riskWord];
+    // A re-render (the full analysis arriving, a module adding reasons) must not drop keyboard or screen-reader focus.
+    const FOC = 'a[href],button,textarea,input,select,[tabindex]', prev = document.activeElement;
+    const had = prev && prev !== document.body && result.contains(prev) ? { id: prev.id, i: [...result.querySelectorAll(FOC)].indexOf(prev) } : null;
     result.hidden = false;
+    const ev = evidenceHtml(c, reasons), MAX_ACTS = 4;
     result.innerHTML = `
       <article class="s-card s-verdict tone-${vc.tone}" data-tour="verdict" aria-labelledby="s-verdict-h">
         <div class="s-v-top"><span class="s-v-icon">${ICON[vc.tone]}</span><span class="s-v-word">${esc(vc.toneWord)}</span></div>
@@ -180,14 +194,23 @@
         </div>
       </article>
 
-      <section class="s-card s-sec" data-tour="reasons" aria-labelledby="s-why-h">
-        <h3 id="s-why-h">${esc(t('result.why'))}</h3>
-        <ol class="s-reasons">${reasons.map(r => `<li class="w-${esc(r.weight)}"><span class="w ${esc(r.weight)}">${esc(weightWord(r.weight))}</span>${r.quote ? `<q>${esc(r.quote)}</q>` : ''}<p>${esc(r.text)}</p></li>`).join('')}</ol>
+      <div class="s-cols">
+      <section class="s-card s-sec s-do" data-tour="actions" aria-labelledby="s-do-h">
+        <h3 id="s-do-h">${esc(t('result.do'))}</h3>
+        <ol class="s-actions${acts.length > MAX_ACTS ? ' is-clipped' : ''}">${acts.map((a, i) => `<li${i >= MAX_ACTS ? ' class="s-more"' : ''}><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
+        ${acts.length > MAX_ACTS ? `<button type="button" class="link s-more-btn" data-more-acts aria-expanded="false">${esc(tx('result.moreSteps', 'Show {n} more steps', { n: acts.length - MAX_ACTS }))}</button>` : ''}
       </section>
 
-      <section class="s-card s-sec" data-tour="actions" aria-labelledby="s-do-h">
-        <h3 id="s-do-h">${esc(t('result.do'))}</h3>
-        <ol class="s-actions">${acts.map(a => `<li><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
+      <div class="s-main">
+      ${ev ? `<section class="s-card s-sec s-evidence" aria-labelledby="s-ev-h">
+        <h3 id="s-ev-h">${esc(tx('result.evidence', 'What we spotted in it'))}</h3>
+        <p class="s-ev-text">${ev}</p>
+        <p class="s-sec-lede">${esc(tx('result.evidenceLede', 'The marked words are what the reasons below are about.'))}</p>
+      </section>` : ''}
+
+      <section class="s-card s-sec" data-tour="reasons" aria-labelledby="s-why-h">
+        <h3 id="s-why-h">${esc(t('result.why'))}</h3>
+        <ol class="s-reasons">${reasons.map((r, i) => `<li class="w-${esc(r.weight)}"><span class="s-r-n" aria-hidden="true">${i + 1}</span><div><span class="w ${esc(r.weight)}">${esc(weightWord(r.weight))}</span>${r.quote ? `<q>${esc(r.quote)}</q>` : ''}<p>${esc(r.text)}</p></div></li>`).join('')}</ol>
       </section>
 
       ${checks.length ? `<section class="s-card s-sec" aria-labelledby="s-self-h">
@@ -200,16 +223,22 @@
         <h3 id="s-hid-h"><span class="s-h-icon">${ICON.eye}</span>${esc(t('result.hidden'))}</h3>
         <ul class="s-hidden-list">${hidden.map(x => `<li>${esc(x)}</li>`).join('')}</ul>
       </section>` : ''}
+      </div>
 
       <footer class="s-foot">
         <div class="s-foot-actions">
+          <button type="button" class="primary s-btn s-btn-main" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
-          <button type="button" class="ghost s-btn" data-copy-simple>${esc(t('result.copy'))}</button>
           <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
         ${SB.aiFooter ? SB.aiFooter(c) : ''}
         </div>
         <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
-      </footer>`;
+      </footer>
+      </div>`;
+    if (had && !reveal) {
+      const el = (had.id && document.getElementById(had.id)) || [...result.querySelectorAll(FOC)][had.i] || $('#s-verdict-h');
+      if (el) el.focus({ preventScroll: true });
+    }
     if (reveal) {
       const h = $('#s-verdict-h');
       result.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });
@@ -217,7 +246,60 @@
     }
   }
 
+  // The marked-up message: each reason's quote is highlighted where it occurs and numbered like the reason.
+  // Lowercased, whitespace-collapsed copy of `s` plus, for each of its characters, the index it came from in `s`.
+  function foldText(s) {
+    let out = '', map = [], sp = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { if (!sp) { out += ' '; map.push(i); } sp = true; continue; }
+      sp = false;
+      const lo = ch.toLowerCase(); // can be longer than one character (İ → i̇)
+      for (const x of lo) { out += x; map.push(i); }
+    }
+    return { out, map };
+  }
+  const isWordCh = ch => !!ch && /[\p{L}\p{N}]/u.test(ch);
+
+  function evidenceHtml(c, reasons) {
+    const text = String(c.text || '').slice(0, 1500); if (!text.trim()) return '';
+    const { out: low, map } = foldText(text), spans = [];
+    reasons.forEach((r, i) => {
+      const raw = String(r.quote || ''), cut = /…\s*$/.test(raw);
+      const q = foldText(raw.replace(/^[“"']+|[”"'…]+$/g, '').trim()).out; if (q.length < 3) return;
+      // Prefer an occurrence that starts on a word boundary and, unless the quote was cut short, also ends on one,
+      // so "training fee" marks the fee and not the word "feedback" before it.
+      let best = -1;
+      for (let at = low.indexOf(q); at >= 0; at = low.indexOf(q, at + 1)) {
+        const okA = !isWordCh(low[at - 1]) || !isWordCh(q[0]), okB = cut || !isWordCh(low[at + q.length]) || !isWordCh(q[q.length - 1]);
+        if (okA && okB) { best = at; break; }
+        if (best < 0) best = at;
+      }
+      if (best < 0) return;
+      const a = map[best]; let b = map[best + q.length - 1] + 1;
+      while (b < text.length && isWordCh(text[b])) b++; // a cut-off quote ends at a whole word
+      spans.push({ a, b, ns: [i + 1], w: r.weight });
+    });
+    if (!spans.length) return '';
+    spans.sort((x, y) => x.a - y.a || y.b - x.b);
+    // Overlapping quotes share one mark that carries every reason number, so no reason loses its badge.
+    const groups = [];
+    spans.forEach(sp => {
+      const g = groups[groups.length - 1];
+      if (g && sp.a < g.b) { g.b = Math.max(g.b, sp.b); g.ns.push(...sp.ns); if ((RANK[sp.w] ?? 9) < (RANK[g.w] ?? 9)) g.w = sp.w; }
+      else groups.push({ ...sp, ns: [...sp.ns] });
+    });
+    let html = '', pos = 0;
+    groups.forEach(g => {
+      html += esc(text.slice(pos, g.a)) + `<mark class="s-mark m-${esc(g.w)}"><span class="s-mark-ns" aria-hidden="true">${g.ns.sort((x, y) => x - y).map(n => `<span class="s-mark-n">${n}</span>`).join('')}</span>${esc(text.slice(g.a, g.b))}</mark>`;
+      pos = g.b;
+    });
+    return html + esc(text.slice(pos)) + (String(c.text).length > 1500 ? '…' : '');
+  }
+
   result.addEventListener('click', async e => {
+    const more = e.target.closest('[data-more-acts]');
+    if (more) { const ol = more.previousElementSibling, open = ol.classList.toggle('is-open'); more.setAttribute('aria-expanded', String(open)); more.hidden = open; ol.querySelector('.s-more a, .s-more')?.setAttribute('tabindex', '-1'); ol.querySelector('.s-more')?.focus(); return; }
     if (e.target.closest('[data-open-full]')) {
       setMode('investigator'); SB.showTab('deduction');
       scrollTo(0, 0);

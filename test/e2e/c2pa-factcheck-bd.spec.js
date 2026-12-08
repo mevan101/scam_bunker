@@ -181,7 +181,8 @@ test.describe('Search Bangladeshi fact-checkers', () => {
       }
       expect(requests, 'no fact-checker requests before a click').toEqual([]);
       const [tab] = await Promise.all([context.waitForEvent('page'), links.nth(0).click()]);
-      expect(tab.url()).toBe(`https://rumorscanner.com/?s=${encodeURIComponent(q)}`);
+      // Chrome may report ' as %27 once the page commits: compare the decoded address, which is what matters.
+      expect(decodeURIComponent(tab.url())).toBe(decodeURIComponent(`https://rumorscanner.com/?s=${encodeURIComponent(q)}`));
       await tab.close();
       for (const theme of ['light', 'dark']) { await page.click(`[data-theme-set="${theme}"]`); await axe(page, `${mode} ${theme}`); }
     });

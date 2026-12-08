@@ -291,6 +291,7 @@
     },
   };
   const lookup = (name, body) => (isStatic() && K ? browserLookups[name](body) : SB.post('/api/corroborate/' + name, body));
+  api.scamsniffer = body => lookup('scamsniffer', body); // used by public/feeds.js
 
   function runSun(c) {
     const f = readForm(c), pl = place(f, true), st = c.corroborate;
