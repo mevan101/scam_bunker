@@ -355,6 +355,16 @@
     return inter / (a.size + b.size - inter);
   }
 
+  // The verdict the message's own words earned. A verdict raised only because one link is on a phishing list
+  // (feeds.js keeps the earlier one in feedsRaised) belongs to that link, not to every message with the same words.
+  function templateVerdict(c) {
+    if (c.correction && c.correction.verdict) return c.correction.verdict;
+    const raised = (c.final && c.final.feedsRaised) || (!c.final && c.local && c.local.feedsRaised);
+    if (raised && raised.verdict) return raised.verdict;
+    const baseLocalVerdict = c.local && c.local._simBase ? c.local._simBase.verdict : null;
+    return (c.final && c.final.verdict) || baseLocalVerdict || c.verdict || null;
+  }
+
   // ---------- PII-stripped template record ----------
   function toTemplateRecord(c) {
     if (!c) return null;
@@ -362,8 +372,7 @@
     const stripped = typeof c.strippedText === 'string' && !raw ? stripPii(c.strippedText) : stripPii(raw);
     const norm = normalize(raw || stripped);
     if (!norm) return null;
-    const baseLocalVerdict = c.local && c.local._simBase ? c.local._simBase.verdict : null;
-    const verdict = (c.correction && c.correction.verdict) || (c.final && c.final.verdict) || baseLocalVerdict || c.verdict || (c.local && c.local.verdict) || 'Unknown';
+    const verdict = templateVerdict(c) || (c.local && c.local.verdict) || 'Unknown';
     const category = (c.correction && c.correction.category) || c.category || (c.final && c.final.category) || (c.local && c.local.category) || (c.heuristics && c.heuristics.category) || '';
     return {
       id: c.id || ('tpl-' + sha256Hex(norm).slice(0, 12)),
@@ -694,8 +703,7 @@
     let changed = false;
     for (const c of Array.isArray(cases) ? cases : []) {
       if (!c || !c.id) continue;
-      const baseLocalVerdict = c.local && c.local._simBase ? c.local._simBase.verdict : null;
-      const effVerdict = (c.correction && c.correction.verdict) || (c.final && c.final.verdict) || baseLocalVerdict || c.verdict || 'Unknown';
+      const effVerdict = templateVerdict(c) || 'Unknown';
       const existing = byId.get(c.id);
       if (existing) {
         if (existing.verdict !== effVerdict) { existing.verdict = effVerdict; changed = true; }
