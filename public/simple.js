@@ -242,22 +242,52 @@
   }
 
   // The marked-up message: each reason's quote is highlighted where it occurs and numbered like the reason.
+  // Lowercased, whitespace-collapsed copy of `s` plus, for each of its characters, the index it came from in `s`.
+  function foldText(s) {
+    let out = '', map = [], sp = false;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (/\s/.test(ch)) { if (!sp) { out += ' '; map.push(i); } sp = true; continue; }
+      sp = false;
+      const lo = ch.toLowerCase(); // can be longer than one character (İ → i̇)
+      for (const x of lo) { out += x; map.push(i); }
+    }
+    return { out, map };
+  }
+  const isWordCh = ch => !!ch && /[\p{L}\p{N}]/u.test(ch);
+
   function evidenceHtml(c, reasons) {
     const text = String(c.text || '').slice(0, 1500); if (!text.trim()) return '';
-    const low = text.toLowerCase(), spans = [];
+    const { out: low, map } = foldText(text), spans = [];
     reasons.forEach((r, i) => {
-      const q = String(r.quote || '').replace(/^[“"']+|[”"'…]+$/g, '').trim(); if (q.length < 3) return;
-      const at = low.indexOf(q.toLowerCase()); if (at < 0) return;
-      let b = at + q.length; while (b < text.length && /[\p{L}\p{N}]/u.test(text[b])) b++; // a cut-off quote ends at a whole word
-      spans.push({ a: at, b, n: i + 1, w: r.weight });
+      const raw = String(r.quote || ''), cut = /…\s*$/.test(raw);
+      const q = foldText(raw.replace(/^[“"']+|[”"'…]+$/g, '').trim()).out; if (q.length < 3) return;
+      // Prefer an occurrence that starts on a word boundary and, unless the quote was cut short, also ends on one,
+      // so "training fee" marks the fee and not the word "feedback" before it.
+      let best = -1;
+      for (let at = low.indexOf(q); at >= 0; at = low.indexOf(q, at + 1)) {
+        const okA = !isWordCh(low[at - 1]) || !isWordCh(q[0]), okB = cut || !isWordCh(low[at + q.length]) || !isWordCh(q[q.length - 1]);
+        if (okA && okB) { best = at; break; }
+        if (best < 0) best = at;
+      }
+      if (best < 0) return;
+      const a = map[best]; let b = map[best + q.length - 1] + 1;
+      while (b < text.length && isWordCh(text[b])) b++; // a cut-off quote ends at a whole word
+      spans.push({ a, b, ns: [i + 1], w: r.weight });
     });
     if (!spans.length) return '';
     spans.sort((x, y) => x.a - y.a || y.b - x.b);
-    let html = '', pos = 0;
+    // Overlapping quotes share one mark that carries every reason number, so no reason loses its badge.
+    const groups = [];
     spans.forEach(sp => {
-      if (sp.a < pos) return; // overlaps an earlier mark
-      html += esc(text.slice(pos, sp.a)) + `<mark class="s-mark m-${esc(sp.w)}"><span class="s-mark-n" aria-hidden="true">${sp.n}</span>${esc(text.slice(sp.a, sp.b))}</mark>`;
-      pos = sp.b;
+      const g = groups[groups.length - 1];
+      if (g && sp.a < g.b) { g.b = Math.max(g.b, sp.b); g.ns.push(...sp.ns); if ((RANK[sp.w] ?? 9) < (RANK[g.w] ?? 9)) g.w = sp.w; }
+      else groups.push({ ...sp, ns: [...sp.ns] });
+    });
+    let html = '', pos = 0;
+    groups.forEach(g => {
+      html += esc(text.slice(pos, g.a)) + `<mark class="s-mark m-${esc(g.w)}"><span class="s-mark-n" aria-hidden="true">${g.ns.sort((x, y) => x - y).join(',')}</span>${esc(text.slice(g.a, g.b))}</mark>`;
+      pos = g.b;
     });
     return html + esc(text.slice(pos)) + (String(c.text).length > 1500 ? '…' : '');
   }
