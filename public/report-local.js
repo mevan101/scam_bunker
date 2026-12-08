@@ -17,6 +17,9 @@
     other: 'Another country',
     done: 'Reporting routes updated for',
   };
+  // English is the source; public/locales/<lang>.json has routes.ui.<name> for each.
+  const L = k => (window.ScamBunkerI18n ? window.ScamBunkerI18n.tx('routes.ui.' + k, STR[k]) : STR[k]);
+  const CN = k => (window.ScamBunkerI18n ? window.ScamBunkerI18n.tx('routes.country.' + k, RR.countryName(k)) : RR.countryName(k));
   let country = RR.currentCountry(ls());
   const subs = [];
 
@@ -34,17 +37,17 @@
   let seq = 0;
   function picker() {
     const id = 'rr-sel-' + (++seq);
-    const opts = RR.countryList().map(o => `<option value="${esc(o.key)}"${o.key === country ? ' selected' : ''}>${esc(o.name)}</option>`).join('') +
-      `<option value="${RR.NONE}"${country === RR.NONE ? ' selected' : ''}>${esc(STR.other)}</option>`;
-    return `<div class="rr-in" data-rr><p>${esc(STR.reportingIn)} <b>${esc(RR.ROUTES.countries[country] ? RR.countryName(country) : STR.other)}</b> (<button type="button" class="rr-change" data-rr-change aria-expanded="false" aria-controls="${id}-w" aria-label="${esc(STR.changeLabel)}">${esc(STR.change)}</button>)</p>
-      <p class="rr-pick" id="${id}-w" hidden><label for="${id}">${esc(STR.select)}</label> <select id="${id}" data-rr-select>${opts}</select></p></div>`;
+    const opts = RR.countryList().map(o => `<option value="${esc(o.key)}"${o.key === country ? ' selected' : ''}>${esc(CN(o.key))}</option>`).join('') +
+      `<option value="${RR.NONE}"${country === RR.NONE ? ' selected' : ''}>${esc(L('other'))}</option>`;
+    return `<div class="rr-in" data-rr><p>${esc(L('reportingIn'))} <b>${esc(RR.ROUTES.countries[country] ? CN(country) : L('other'))}</b> (<button type="button" class="rr-change" data-rr-change aria-expanded="false" aria-controls="${id}-w" aria-label="${esc(L('changeLabel'))}">${esc(L('change'))}</button>)</p>
+      <p class="rr-pick" id="${id}-w" hidden><label for="${id}">${esc(L('select'))}</label> <select id="${id}" data-rr-select>${opts}</select></p></div>`;
   }
   function set(k) {
     if (k !== RR.NONE && !RR.ROUTES.countries[k]) return;
     country = k; RR.saveCountry(ls(), k);
     if (SB.current) apply(SB.current);
     subs.forEach(f => { try { f(k); } catch (e) { console.error(e); } });
-    const st = document.getElementById('s-status'); if (st) st.textContent = `${STR.done} ${RR.ROUTES.countries[k] ? RR.countryName(k) : STR.other}.`;
+    const st = document.getElementById('s-status'); if (st) st.textContent = `${L('done')} ${RR.ROUTES.countries[k] ? CN(k) : L('other')}.`;
   }
   document.addEventListener('click', e => {
     const b = e.target.closest('[data-rr-change]'); if (!b) return;

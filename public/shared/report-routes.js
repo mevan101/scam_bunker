@@ -138,18 +138,18 @@
   function phoneOf(r) { return r.phone ? ` (${r.phone})` : ''; }
   function localActions(c, country) {
     const out = [], cats = hitCats(c).join(' '), provs = providersIn(c), rail = railOf(c), cn = ROUTES.countries[country];
-    const add = (text, r, label, key, vars, first) => out.push({ text, href: r && r.url, label: label || (r && r.name), key, vars, local: true, first: !!first, route: r && r.key });
+    const add = (text, r, label, key, vars, first, labelKey) => out.push({ text, href: r && r.url, label: label || (r && r.name), labelKey, key, vars, local: true, first: !!first, route: r && r.key });
     if (rail === 'mobile-money') {
       const list = provs.length ? provs : ROUTES.providers;
-      list.forEach(p => add(p.phone ? `If you sent money or shared your PIN or code, call the ${p.name} helpline on ${p.phone} now, or use the number inside the official ${p.name} app.` : `If you sent money or shared your PIN or code, call ${p.name} now on the helpline number shown inside the official ${p.name} app or website.`, p, `${p.name} official site`, p.phone ? 'routes.provider.call' : 'routes.provider.app', { name: p.name, phone: p.phone || '' }, true));
+      list.forEach(p => add(p.phone ? `If you sent money or shared your PIN or code, call the ${p.name} helpline on ${p.phone} now, or use the number inside the official ${p.name} app.` : `If you sent money or shared your PIN or code, call ${p.name} now on the helpline number shown inside the official ${p.name} app or website.`, p, `${p.name} official site`, p.phone ? 'routes.provider.call' : 'routes.provider.app', { name: p.name, phone: p.phone || '' }, true, 'routes.provider.label'));
     }
     if (rail === 'crypto') add('If you already sent crypto, report it to the police. If you sent it from an exchange, also contact the exchange now through its official app and ask it to freeze the transfer.', null, null, 'routes.crypto.exchange', undefined, true);
     if (!cn) return out;
     const R = key => cn.routes.find(r => r.key === key);
     if (country === 'BD') {
-      const cid = R('cid'); add('Report it to the CID Cyber Police Centre, part of Bangladesh Police.', cid, 'CID Cyber Police Centre', 'routes.bd.cid');
-      if (/Extortion/.test(cats)) { const p = R('pcsw'); add(`Threats to share private photos can also be reported to Police Cyber Support for Women${phoneOf(p)}.`, p, 'Police Cyber Support for Women', 'routes.bd.pcsw', { phone: p.phone }); }
-      const b = R('btrc'); add('Report scam calls and text messages to BTRC, the telecoms regulator.', b, 'BTRC complaint form', 'routes.bd.btrc');
+      const cid = R('cid'); add('Report it to the CID Cyber Police Centre, part of Bangladesh Police.', cid, 'CID Cyber Police Centre', 'routes.bd.cid', undefined, false, 'routes.bd.cid.label');
+      if (/Extortion/.test(cats)) { const p = R('pcsw'); add(`Threats to share private photos can also be reported to Police Cyber Support for Women${phoneOf(p)}.`, p, 'Police Cyber Support for Women', 'routes.bd.pcsw', { phone: p.phone }, false, 'routes.bd.pcsw.label'); }
+      const b = R('btrc'); add('Report scam calls and text messages to BTRC, the telecoms regulator.', b, 'BTRC complaint form', 'routes.bd.btrc', undefined, false, 'routes.bd.btrc.label');
     } else if (country === 'GB') {
       const rf = R('reportfraud'); add(`Report it to Report Fraud on ${rf.phone}, or online. In Scotland, call Police Scotland on 101 instead.`, rf, 'Report Fraud', 'routes.gb.reportfraud', { phone: rf.phone });
       if (isText(c)) add('If it came as a text message, take a screenshot, then forward it free to 7726. Keep the original for your bank or the police.', R('7726'), 'How 7726 works (NCSC)', 'routes.gb.7726');
