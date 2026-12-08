@@ -133,14 +133,21 @@
       const m = val.match(/^([\s\S]+?)([ \t]+)((?:(?:19|20|১৯|২০)[\d\u09E6-\u09EF]{2}[-/.][\d\u09E6-\u09EF]{1,2}[-/.][\d\u09E6-\u09EF]{1,2}|[\d\u09E6-\u09EF]{1,2}[-/.][\d\u09E6-\u09EF]{1,2}[-/.](?:19|20|১৯|২০)[\d\u09E6-\u09EF]{2}))((?:[ \t]+[\s\S]*)?)$/);
       return m && digitCount(m[1]) >= 6 && !isDateOrIpOrMoney(m[1]) && isDateOrIpOrMoney(m[3]) ? [m[1], m[2] + m[3] + m[4]] : [val, ''];
     };
+    // The value stopped inside a number that goes on ("12345678 15/03/26", "1234 5678 9012 2026-03-15" cut at the length
+    // limit): its last group starts a date or other figure, not the account. End the account before that group.
+    const cutMidNumber = (val, rest) => {
+      if (!/^[-/.][\d\u09E6-\u09EF]/.test(rest)) return null;
+      const k = val.search(/[ \t]+[\d\u09E6-\u09EF]+(?:-[\d\u09E6-\u09EF]+)*$/);
+      return k > 0 ? [val.slice(0, k), val.slice(k)] : null;
+    };
     s = s.replace(/\b((?:account|acct|a\/c|card|iban|routing|bank|acc)(?:[ \t]*(?:no\.?|num(?:ber)?|#)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))((?:[A-Z]{2}\d{2}[ \t-]?)?[\d\u09E6-\u09EF][\d\u09E6-\u09EF \t-]{4,22}[\d\u09E6-\u09EF]|[A-Z0-9]{6,24})\b/gi, (m, pre, val, offset, full) => {
-      const [acct, tail] = splitTrailingDate(val);
+      const [acct, tail] = cutMidNumber(val, full.slice(offset + m.length)) || splitTrailingDate(val);
       if (digitCount(acct) < 6 || isDateOrIpOrMoney(acct)) return m;
       if (!tail && !/[\s-]/.test(acct) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
       counts.accounts++; return pre + '[ACCOUNT]' + tail;
     });
     s = s.replace(/((?:একাউন্ট|অ্যাকাউন্ট|ব্যাংক|কার্ড)(?:[ \t]*(?:নম্বর|নাম্বার|নং)[ \t]*[:#-]?\s*|[ \t]*[:#-]\s*|\s+))([\u09E6-\u09EF\d][\u09E6-\u09EF\d \t-]{5,22}[\u09E6-\u09EF\d])/g, (m, pre, val, offset, full) => {
-      const [acct, tail] = splitTrailingDate(val);
+      const [acct, tail] = cutMidNumber(val, full.slice(offset + m.length)) || splitTrailingDate(val);
       if (digitCount(acct) < 6 || isDateOrIpOrMoney(acct)) return m;
       if (!tail && !/[\s-]/.test(acct) && CURRENCY_AFTER.test(full.slice(offset + m.length))) return m;
       counts.accounts++; return pre + '[ACCOUNT]' + tail;
@@ -305,6 +312,7 @@
       .replace(/\[PHONE\]/g, ' phonetoken ')
       .replace(/\[ACCOUNT\]/g, ' accttoken ')
       .replace(/\[NAME\]/g, ' nametoken ')
+      .replace(/\[NUMBER\]/g, ' numtoken ')
       .replace(/\bb-kash\b/gi, 'bkash')
       .toLowerCase()
       .replace(/[\w.+-]+@[\w-]+\.[\w.-]+/g, ' emailtoken ')
@@ -517,14 +525,23 @@
   const safeHttpUrl = u => (/^https?:\/\/\S+$/i.test(String(u || '').trim()) ? String(u).trim().slice(0, 300) : '');
   const cleanStr = (v, n = 140) => String(v || '').replace(/\s+/g, ' ').trim().slice(0, n);
 
+  // Backstop for everything that leaves the device in a pack. redactPii decides what each number is; this does not:
+  // any run of digits (ASCII or Bangla, joined by the separators numbers are written with) holding six or more digits,
+  // and anything still shaped like an email address in any script, is removed. A date or price next to a phone
+  // or account goes with it: losing a deadline in a shared script is acceptable, leaking a number is not.
+  const scrubForExport = text => String(text || '')
+    .replace(/[^\s@<>()[\]"'`,;]+@[^\s@<>()[\]"'`,;]+\.[^\s@<>()[\]"'`,;]+/gu, '[EMAIL]')
+    .replace(/\+?[\d\u09E6-\u09EF](?:[\d\u09E6-\u09EF]|[ \t.,:/()+_-]+(?=[\d\u09E6-\u09EF]))*/g, m => (digitCount(m) >= 6 ? '[NUMBER]' : m));
+  const packText = text => scrubForExport(stripPii(text));
+
   function exportPack(items, provenance = {}) {
     const prov = {
-      name: cleanStr(stripPii(provenance.name || ''), 120) || 'Scam Bunker community script pack',
-      organization: cleanStr(stripPii(provenance.organization || ''), 120) || 'Local export',
-      license: cleanStr(stripPii(provenance.license || ''), 60) || 'CC0-1.0',
+      name: cleanStr(packText(provenance.name || ''), 120) || 'Scam Bunker community script pack',
+      organization: cleanStr(packText(provenance.organization || ''), 120) || 'Local export',
+      license: cleanStr(packText(provenance.license || ''), 60) || 'CC0-1.0',
       updatedAt: String(provenance.updatedAt || new Date().toISOString()).slice(0, 10),
-      url: safeHttpUrl(redactUrlPii(provenance.url || '')),
-      notes: cleanStr(stripPii(provenance.notes || ''), 300) || 'PII-stripped scam scripts exported from Scam Bunker. Phone numbers, emails, account numbers and names after greetings were removed.',
+      url: safeHttpUrl(scrubForExport(redactUrlPii(provenance.url || ''))),
+      notes: cleanStr(packText(provenance.notes || ''), 300) || 'PII-stripped scam scripts exported from Scam Bunker. Phone numbers, emails, account numbers and names after greetings were removed.',
     };
     const seen = new Set(), entries = [];
     for (const item of items || []) {
@@ -536,9 +553,9 @@
       entries.push({
         id: 'script-' + rec.normHash.slice(0, 12),
         verdict: rec.verdict,
-        category: cleanStr(stripPii(rec.category || ''), 80),
-        platform: cleanStr(stripPii(rec.platform || ''), 60),
-        strippedText: stripPii(rec.strippedText),
+        category: cleanStr(packText(rec.category || ''), 80),
+        platform: cleanStr(packText(rec.platform || ''), 60),
+        strippedText: packText(rec.strippedText),
         normHash: rec.normHash,
         addedAt: String(rec.at || prov.updatedAt).slice(0, 10),
       });

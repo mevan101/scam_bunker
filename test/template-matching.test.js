@@ -458,4 +458,32 @@ test('benchmark: template matching reduces misses on scam variants with 0 added 
   assert.strictEqual(combinedFp, 0, 'false alarms must remain 0');
 });
 
+
+test('exportPack backstop: numbers the redactor misreads still never leave the device (invented data)', () => {
+  const filler = ' Your account is blocked, pay the verification fee today to unlock it or lose all your money forever.';
+  const cases = [
+    ['Call +880 1780 486464 2000 tk now', ['486464', '1780']],             // phone grouped 4+6, then a price
+    ['Call +৮৮০ ১৭২৪ ৬৪৮৬৪৪ ২০০০ tk now', ['৬৪৮৬৪৪', '১৭২৪']],             // the same in Bangla digits
+    ['Bank 2024/03/15/064010 send now', ['064010']],                         // account shaped like a date
+    ['acct no ২০২৪/০৩/১৫/৬৮০৬৮২ send now', ['৬৮০৬৮২']],
+    ['Mail rahim.২০২৪-০৩-১৫@example.org today', ['rahim', 'example.org']],  // email the ASCII pattern misses
+  ];
+  for (const [text, secrets] of cases) {
+    const pack = S.exportPack([{ id: 'x', at: '2026-03-01', verdict: 'Scam', text: text + filler }], { name: 'Invented pack' });
+    assert.strictEqual(pack.entries.length, 1, text);
+    const out = pack.entries[0].strippedText;
+    for (const sec of secrets) assert(!out.includes(sec), `leaked ${sec}: ${out}`);
+  }
+  // Short amounts survive, so scripts stay readable.
+  const p = S.exportPack([{ id: 'y', at: '2026-03-01', verdict: 'Scam', text: 'Pay 500 tk now to unlock your prize.' + filler }], { name: 'Invented pack' });
+  assert(p.entries[0].strippedText.includes('500 tk'), p.entries[0].strippedText);
+});
+
+test('a deadline written with / or . after a labeled account is kept whole', () => {
+  for (const [text, date] of [['Account 12345678 15/03/26 pay now', '15/03/26'], ['Account 12345678 15.03.2026', '15.03.2026'], ['Account: 12345678 31/12/2026', '31/12/2026'], ['অ্যাকাউন্ট ১২৩৪৫৬৭৮ ১৫/০৩/২০২৬', '১৫/০৩/২০২৬']]) {
+    const out = S.redactPii(text).text;
+    assert(out.includes('[ACCOUNT]') && out.includes(date) && !out.includes('12345678') && !out.includes('১২৩৪৫৬৭৮'), `${text} → ${out}`);
+  }
+});
+
 process.exit(failed ? 1 : 0);
