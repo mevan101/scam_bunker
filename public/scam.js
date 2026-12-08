@@ -13,12 +13,17 @@
 //   opts.unless    guard regex tested on the sentence around the match (opts.unlessScope 'adjacent' adds one sentence each side, 'message' tests the whole message)
 //   opts.unlessMessage  second guard always tested on the whole message (e.g. a scam warning that quotes the scam)
 //   opts.skipIf    rule ids: skip this rule when one of them already matched (avoids duplicate reasons)
+//   opts.replaces  rule ids: weaker reasons for the same scheme; when this rule matches, they are dropped instead of
+//                  blocking it (a weaker reason must never stop a stronger one from counting)
   const NEG = String.raw`(?<!\b(never|not|don'?t|do not|won'?t|will not|nobody|no one|cannot|can'?t)\b[^.!?\n]{0,40})`;
   const GIFT = String.raw`(gift ?cards?|(itunes|steam|google play|apple|amazon|ebay|razer gold)( gift)? cards?)`;
   const SAFETY_NOTICE = /\b(never|do not|don['’]?t|won['’]?t|will not)\b[^.!?\n]{0,20}\b(share|disclose|forward|give|tell|text|read out|enter|type|input|ask (you )?for)\b[^.!?\n]{0,25}\b(codes?|otp|pin|it|this)\b|\b(never|do not|don['’]?t)\s+(share|send|disclose|forward|give|tell)\s+(it\s+|this\s+)?(with|to)\s+(anyone|anybody|others|someone)\b|\b(never|do not|don'?t)\s+send\s+(this|the|your)\s+([\w-]+\s+){0,2}(codes?|otp|pin)\b|(কাউকে|দিবেন না|দেবেন না|বলবেন না|শেয়ার করবেন না|\bkauke\b|\bdiben na\b)/i;
   // An explicit request to hand the code over (not negated) outweighs any safety footer in the same message.
   const CODE_ASK = /(?<!(\bnever|\bnot|n['’]t)\s(ever\s|\w+ly\s)?)\b(send|share|provide|reply with|text|read|tell|give|forward)\b( (it )?(to )?(me|us|back))?[^.!?\n]{0,30}\b(codes?|otp|pin)\b|(?<!(\bnever|\bnot|n['’]t)\s(ever\s|\w+ly\s)?)\b(enter|input|type|submit)\b[^.!?\n]{0,30}\b(codes?|otp|pin)\b[^.!?\n]{0,30}\b(link\w*|url)\b/i;
   const OTP_GUARD = new RegExp(String.raw`^(?![\s\S]*(?:${CODE_ASK.source}))[\s\S]*(?:${SAFETY_NOTICE.source})`, 'iu');
+  // A warning or explainer about a scam is not one. Not "alert", "fraud" or "warning": real scams use them ("FRAUD ALERT", "FINAL WARNING").
+  const BN_SCAM_WARNING = /প্রতারণা|প্রতারক|ভুয়া|\b(protarona|protarok|bhua)\b/i; // not সতর্ক ("alert"): scams use it
+  const EN_SCAM_WARNING = /\b(beware|scams?|scammers?|fraudsters?|be careful|watch out|(do not|don'?t|never) (call|reply|click|pay|send|text))\b/i;
   const RULES = [
     // ----- Phishing -----
     ['Phishing', 22, new RegExp(NEG + String.raw`\b(verify|confirm|update|unlock|restore)\b[^.!?\n]{0,15}\b(your|ur)\b[^.!?\n]{0,25}\b(account|password|identity|login|payment|card|details)\b`, 'i'), 'Asks you to verify/confirm account or payment details', { id: 'verify-details', plain: 'It asks you to confirm your account or payment details. Real companies do not ask for these in a message.', advice: 'dont_click', ask: true }],
@@ -75,7 +80,7 @@
     ['Pressure', 16, /\b(urgent(ly)?|immediately|act now|within (24|48|12|2) hours|last chance|expires? (today|soon|in \d)|limited (time offer|spots|slots)|only \d+ (spots|slots|places) left)\b/i, 'Artificial urgency or scarcity', { id: 'urgency', plain: 'It rushes you with a deadline. Pressure to act now is a common scam tactic.', advice: 'take_your_time', context: true }],
     ['Pressure', 12, /\b(keep (this|it) (a )?(secret|between us)|don'?t tell (anyone|anybody|your (family|bank|wife|husband|parents|kids)))\b/i, 'Secrecy request', { id: 'secrecy', plain: 'It asks you to keep this secret. Scammers do this so nobody warns you.', advice: 'verify_person' }],
     // ----- Manipulation / misinformation -----
-    ['Manipulation / misinformation', 16, /\b(share (this )?before (it'?s|they) (deleted|removed|taken down)|they don'?t want you to know|mainstream media (won'?t|refuses)|wake up|do your own research|banned (video|truth))\b/i, 'Classic misinformation spread-bait', { id: 'spread-bait', plain: 'It urges you to share before it is "deleted". This phrase is used to spread false claims.', advice: 'check_before_sharing' }],
+    ['Manipulation / misinformation', 16, /\b(share (this )?before (it'?s|they) (deleted|removed|taken down)|they don'?t want you to know|mainstream media (won'?t|refuses)|wake up,?\s+(people|sheeple|sheep|everyone|everybody|world|folks|y'?all|america|brothers and sisters)|do your own research|banned (video|truth))\b/i, 'Classic misinformation spread-bait', { id: 'spread-bait', plain: 'It urges you to share before it is "deleted". This phrase is used to spread false claims.', advice: 'check_before_sharing' }],
     ['Manipulation / misinformation', 10, /\b(you won'?t believe|leaked (video|footage|documents?)|exposed!|100% (true|proof|confirmed)|shocking (truth|video|footage))\b/i, 'Sensational framing', { id: 'sensational', plain: 'It uses shocking words like "leaked" or "100% proof" to get attention, not to inform.', advice: 'check_before_sharing' }],
     ['Manipulation / misinformation', 10, /\b(doctors (hate|don'?t want)|miracle (cure|pill)|cures? (cancer|diabetes|everything)|big pharma)\b/i, 'Health-miracle claim', { id: 'health-miracle', plain: 'It claims a miracle cure. Real medical breakthroughs do not spread through forwarded messages.', advice: 'check_before_sharing' }],
     ['Manipulation / misinformation', 8, /\b(scientists|experts|studies|sources|doctors|researchers) (say|show|confirm|prove|agree)\b(?![^.]{0,60}(https?:|doi|journal|published))/i, 'Vague appeal to authority with no source', { id: 'vague-authority', plain: 'It says "experts" or "studies" agree but names no source you can check.', advice: 'check_before_sharing' }],
@@ -398,9 +403,33 @@
       plainBn: 'আপনার ব্যাংক, কার্ড বা বিকাশ/নগদ অ্যাকাউন্টে সমস্যার কথা বলে মেসেজের লিংক বা নম্বরে যেতে বলা হচ্ছে। কার্ডের পেছনের বা অফিসিয়াল অ্যাপের নম্বরে নিজে যোগাযোগ করুন।',
       advice: 'contact_bank' }],
     ['Giveaway / prize', 30, bn(String.raw`(\b(won|w[o0]n|winner|w[i1]nner|awarded|selected|chosen|picked)\b|জিতেছেন|জিতেছে|বিজয়ী|নির্বাচিত|\bjitechen\b|\bjitachen\b|\bjiteche\b|জেতার সুযোগ|\bjetar sujog\b|\bchance to win\b|\bjitesen\b|\bjitsen\b|\bbijoyi\b|\bwin korechen\b)[^]{0,90}?(\bprize\b|\bcash\b|\baward\b|\breward\b|\bholiday\b|\bcruise\b|\bvoucher\b|\bbonus\b|\bjackpot\b|\blottery\b|[£$€₹৳]\s?[\d,]{3,}|\b(rs|inr|tk|bdt)\.?\s?[\d,]{4,}|\biphone\b|\blaptop\b|\bgold\b|\bmotorcycle\b|\bbike\b|\bcar\b|\bsmartphone\b|\bgift card\b|[\d০-৯][\d০-৯,]{2,}\s?(টাকা|\btaka\b|\btk\b|\bbdt\b)|পুরস্কার|পুরষ্কার|লটারি|লাখ|\blakh\b|উপহার|গিফট|স্বর্ণ|ভরি|\bbhori\b|\bvori\b|গাড়ি|মোটরসাইকেল|ল্যাপটপ|আইফোন)[^]{0,140}?(\bcall\b|\bclaim\b|\btxt\b|\btext\b|\breply\b|\bdial\b|\bclick\b|\bcollect\b|https?:\/\/|কল করুন|যোগাযোগ|ক্লিক|লিংক|লিঙ্ক|সংগ্রহ|দাবি করুন|উত্তর দিন|ভিজিট|\bcall korun\b|\bkol korun\b)|(লিংক|লিঙ্ক|ক্লিক|${P}ফি${W}|চার্জ|ট্যাক্স|নম্বর দিন|নাম্বার দিন|তথ্য দিন|বিস্তারিত দিন|ইনবক্স|\blink\b|\bclick\b|\bfee\b|\bcharge\b|\btax\b|\bnumber din\b|\bdetails din\b|\binbox\b|https?:)[^]{0,40}?(অভিনন্দন|জিতেছেন|বিজয়ী|\bcongrat\w*\b|\bjite(chen|cen|sen)\b|\bbijoyi\b|\bwinner\b)[^]{0,140}?(ফ্রি|বিনামূল্যে|\bfree\b)|(\bprize\b|\bcash\b|\baward\b|\breward\b|\bholiday\b|\bcruise\b|\bvoucher\b|\bbonus\b|\bjackpot\b|\blottery\b|[£$€₹৳]\s?[\d,]{3,}|\b(rs|inr|tk|bdt)\.?\s?[\d,]{4,}|\biphone\b|\blaptop\b|\bgold\b|\bmotorcycle\b|\bbike\b|\bcar\b|\bsmartphone\b|\bgift card\b|[\d০-৯][\d০-৯,]{2,}\s?(টাকা|\btaka\b|\btk\b|\bbdt\b)|পুরস্কার|পুরষ্কার|লটারি|লাখ|\blakh\b|উপহার|গিফট|স্বর্ণ|ভরি|\bbhori\b|\bvori\b|গাড়ি|মোটরসাইকেল|ল্যাপটপ|আইফোন)[^]{0,40}?(\b(won|w[o0]n|winner|w[i1]nner|awarded|selected|chosen|picked)\b|জিতেছেন|জিতেছে|বিজয়ী|নির্বাচিত|\bjitechen\b|\bjitachen\b|\bjiteche\b|জেতার সুযোগ|\bjetar sujog\b|\bchance to win\b|\bjitesen\b|\bjitsen\b|\bbijoyi\b|\bwin korechen\b)[^]{0,140}?(\bcall\b|\bclaim\b|\btxt\b|\btext\b|\breply\b|\bdial\b|\bclick\b|\bcollect\b|https?:\/\/|কল করুন|যোগাযোগ|ক্লিক|লিংক|লিঙ্ক|সংগ্রহ|দাবি করুন|উত্তর দিন|ভিজিট|\bcall korun\b|\bkol korun\b)`), 'Says you won or were selected for a prize, then tells you to call, text or click to claim', {
-      id: 'rw-prize-claim', skipIf: ['prize', 'bn-prize', 'bn-prize-claim'], unless: BN_WARNING, unlessScope: 'message',
+      id: 'rw-prize-claim', skipIf: ['bn-prize-claim'], replaces: ['prize', 'bn-prize'], unless: new RegExp(`${BN_WARNING.source}|${EN_SCAM_WARNING.source}`, BN_WARNING.flags), unlessScope: 'message',
       plain: 'It says you won a prize or cash you never entered for, and you must call, text or click to claim it.',
       plainBn: 'আপনি কোনো প্রতিযোগিতায় অংশ না নিলেও বলা হচ্ছে আপনি পুরস্কার জিতেছেন, আর তা পেতে কল, মেসেজ বা ক্লিক করতে হবে।',
+      advice: 'dont_pay' }],
+    // A prize "won" in a call-first order ("call 0800… as you have WON a guaranteed £1000"), or a "guaranteed" cash amount to claim.
+    ['Giveaway / prize', 30, /\b(call|ring|dial|phone|text|txt|reply)\b[^.!?\n]{0,90}\b(as|because|since|coz|cos)\s+(you|u)('ve|\s+have)?\s+(won|been selected)\b[^.!?\n]{0,40}([£$€]\s?\d|\b(cash|prize|award|reward|gift|holiday|cruise|voucher|guaranteed|bonus)\b)|\bclaim\s+(your|ur|a)\s+(guaranteed\s+)?([£$€]\s?[\d,]{3,}|cash|prize|award|reward|holiday|cruise)\b[^.!?\n]{0,30}\b(cash|prize|gift|award|reward|holiday|cruise)\b|\bguaranteed\s+[£$€]\s?[\d,]{3,}\s*(cash|prize|award|gift|reward)\b|\b(today is your lucky day|you are (our|today'?s) lucky (winner|customer))\b[^]{0,120}?(https?:\/\/|\bwww\.|\bcall\b|\btext\b|\btxt\b|\breply\b|\blog ?on)/i, 'A "guaranteed" prize you only get by calling, texting or clicking', {
+      id: 'en-prize-call', skipIf: ['rw-prize-claim'], replaces: ['prize'], unless: EN_SCAM_WARNING, unlessScope: 'message',
+      plain: 'It says you won a guaranteed cash prize you never entered for, and you have to call, text or click to get it. Premium-rate lines and fake prize desks use this to charge you or get your details.',
+      plainBn: 'আপনি কোনো প্রতিযোগিতায় অংশ না নিলেও বলা হচ্ছে নিশ্চিত নগদ পুরস্কার জিতেছেন, আর তা পেতে কল, মেসেজ বা ক্লিক করতে হবে।',
+      advice: 'dont_pay' }],
+    // A "missed delivery" that asks you to call a phone number (couriers send a tracking link, not a number to ring).
+    ['Delivery / customs fee', 30, /\b(tried|attempted|unable|could not|couldn'?t|failed)\b[^.!?\n]{0,30}\b(deliver\w*|delivery)\b[^]{0,140}?\b(call|ring|phone|text|txt|contact)\b[^.!?\n]{0,25}?(?<![\d.])(\+?\d[\d ()-]{8,}\d)(?!\d)/i, 'A missed delivery that asks you to call a phone number', {
+      id: 'parcel-call', replaces: ['parcel-lure'], unless: EN_SCAM_WARNING, unlessScope: 'message',
+      plain: 'It says a delivery failed and asks you to call a phone number. Real couriers send a tracking link on their own website; a number in the message can be a premium-rate line or a fake desk.',
+      plainBn: 'বলা হচ্ছে একটা ডেলিভারি হয়নি, আর একটা ফোন নম্বরে কল করতে বলা হচ্ছে। আসল কুরিয়ার নিজেদের ওয়েবসাইটের ট্র্যাকিং লিংক পাঠায়; মেসেজের নম্বরটা প্রিমিয়াম-রেট বা ভুয়া হতে পারে।',
+      advice: 'verify_official_channel' }],
+    // Money you are "entitled to" for something, claimed by replying or calling (claims farming, fake refunds).
+    ['Advance-fee', 30, /\b(entitled to|owed|due)\b[^.!?\n]{0,20}?[£$€]?\s?\d[\d,]{2,}\s*(pounds|dollars|euros|gbp|usd)?\s*(in\s+)?(compensation|refund|reclaim|payout|ppi)\b[^]{0,140}?\b(claim|reply|call|text|txt|click)\b/i, 'Says you are owed compensation and must reply or call to claim it', {
+      id: 'unexpected-compensation', unless: EN_SCAM_WARNING, unlessScope: 'message',
+      plain: 'It says you are owed compensation or a refund you did not ask about, and you must reply or call to claim it. These messages sell your details or lead to fees.',
+      plainBn: 'বলা হচ্ছে আপনি ক্ষতিপূরণ বা রিফান্ড পাবেন, যা আপনি চাননি, আর তা পেতে উত্তর দিতে বা কল করতে হবে। এসব মেসেজ আপনার তথ্য বিক্রি করে বা ফি চায়।',
+      advice: 'block_report' }],
+    // A loan for people who were refused or have bad credit, offered by text.
+    ['Loan app', 30, /\b(loans?|credit|cash advance)\b[^]{0,120}?(\b(previously|already|been)(\s+(previously|already))?\s+(refused|declined|turned down|rejected)\b[^]{0,40}?\b(we can (still )?help|still help|approved|accepted)\b|\b(bad|poor|no|any) credit( history| score)?\b[^.!?\n]{0,30}\b(no problem|welcome|accepted|guaranteed|approved|ok)\b)/i, 'A loan "even if you were refused" or have bad credit, offered by text', {
+      id: 'loan-anyone', unless: EN_SCAM_WARNING, unlessScope: 'message',
+      plain: 'It offers a loan even if you were refused before or have bad credit. Lenders that promise this by text usually ask for a fee first and never pay out.',
+      plainBn: 'আগে লোন না পেলেও বা খারাপ ক্রেডিট থাকলেও লোন দেওয়ার কথা বলা হচ্ছে। মেসেজে এমন প্রতিশ্রুতি দেওয়া প্রতিষ্ঠান সাধারণত আগে ফি চায় আর লোন দেয় না।',
       advice: 'dont_pay' }],
     ['Phishing', 35, /\b(share|send|forward|tell|give|read( out)?|reply with|text)\b( me| us)?[^.!?\n]{0,25}\b(otp|one[- ]time (pass)?code|verification code|security code|\d[- ]?digit (otp |verification |security )?(code|pin)|(the |that )?code (you|u) (just )?(received|got))\b|\b(sent|send|texted)( you)? (a|the|my) (code|otp|verification code)[^.!?\n]{0,30}\bby (mistake|accident)\b/i, 'Asks you to pass on a one-time code (OTP) sent to your phone', {
       id: 'rw-share-code', signature: true, ask: true, rescan: true, unlessMessage: WARNING_NOTICE, unless: /\b(never|do not|don'?t|won'?t|will not|does not|doesn'?t|should not|shouldn'?t|must not|no one|nobody)\s+(?:(?:ever|call|ask|message|text|contact|email|you|anyone|anybody|to|for)\s+){0,4}(share|send|forward|tell|give|ask|reply|read|text)\b/i,
@@ -662,7 +691,7 @@
   const BN_DIGITS = s => s.replace(/[০-৯]/g, c => String(c.charCodeAt(0) - 0x09E6));
   function extractEntities(input) {
     const text = BN_DIGITS(input);
-    const urls = [...new Set((text.match(/\b((?:https?:\/\/|www\.)[^\s<>"')]+|[a-z0-9-]+\.(?:com|net|org|io|co|me|ly|xyz|top|link|app|site|online|info|ru|shop|live|click)(?:\/[^\s<>"')]*)?)/gi) || []).map(u => u.replace(/[.,;:!?]+$/, '')))];
+    const urls = [...new Set((text.match(/\b((?:https?:\/\/|www\.)[^\s<>"')]+|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|me|ly|xyz|top|link|app|site|online|info|ru|shop|live|click|bd|in|pk|uk|us|cc|tk|ml|ga|cf|gq|vip|buzz|icu|cyou|sbs|cfd|store|website|digital|support|services|eu)(?:\.(?:bd|uk|in|pk|au))?(?![\w@-]|\.[a-z0-9])(?:\/[^\s<>"')]*)?)/gi) || []).map(u => u.replace(/[.,;:!?]+$/, '')))];
     const phoneDetails = [];
     for (const m of text.matchAll(/(?<![\w+.:/-])\+?\(?\d[\d\s().-]{6,}\d(?![\w-]|\.\d)/g)) {
       const p = normalizePhone(m[0], text.slice(Math.max(0, m.index - 25), m.index));
@@ -782,6 +811,41 @@
     return m && !blocked(m) ? m : null;
   };
 
+  // A message that names a bank, telco or wallet and links to a domain carrying that name which is not its own.
+  // Short names (gp, bl, bb, ebl) must be a whole part of the domain, so ordinary words never match.
+  const NAMED_BRANDS = [
+    ['Sonali Bank', /sonali\s*bank|সোনালী ব্যাংক/i, ['sonali', 'sonalibank'], ['sonalibank.com.bd']],
+    ['HSBC', /\bhsbc\b/i, ['hsbc'], ['hsbc.com.bd', 'hsbc.com', 'hsbc.co.uk']],
+    ['Grameenphone', /grameen\s*phone|\bGP\b|গ্রামীণফোন|জিপি/, ['grameenphone', 'gp'], ['grameenphone.com']],
+    ['Robi', /\brobi\b|রবি/i, ['robi'], ['robi.com.bd']],
+    ['Banglalink', /banglalink|বাংলালিংক/i, ['banglalink', 'bl'], ['banglalink.net']],
+    ['Airtel', /\bairtel\b|এয়ারটেল/i, ['airtel'], ['airtel.com.bd', 'airtel.in', 'airtel.com']],
+    ['Teletalk', /teletalk|টেলিটক/i, ['teletalk'], ['teletalk.com.bd']],
+    ['bKash', /\bb[ie]?kash\b|বিকাশ/i, ['bkash'], ['bkash.com']],
+    ['Nagad', /\bnagad\b|নগদ/i, ['nagad'], ['nagad.com.bd']],
+    ['Dutch-Bangla Bank', /dutch[- ]?bangla|\bdbbl\b|ডাচ-বাংলা/i, ['dbbl', 'dutchbangla', 'dutchbanglabank'], ['dutchbanglabank.com']],
+    ['BRAC Bank', /brac\s*bank|ব্র্যাক ব্যাংক/i, ['brac', 'bracbank'], ['bracbank.com']],
+    ['Islami Bank', /islami\s*bank|\bibbl\b|ইসলামী ব্যাংক/i, ['islamibank', 'ibbl'], ['islamibankbd.com']],
+    ['Eastern Bank', /eastern\s*bank|\bEBL\b/, ['ebl', 'easternbank'], ['ebl.com.bd']],
+    ['Bangladesh Bank', /bangladesh\s*bank|বাংলাদেশ ব্যাংক/i, ['bangladeshbank', 'bb'], ['bb.org.bd']],
+    ['Daraz', /\bdaraz\b|দারাজ/i, ['daraz'], ['daraz.com.bd', 'daraz.com']],
+  ];
+  function brandLinkHit(full, urls) {
+    // The brand must be named in the words, not only inside the link itself.
+    const prose = urls.reduce((t, u) => t.split(u).join(' '), full);
+    for (const [name, re, tokens, official] of NAMED_BRANDS) {
+      if (!re.test(prose)) continue;
+      for (const raw of urls) {
+        let host; try { host = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : 'http://' + raw).hostname.toLowerCase().replace(/^www\./, ''); } catch { continue; }
+        if (official.some(d => host === d || host.endsWith('.' + d))) continue;
+        const parts = host.split(/[.-]/);
+        const hit = tokens.find(t => t.length <= 3 ? parts.includes(t) : parts.some(p => p === t || (p.startsWith(t) && p.length <= t.length + 4)));
+        if (hit) return { name, host, official: official[0] };
+      }
+    }
+    return null;
+  }
+
   function analyze({ text = '', url = '' }) {
     const full = `${text}\n${url}`.normalize('NFC');
     const hits = [];
@@ -789,11 +853,17 @@
       const m = ruleMatch(re, o, full);
       if (!m || (o.unlessMessage && o.unlessMessage.test(full)) || (o.skipIf && hits.some(h => o.skipIf.includes(h.id)))) continue;
       const i = Math.max(0, m.index - 40);
+      if (o.replaces) for (let k = hits.length - 1; k >= 0; k--) if (o.replaces.includes(hits[k].id)) hits.splice(k, 1);
       hits.push({ id: o.id, category: cat, weight: w, label: o.lang === 'bn' && !isBanglaOrBanglish(m[0]) ? label.replace(/ \(Bangla \/ Banglish\)$/, '').replace(/, Bangla \/ Banglish\)$/, ')') : label, excerpt: (i > 0 ? '…' : '') + full.slice(i, m.index + m[0].length + 40).replace(/\s+/g, ' ').trim() + '…', match: m[0], signature: !!o.signature, scheme: o.scheme, rail: !!o.rail, lang: o.lang, plain: o.plain, plainBn: o.plainBn, advice: o.advice });
     }
     const entities = extractEntities(full);
     if (url && !entities.urls.includes(url)) entities.urls.unshift(url);
     const links = entities.urls.slice(0, 15).map(analyzeUrl);
+    const bl = brandLinkHit(full, entities.urls.slice(0, 15));
+    if (bl && !EN_SCAM_WARNING.test(full) && !BN_SCAM_WARNING.test(full)) hits.push({ id: 'brand-link', category: 'Phishing', weight: 35, label: `Names ${bl.name} but links to ${bl.host}, which is not ${bl.name}'s website`, excerpt: bl.host, match: bl.host, signature: true,
+      plain: `It names ${bl.name}, but the link goes to ${bl.host}, not ${bl.name}'s own website (${bl.official}). Fake sites use the real name in a look-alike address.`,
+      plainBn: `মেসেজে ${bl.name}-এর নাম আছে, কিন্তু লিংকটা ${bl.host}-এ যায়, ${bl.name}-এর নিজের ওয়েবসাইটে (${bl.official}) নয়। ভুয়া সাইট আসল নাম দিয়ে দেখতে আসলের মতো ঠিকানা বানায়।`,
+      advice: 'dont_click' });
     const coord = coordination(text);
     const platform = (url && links[entities.urls.indexOf(url)]?.platform) || links.find(l => l.platform)?.platform || null; // the given URL first; from link hosts, so ?ref=facebook.com doesn't count
 
