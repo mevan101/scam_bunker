@@ -197,7 +197,7 @@
       <div class="s-cols">
       <section class="s-card s-sec s-do" data-tour="actions" aria-labelledby="s-do-h">
         <h3 id="s-do-h">${esc(t('result.do'))}</h3>
-        <ol class="s-actions${acts.length > MAX_ACTS ? ' is-clipped' : ''}">${acts.map((a, i) => `<li${i >= MAX_ACTS ? ' class="s-more"' : ''}><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || t('result.open'))}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
+        <ol class="s-actions${acts.length > MAX_ACTS ? ' is-clipped' : ''}">${acts.map((a, i) => `<li${i >= MAX_ACTS ? ' class="s-more"' : ''}><span class="s-tick" aria-hidden="true"></span><p>${esc(a.text)}${a.href ? ` <a href="${esc(a.href)}" target="_blank" rel="noopener noreferrer">${esc(a.label || new URL(a.href).hostname)}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a>` : ''}</p></li>`).join('')}</ol>
         ${acts.length > MAX_ACTS ? `<button type="button" class="link s-more-btn" data-more-acts aria-expanded="false">${esc(tx('result.moreSteps', 'Show {n} more steps', { n: acts.length - MAX_ACTS }))}</button>` : ''}
       </section>
 
