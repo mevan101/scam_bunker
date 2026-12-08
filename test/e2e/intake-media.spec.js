@@ -50,7 +50,7 @@ test('without a QR decoder the result says the code could not be read', async ({
   await page.evaluate(() => { delete window.BarcodeDetector; });
   await page.route('**/jsqr@*/**', r => r.abort());
   await check(page, { name: 'invented-qr.png', mimeType: 'image/png', buffer: qrPng('https://paypa1-parking.top/pay?zone=42', 6) });
-  await expect(page.locator('#im-msg')).toContainText('This browser can’t read QR codes yet. Type or paste the link under the code.');
+  await expect(page.locator('#im-msg')).toContainText('We couldn’t load the QR code reader (check your internet connection)');
   await noSpinner(page);
 });
 
@@ -94,6 +94,10 @@ test('if the text reader fails, the result says to paste the text', async ({ pag
   await allowCdn(page);
   await page.route('**/tesseract.js@*/**', r => r.abort());
   await check(page, await smsScreenshot(page, SMS));
-  await expect(page.locator('#im-msg')).toContainText('We couldn’t read the text in this picture. Paste the text instead.');
+  await expect(page.locator('#im-msg')).toContainText('We couldn’t load the text reader (check your internet connection), so the text in this picture was not checked. Paste the text instead.');
+  // A screenshot we could not read gets "we can't tell yet", not "no known scam patterns".
+  await expect(page.locator('.s-verdict')).toHaveClass(/tone-none|tone-info/);
+  await expect(page.locator('#s-verdict-h')).not.toHaveText(/didn’t find known scam patterns/);
+  await expect(page.locator('.s-v-sub')).toContainText('couldn’t read this picture');
   await noSpinner(page);
 });

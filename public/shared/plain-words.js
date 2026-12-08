@@ -73,7 +73,7 @@
         : v.verdict === 'Edited image' ? t('sub.edited')
         : t('sub.warn'),
       none: t('sub.none'),
-      info: t('sub.info'),
+      info: v.category === 'Picture could not be read' ? t('sub.unreadable') : t('sub.info'),
     }[base.tone];
     const rw = riskWord(v.risk);
     return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
@@ -104,24 +104,44 @@
     if (!out.length) out.push({ weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
-    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => { const k = `${r.text}|${r.quote}`; if (!keys.has(k)) { keys.add(k); uniq.push(r); } });
+    // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.
+    // A link warning that applies to several destinations keeps every destination (joined in the quote).
+    out.sort((a, b) => (RANK[a.weight] ?? 9) - (RANK[b.weight] ?? 9)).forEach(r => {
+      const k = r.text; if (!keys.has(k)) { keys.add(k); uniq.push({ ...r }); return; }
+      const first = uniq.find(x => x.text === k);
+      if (r.source === 'links' && r.quote && first.quote && !first.quote.split(' · ').includes(r.quote)) first.quote += ' · ' + r.quote;
+    });
     return uniq.slice(0, 5);
   }
 
   // What to do now, tailored to the verdict and scheme. Rule hits may carry an `advice` key into DeduceHeuristics.ADVICE;
   // a translation under "advice.<key>" (and "advice.<key>.label") wins in other languages.
+  // Links that appear as links, not only as the domain after an @ in an email address. `links` and
+  // `entities.urls` are in the same order (scam.js analyzes urls.slice(0, 15)).
+  function realLinks(c, h) {
+    // Same digit normalisation as the extractor (scam.js BN_DIGITS), so a link written with Bangla digits is found.
+    const text = String(c.text || '').replace(/[০-৯]/g, d => String(d.charCodeAt(0) - 0x09E6)), urls = h.entities?.urls || [];
+    return (h.links || []).filter((l, i) => {
+      const u = urls[i]; if (!u || (c.url && u === c.url)) return true;
+      for (let k = text.indexOf(u); k >= 0; k = text.indexOf(u, k + 1)) if (text[k - 1] !== '@') return true;
+      return text.indexOf(u) < 0;
+    });
+  }
   function plainActions(c, v) {
     const h = c.heuristics || { hits: [], links: [], entities: {} }, cat = v.category || h.category || '';
     const where = !c.platform ? t('act.where.app') : /Email|SMS/i.test(c.platform) ? t('act.where.email') : t('act.where.on', { platform: c.platform });
     const acts = [], add = (text, href, label) => { if (!acts.some(a => a.text === text || (href && a.href === href))) acts.push({ text, href, label }); }; // one step per destination
     const ADV = root.DeduceHeuristics?.ADVICE;
+    // "Don't tap the link" only for real links. A phone number has none, and the domain of an email address
+    // (support@pay-bill.top) is sender evidence, not a link to tap.
+    const links = realLinks(c, h), hasLink = !!(c.url || links.length);
     if (['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict)) add(tx('act.noMoney', 'Don’t send money, gift cards or crypto, and never share codes, PINs or passwords.'));
-    if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
+    if (ADV) (h.hits || []).forEach(x => { const a = x.advice && ADV[x.advice]; if (!a) return; if (x.advice === 'dont_click' && !hasLink) return; const k = `advice.${x.advice}`; typeof a === 'string' ? add(tx(k, a)) : add(tx(k, a.text), a.href, a.label && tx(`${k}.label`, a.label)); });
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
       (c.simpleActions || []).filter(a => a.first).forEach(a => add(a.key ? tx(a.key, a.text, a.vars) : a.text, a.href, a.label));
-      if ((h.links || []).length) add(t('act.noLink'));
+      if (hasLink) add(t('act.noLink'));
       if (/Phishing|Impersonation/.test(cat)) add(t('act.phishing'));
       if (/Job/.test(cat)) add(t('act.job'));
       if (/Investment|Romance/.test(cat)) add(t('act.investment'));
@@ -133,7 +153,7 @@
       if (/Giveaway|Advance-fee/.test(cat)) add(t('act.prize'));
       add(t('act.block', { where }));
       add(t('act.paid'), ...(c.reportCountry ? [] : ['https://www.econsumer.gov/', t('act.paid.label')]));
-      if ((h.links || []).some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
+      if (links.some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
     } else if (v.verdict === 'Misleading / manipulated') {
       add(t('act.misleading.1')); add(t('act.misleading.2')); add(t('act.misleading.3'));
     } else if (v.verdict === 'Coordinated / inauthentic') {

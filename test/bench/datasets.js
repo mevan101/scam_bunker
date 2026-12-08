@@ -7,6 +7,11 @@ const BN = /[\u0980-\u09FF]/;
 
 // FNV-1a: stable ids and deterministic sampling without randomness.
 const hash = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; } return h; };
+// DEV / TEST split for external corpora (DATASETS.md "DEV / TEST split"): FNV-1a over the normalised text + URL, salted and
+// passed through a murmur3 finaliser so the bit is well mixed (raw FNV-1a's low bit is only the parity of the characters).
+// Duplicate messages always land on the same side. Rules may be written and tuned on DEV only; TEST is the headline.
+const fmix = h => { h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b) >>> 0; h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35) >>> 0; return (h ^ (h >>> 16)) >>> 0; };
+const splitOf = (text, url) => fmix(hash('split|' + norm(text) + '|' + (url || ''))) & 1 ? 'test' : 'dev';
 const sample = (items, n) => items.length <= n ? items : items.slice().sort((a, b) => hash(a.text + a.url) - hash(b.text + b.url) || (a.id < b.id ? -1 : 1)).slice(0, n);
 
 // Minimal ZIP reader (stored + deflate entries), enough for the UCI archives.
@@ -153,7 +158,7 @@ const TR_WORDS = /\b(ve|bir|bu|için|icin|ile|de|da|olarak|tarafiniza|tarihinde|
 const EN_WORDS = /\b(the|and|your|you|to|of|is|has|been|was|we|for|please|this|if|our|account|due|with|have)\b/gi;
 const trOrEn = t => /[çğıöşüİ]/i.test(t) || (t.match(TR_WORDS) || []).length >= (t.match(EN_WORDS) || []).length ? 'tr' : 'en';
 const item = (source, i, o) => ({ id: `${source}:${o.idKey ?? i}`, source, text: o.text || '', url: o.url || '', label: o.label, category: o.category, lang: o.lang,
-  script: script(o.text || '', o.url || ''), ...(!o.label && GENUINE.has(o.category) ? { genuine: true } : {}), ...(o.public ? { public: true } : {}) });
+  script: script(o.text || '', o.url || ''), split: splitOf(o.text || '', o.url || ''), ...(!o.label && GENUINE.has(o.category) ? { genuine: true } : {}), ...(o.public ? { public: true } : {}) });
 
 function invented() {
   const scams = require('./corpus/scams.js'), benign = require('./corpus/benign.js');
@@ -299,4 +304,4 @@ async function loadCorpora({ offline = false, only = null, log = () => {}, urlSa
   return { corpora, skipped, meta, audit: overlapAudit(corpora) };
 }
 
-module.exports = { checkHop, get, download, csvLine, trOrEn, _setRequest: fn => { request = fn || guardedRequest; }, _request: () => request, loadCorpora, invented, unzip, parseCsv, readXlsx, overlapAudit, norm, script, hash, sample, sha256, PUBLIC, CACHE, GENUINE };
+module.exports = { checkHop, get, download, csvLine, trOrEn, _setRequest: fn => { request = fn || guardedRequest; }, _request: () => request, loadCorpora, invented, unzip, parseCsv, readXlsx, overlapAudit, norm, script, hash, splitOf, sample, sha256, PUBLIC, CACHE, GENUINE };
