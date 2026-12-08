@@ -14,7 +14,7 @@
   // Verdict → tone + sentence (key "verdict.<slug>"). Tone always ships with an icon and words, never colour alone.
   const VERDICTS = Object.fromEntries(Object.entries({
     'Scam': 'danger', 'Likely scam': 'danger', 'Suspicious': 'warn', 'Misleading / manipulated': 'warn', 'Coordinated / inauthentic': 'warn',
-    'AI-generated content': 'warn', 'Edited image': 'warn', 'Likely legitimate': 'none', 'No strong red flags': 'none', 'Insufficient evidence': 'info',
+    'AI-generated content': 'warn', 'Edited image': 'warn', 'Warning sign': 'warn', 'Likely legitimate': 'none', 'No strong red flags': 'none', 'Insufficient evidence': 'info',
   }).map(([v, tone]) => [v, { tone, key: `verdict.${slug(v)}`, get title() { return t(this.key); } }]));
   // 'none' = no known pattern matched: a neutral tone, never a green "safe" one.
   const toneWord = tone => t(`tone.${tone}`);
@@ -71,6 +71,7 @@
         : v.verdict === 'Coordinated / inauthentic' ? t('sub.coordinated')
         : v.verdict === 'AI-generated content' ? t('sub.ai')
         : v.verdict === 'Edited image' ? t('sub.edited')
+        : v.verdict === 'Warning sign' ? t('sub.warningSign')
         : t('sub.warn'),
       none: t('sub.none'),
       info: v.category === 'Picture could not be read' ? t('sub.unreadable') : t('sub.info'),

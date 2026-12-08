@@ -400,7 +400,13 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
 
   async function intake(c) {
     const rec = await loadRecord(c.id);
-    if (rec.entries.length) return;
+    if (rec.entries.length) {
+      // A re-run of the same case (same content after normalisation) records a re-pasted text that hashes differently.
+      const sha = c.text ? await textDigest(c.text) : null;
+      if (sha && !rec.entries.some(e => e.action === 'evidence-added' && e.input && e.input.kind === 'text' && e.input.sha256 === sha))
+        await addTextEvidence(rec, c, 'Re-run: the text was pasted again with formatting differences; hashed as UTF-8 after NFC normalisation');
+      return;
+    }
     await add(rec, { action: 'case-created', input: { platform: c.platform || null, url: safeUrl(c.url), openedAt: c.at, text: c.text ? { sha256: await textDigest(c.text), chars: normText(c.text).length } : null, image: !!c.forensics } });
     if (c.text) await addTextEvidence(rec, c, 'Text pasted into the intake form; hashed as UTF-8 after NFC normalisation');
     if (safeUrl(c.url)) await add(rec, { action: 'evidence-added', input: evidenceRecord({ kind: 'link', name: c.url, type: 'text/uri-list', size: utf8Length(c.url), sha256: await textDigest(c.url), acquiredAt: c.at, sourceUrl: c.url, note: 'Link entered by the investigator (the URL string is hashed, not the page)' }) });
@@ -453,7 +459,7 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
   // ======================= UI =======================
   const $ = s => document.querySelector(s);
   const escH = SB.esc;
-  const VERDICTS = ['Scam', 'Likely scam', 'Suspicious', 'Misleading / manipulated', 'Coordinated / inauthentic', 'AI-generated content', 'Edited image', 'Likely legitimate', 'No strong red flags', 'Insufficient evidence'];
+  const VERDICTS = ['Scam', 'Likely scam', 'Suspicious', 'Misleading / manipulated', 'Coordinated / inauthentic', 'AI-generated content', 'Edited image', 'Warning sign', 'Likely legitimate', 'No strong red flags', 'Insufficient evidence'];
   const kb = n => n > 1048576 ? (n / 1048576).toFixed(1) + ' MB' : n > 1024 ? Math.round(n / 1024) + ' KB' : n + ' B';
   const linkOrDash = u => safeUrl(u) ? `<a href="${escH(u)}" target="_blank" rel="noopener noreferrer">${escH(u)}</a>` : '—';
   let renderToken = 0, statusMsg = '', verifyHtml = '';
@@ -570,6 +576,8 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
 
   async function exportPackage(c) {
     const embed = $('#cust-embed') ? $('#cust-embed').checked : true;
+    const pre = await verifyChain((await loadRecord(c.id)).entries);
+    if (!pre.ok && !confirm('This custody chain is broken: the log was changed after it was written. The package will say so, and it cannot prove the evidence is untouched. Export anyway?')) { SB.toast('Export cancelled: the chain is broken'); return; }
     let out = null;
     await caseTask(c.id, async () => {
       const rec = await loadRecord(c.id);
@@ -605,6 +613,8 @@ ${m.log.map(e => row([e.seq, esc(e.ts), esc(ACTION_LABEL[e.action] || e.action),
       lines.push(`${e.input.name}: ${got === e.input.sha256 ? 'stored original matches its SHA-256' : 'stored original does NOT match its SHA-256'}`);
     }
     verifyHtml = 'local:' + escH(`${chain.ok ? 'Chain intact' : 'Chain broken'} (${chain.length} entries re-hashed). ${lines.join('. ')}${lines.length ? '.' : ''}`);
+    const badge = $('.cust-chain b'); // the status badge and its problem list follow the re-check, not the last render
+    if (badge && badge.textContent !== (chain.ok ? 'Chain intact' : 'Chain broken')) await render(SB.current);
     const o = $('#cust-recheck-out'); if (o) o.innerHTML = verifyHtml.slice(6);
   }
 

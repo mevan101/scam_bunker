@@ -1,6 +1,7 @@
 // Scam Bunker — orchestration & UI
 (() => {
   const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+  const LINKS = () => window.ScamBunkerLinkView || { refine: h => h, uniqueHosts: l => (l || []).filter(x => x.host), fetchFailHint: () => '' };
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const store = { get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { } } };
 
@@ -31,7 +32,7 @@ How I want you to work:
     lead: { name: 'The Lead Investigator', role: 'agent · cross-examination & verdict', glyph: 'H', color: 'var(--accent)', bg: 'var(--accent-soft)' },
   };
 
-  const VERDICT_COLOR = { 'Scam': 'var(--red)', 'Likely scam': 'var(--red)', 'Suspicious': 'var(--amber)', 'Misleading / manipulated': 'var(--amber)', 'Coordinated / inauthentic': 'var(--violet)', 'AI-generated content': 'var(--violet)', 'Edited image': 'var(--amber)', 'Likely legitimate': 'var(--green)', 'No strong red flags': 'var(--green)', 'Insufficient evidence': 'var(--muted)' };
+  const VERDICT_COLOR = { 'Scam': 'var(--red)', 'Likely scam': 'var(--red)', 'Suspicious': 'var(--amber)', 'Misleading / manipulated': 'var(--amber)', 'Coordinated / inauthentic': 'var(--violet)', 'AI-generated content': 'var(--violet)', 'Edited image': 'var(--amber)', 'Warning sign': 'var(--amber)', 'Likely legitimate': 'var(--green)', 'No strong red flags': 'var(--green)', 'Insufficient evidence': 'var(--muted)' };
 
   const SAMPLES = {
     crypto: { platform: 'Instagram', url: 'https://instagram.com/coinbase.support_desk', text: `Hello dear 😊 sorry, I think I texted the wrong number... but you seem very kind. My uncle is an expert trader and he taught me how to earn 30% daily profit on USDT. It's guaranteed and risk-free, I already made $48,000 this month!\n\nIf you want I can be your mentor. Just download the app from https://coinbase-pro-wallet.xyz/login and deposit 500 USDT to start. Send to TEYn928TQKfNmvWSAm7RYc5CG8NJQw5B6S\n\nAct now, only 3 spots left this week. Please don't tell anyone, keep it between us. Message me on WhatsApp +44 7700 900123` },
@@ -93,23 +94,36 @@ How I want you to work:
   const panel = n => $(`[data-panel="${n}"]`);
 
   // ---------- Investigation ----------
+  const fileSha = async f => { try { return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await f.arrayBuffer()))].map(b => b.toString(16).padStart(2, '0')).join(''); } catch { return null; } };
   async function investigate() {
     const text = $('#text').value.trim(), url = $('#url').value.trim();
-    if (!text && !url && !imageFile && !VID()?.file) { toast('Add an image, a video, some text or a link first'); return; }
+    // A reopened image case re-runs on its saved image findings only when the text and link are unchanged.
+    const prev = current, savedImage = !imageFile && !VID()?.file && prev?.forensics?.notStored && prev.text === text && (prev.url || '') === url ? prev.forensics : null;
+    if (!text && !url && !imageFile && !VID()?.file && !savedImage) { toast('Add an image, a video, some text or a link first'); return; }
     const go = $('#go'); go.disabled = true; go.firstElementChild.textContent = 'Investigating…';
     $('#placeholder').hidden = true; $('#report').hidden = false; showTab('deduction');
     if (innerWidth < 1020) $('#results').scrollIntoView({ behavior: 'smooth' });
 
-    const c = current = { id: Date.now().toString(36), at: new Date().toISOString(), text, url, persona: $('#persona').value, agents: {}, imagePreview: imageFile ? $('#preview').src : null };
+    if (savedImage) toast('The original image isn\u2019t stored. Attach it again to re-run the image checks; the saved image findings are kept.');
+    // Identical content (text, link, attachment hash) keeps its case id, so custody log, checklist notes and subject links stay attached.
+    const img = imageFile, vf = VID()?.file, sha = img ? await fileSha(img) : vf ? (vf.size <= 512 * 1048576 ? await fileSha(vf) : null) : savedImage?.sha256 || '';
+    // An attachment swapped while it was hashed is new evidence, never a re-run of the saved case.
+    const fp = sha === null || img !== imageFile || vf !== VID()?.file ? '' : window.ScamBunkerSimilar?.fingerprint({ text, url, forensics: sha ? { sha256: sha } : null }) || '';
+    const prior = fp ? store.get('scambunker.cases', []).find(p => window.ScamBunkerSimilar.fingerprint(p) === fp) : null;
+    const c = current = { id: prior?.id || Date.now().toString(36), at: new Date().toISOString(), text, url, persona: $('#persona').value, agents: {}, imagePreview: imageFile ? $('#preview').src : null };
     try {
       // 1. Local engines
-      c.heuristics = DeduceHeuristics.analyze({ text, url });
+      // A re-run of the same image keeps its provenance trace; provenance.js feeds it into the new verdict and summary.
+      if (prior?.provenance) Object.assign(c, { provenance: prior.provenance, provCands: prior.provCands ?? null });
+      c.heuristics = LINKS().refine(DeduceHeuristics.analyze({ text, url }));
       c.platform = $('#platform').value || c.heuristics.platform || '';
       c.agents.heuristics = { status: 'done', report: heuristicsReport(c.heuristics) };
       if (imageFile) {
         c.agents.metadata = { status: 'run' }; renderAll(c);
         c.forensics = await DeduceForensics.analyze(imageFile);
         c.agents.metadata = { status: 'done', report: metadataReport(c.forensics) };
+      } else if (savedImage) {
+        c.forensics = savedImage;
       } else if (VID()?.file) {
         c.agents.metadata = { status: 'run' }; renderAll(c);
         c.video = await VID().analyze(VID().file);
@@ -227,7 +241,8 @@ How I want you to work:
   function matchOffenders(c) {
     c.indicators = indicators(c.heuristics, c.forensics);
     upgradeSavedKeys();
-    const past = store.get('scambunker.cases', []);
+    const same = window.ScamBunkerSimilar?.sameContent || (() => false);
+    const past = store.get('scambunker.cases', []).filter(p => p.id !== c.id && !same(p, c));
     const hits = [];
     for (const ind of c.indicators) {
       const cases = past.filter(p => (p.indicators || []).some(k => k.key === ind.key));
@@ -282,7 +297,7 @@ How I want you to work:
   }
   function headlineFor(v, cat, c) {
     const p = c.platform ? ` on ${c.platform}` : '';
-    return ({ 'Scam': `A scam${p}, ${cat.toLowerCase()} type. Do not pay, click or reply.`, 'Likely scam': `It follows the ${cat.toLowerCase()} playbook closely${p}. Treat it as a scam until it's proven otherwise.`, 'Suspicious': `Several red flags (${cat.toLowerCase()}). Verify through an independent channel before you act.`, 'Misleading / manipulated': 'It uses classic misinformation techniques and gives no verifiable source.', 'Coordinated / inauthentic': 'Repeated, templated text points to a coordinated network, not real people.', 'AI-generated content': 'The image shows evidence of AI generation.', 'Edited image': 'A real camera photo that was altered or re-saved in editing software after capture.', 'No strong red flags': 'None of the known scam or manipulation patterns matched. Stay sceptical anyway.', 'Insufficient evidence': 'There is not enough material to reach a conclusion.' })[v] || '';
+    return ({ 'Scam': `A scam${p}, ${cat.toLowerCase()} type. Do not pay, click or reply.`, 'Likely scam': `It follows the ${cat.toLowerCase()} playbook closely${p}. Treat it as a scam until it's proven otherwise.`, 'Suspicious': `Several red flags (${cat.toLowerCase()}). Verify through an independent channel before you act.`, 'Misleading / manipulated': 'It uses classic misinformation techniques and gives no verifiable source.', 'Coordinated / inauthentic': 'Repeated, templated text points to a coordinated network, not real people.', 'AI-generated content': 'The image shows evidence of AI generation.', 'Edited image': 'A real camera photo that was altered or re-saved in editing software after capture.', 'Warning sign': 'One weak warning sign, not enough to call it a scam. Check it through a channel you trust before you act.', 'No strong red flags': 'None of the known scam or manipulation patterns matched. Stay sceptical anyway.', 'Insufficient evidence': 'There is not enough material to reach a conclusion.' })[v] || '';
   }
   function deductionFor(c, v, cat, obs) {
     const strong = obs.filter(o => o.weight === 'strong'), h = c.heuristics, f = c.forensics;
@@ -314,7 +329,7 @@ How I want you to work:
     if (f) st.push('Run Google Lens and TinEye on the image. Sort by oldest to find the first appearance.');
     if (f && f.c2pa) st.push('Verify the Content Credentials at contentcredentials.org/verify to see the signed edit history.');
     h.entities.wallets.forEach(w => st.push(`Trace ${w.chain} wallet on a block explorer (${w.addr.slice(0, 8)}…) to see how many victims have paid it.`));
-    h.links.filter(l => l.host).slice(0, 3).forEach(l => st.push(`Check the domain age of ${l.host} (WHOIS / who.is) and look up its archive.org history. Phishing domains are often days old.`));
+    LINKS().uniqueHosts(h.links).slice(0, 3).forEach(l => st.push(`Check the domain age of ${l.host} (WHOIS / who.is) and look up its archive.org history. Phishing domains are often days old.`));
     h.entities.handles.slice(0, 3).forEach(x => st.push(`Search ${x} across platforms, for example with WhatsMyName. Look for clones and account-creation dates.`));
     h.entities.phones.slice(0, 2).forEach(p => st.push(`Search the phone number ${p} together with "scam" and check carrier lookups for VoIP.`));
     if (h.verdict === 'Misleading / manipulated') st.push('Search the core claim on fact-checkers such as Snopes, AFP Fact Check, Reuters Fact Check and Full Fact.');
@@ -328,6 +343,7 @@ How I want you to work:
     if (v === 'Misleading / manipulated') return 'Do not share it. Look for the original source and established fact-checks first.';
     if (v === 'Coordinated / inauthentic') return 'Treat the testimonials as fake. Report the accounts as spam or a coordinated network.';
     if (v === 'Edited image') return 'Ask for the unedited original, then compare the two. Strip GPS and serial numbers before you share your own photos (on iPhone: Share › Options › Location off).';
+    if (v === 'Warning sign') return 'Pause before you pay, click or reply. Check the sender through a channel you find yourself, such as the official app, website or a number you already have.';
     if (v === 'AI-generated content') return 'Do not treat the image as documentary evidence of a real event or person. Ask for the original file or other sources.';
     return 'No action is needed based on these signals, but verify independently before you pay or share anything.';
   }
@@ -351,7 +367,7 @@ How I want you to work:
   }
 
   // ---------- Render ----------
-  function renderAll(c) { renderVerdict(c); renderDeduction(c); renderAgents(c); renderImage(c); renderLinks(c); renderTimeline(c); renderNext(c); }
+  function renderAll(c) { window.ScamBunkerVerdict?.apply(c); renderVerdict(c); renderDeduction(c); renderAgents(c); renderImage(c); renderLinks(c); renderTimeline(c); renderNext(c); }
   const V = c => c.final || c.local || {};
 
   function renderVerdict(c) {
@@ -405,9 +421,10 @@ How I want you to work:
     const gps = f.exif.GPSDecimal;
     panel('image').innerHTML = `
       <section class="imglab">
-        <figure class="imgframe" style="margin:0"><img src="${c.imagePreview}" alt="Original"><figcaption><span>Original</span><span>${esc(f.name)}</span></figcaption></figure>
-        <figure class="imgframe" style="margin:0"><img src="${f.elaUrl || ''}" alt="Error level analysis"><figcaption><span>Error-level analysis</span><span>hotspots ${f.ela ? f.ela.hotspotPct + '%' : '—'}</span></figcaption></figure>
+        ${c.imagePreview ? `<figure class="imgframe" style="margin:0"><img src="${esc(c.imagePreview)}" alt="Original"><figcaption><span>Original</span><span>${esc(f.name)}</span></figcaption></figure>` : ''}
+        ${f.elaUrl ? `<figure class="imgframe" style="margin:0"><img src="${esc(f.elaUrl)}" alt="Error level analysis"><figcaption><span>Error-level analysis</span><span>hotspots ${f.ela ? f.ela.hotspotPct + '%' : '—'}</span></figcaption></figure>` : ''}
       </section>
+      ${c.imagePreview ? '' : `<div class="callout" role="status" data-image-not-stored>The original image${f.name ? ` (${esc(f.name)})` : ''} isn't stored with saved cases. Attach it again to re-run the image checks (error-level analysis, provenance trace). The findings below were read when the case was first opened.</div>`}
       <section class="grid2">
         <div class="box"><div class="k">Integrity suspicion</div><div class="big">${f.suspicion}/100</div><div class="meter" style="--v:${susColor}"><i style="width:${f.suspicion}%"></i></div><p style="margin-top:8px">Bright, blocky regions in the ELA that don't match their surroundings can mean pasted-in content. A uniform glow is normal. ELA is a lead, not proof.</p></div>
         <div class="box"><div class="k">AI verdict</div><div class="big">${esc(f.ai.verdict)}</div><p>${f.ai.generators.length ? 'Generator: ' + esc(f.ai.generators.join(', ')) : 'No named generator.'} ${f.pixels ? `Noise ${f.pixels.noiseLevel} · saturation ${f.pixels.meanSaturation}` : ''}</p></div>
@@ -419,7 +436,7 @@ How I want you to work:
       ${f.hidden.length ? `<section><h3>Hidden information exposed</h3><ul class="list red">${f.hidden.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${gps ? `<iframe class="map" loading="lazy" title="GPS location" src="https://www.openstreetmap.org/export/embed.html?bbox=${gps.lon - .01},${gps.lat - .006},${gps.lon + .01},${gps.lat + .006}&marker=${gps.lat},${gps.lon}"></iframe>` : ''}</section>` : ''}
       ${f.notes.length ? `<section><h3>Anomalies</h3><ul class="list red">${f.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
       <section><h3>All extracted metadata</h3><div class="kv">${rows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div></section>
-      <section><h3>Reverse image search</h3><div class="rev">${f.reverse.map(r => `<a href="${r.url}" target="_blank" rel="noopener"><b>${r.name} ↗</b><span>${esc(r.how)}</span></a>`).join('')}</div></section>`;
+      <section><h3>Reverse image search</h3>${c.imagePreview ? '' : '<p class="muted">Upload the original image to these services yourself.</p>'}<div class="rev">${(f.reverse || []).map(r => `<a href="${r.url}" target="_blank" rel="noopener"><b>${r.name} ↗</b><span>${esc(r.how)}</span></a>`).join('')}</div></section>`;
   }
 
   function offenderHtml(c) {
@@ -431,8 +448,8 @@ How I want you to work:
   function renderLinks(c) {
     const h = c.heuristics, e = h.entities;
     const mark = (ex, m) => esc(ex).replace(esc(m), `<mark>${esc(m)}</mark>`);
-    const linkCards = h.links.map(l => { const col = l.risk >= 35 ? 'strong' : l.risk >= 15 ? 'moderate' : 'ok'; return `<div class="linkcard"><div class="top"><code>${esc(l.url)}</code><span class="w ${col}">risk ${l.risk}</span>${l.platform ? `<span class="tag">${esc(l.platform)}</span>` : ''}</div>${l.flags.length ? `<ul>${l.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<ul><li>No structural red flags in the URL itself</li></ul>'}${l.tracking ? `<ul><li>Tracking parameters: ${esc(l.tracking.join(', '))}</li></ul>` : ''}</div>`; }).join('');
-    const page = c.page && !c.page.error ? `<div class="linkcard"><div class="top"><b>Fetched page</b><span class="tag">${esc(c.page.via)}</span></div><ul><li>Title: ${esc(c.page.title || '—')}</li>${(c.page.redirects || []).length > 1 ? `<li>Redirect chain: ${c.page.redirects.map(r => esc(r.url) + ' (' + r.status + ')').join(' → ')}</li>` : ''}${c.pageHeuristics ? `<li>Page content scored ${c.pageHeuristics.score}/100 (${esc(c.pageHeuristics.verdict)})</li>` : ''}</ul></div>` : c.page?.error ? `<div class="linkcard"><b>Could not fetch the page:</b> ${esc(c.page.error)}. Facebook, Instagram and LinkedIn block anonymous fetches, so paste the post text instead.</div>` : '';
+    const linkCards = h.links.map(l => { const col = l.risk >= 35 ? 'strong' : l.risk >= 15 ? 'moderate' : 'ok'; return `<div class="linkcard"><div class="top"><code>${esc(l.url)}</code><span class="w ${col}">risk ${l.risk}</span>${l.platform ? `<span class="tag">${esc(l.platform)}</span>` : ''}</div>${l.decodedHost ? `<p class="link-decoded">Displays as <b>${esc(l.decodedHost)}</b>${l.lookalikes?.length ? ` · lookalike letters: ${esc(l.lookalikes.join(', '))}` : ''}</p>` : ''}${l.flags.length ? `<ul>${l.flags.map(f => `<li>${esc(f)}</li>`).join('')}</ul>` : '<ul><li>No structural red flags in the URL itself</li></ul>'}${l.tracking ? `<ul><li>Tracking parameters: ${esc(l.tracking.join(', '))}</li></ul>` : ''}</div>`; }).join('');
+    const page = c.page && !c.page.error ? `<div class="linkcard"><div class="top"><b>Fetched page</b><span class="tag">${esc(c.page.via)}</span></div><ul><li>Title: ${esc(c.page.title || '—')}</li>${(c.page.redirects || []).length > 1 ? `<li>Redirect chain: ${c.page.redirects.map(r => esc(r.url) + ' (' + r.status + ')').join(' → ')}</li>` : ''}${c.pageHeuristics ? `<li>Page content scored ${c.pageHeuristics.score}/100 (${esc(c.pageHeuristics.verdict)})</li>` : ''}</ul></div>` : c.page?.error ? `<div class="linkcard"><b>Could not fetch the page:</b> ${esc(c.page.error)}. ${esc(LINKS().fetchFailHint(c.url))}</div>` : '';
     const ent = [['Wallets', e.wallets.map(w => `<a href="${w.explorer}" target="_blank" rel="noopener">${esc(w.chain)}: ${esc(w.addr)}</a>`)], ['Handles', e.handles.map(esc)], ['Phones', e.phones.map(esc)], ['Emails', e.emails.map(esc)], ['Money amounts', e.money.map(esc)], ['Hashtags', e.hashtags.map(esc)]].filter(([, v]) => v.length);
     panel('links').innerHTML = `
       ${h.hits.length ? `<section><h3>Language patterns</h3>${h.hits.map(x => `<div class="hit"><b>${esc(x.label)}</b><span class="cat">${esc(x.category)} · +${x.weight}</span><q>${mark(x.excerpt, x.match)}</q></div>`).join('')}</section>` : ''}
@@ -467,8 +484,10 @@ How I want you to work:
 
   // ---------- History ----------
   function saveCase(c) {
-    const v = V(c); const list = store.get('scambunker.cases', []);
-    list.unshift({ id: c.id, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || null, forensics: c.forensics ? { ...DeduceForensics.summarize(c.forensics), elaUrl: null } : null });
+    const v = V(c), fp = window.ScamBunkerSimilar?.fingerprint(c) || '';
+    const all = store.get('scambunker.cases', []), same = p => p.id === c.id || (fp && window.ScamBunkerSimilar.fingerprint(p) === fp);
+    const prior = all.find(same), list = all.filter(p => !same(p));
+    list.unshift({ id: c.id, fp, provCands: c.provCands ?? prior?.provCands ?? null, at: c.at, indicators: c.indicators || [], text: c.text.slice(0, 4000), url: c.url, platform: c.platform, verdict: v.verdict, risk: v.risk, headline: v.headline, final: c.final || null, local: c.local, heuristics: c.heuristics, agents: c.agents, provenance: c.provenance || null, forensics: c.forensics ? { ...(c.forensics.notStored ? c.forensics : DeduceForensics.summarize(c.forensics)), elaUrl: null, reverse: c.forensics.reverse || [] } : null });
     store.set('scambunker.cases', list.slice(0, 200));
   }
   $('#btn-history').addEventListener('click', () => {
@@ -482,13 +501,24 @@ How I want you to work:
   });
   function openCase(id) {
     const x = store.get('scambunker.cases', []).find(i => i.id === id); if (!x) return false;
-    current = { ...x, imagePreview: null, forensics: x.forensics ? { ...x.forensics, reverse: [], timeline: x.forensics.timeline || [], ai: x.forensics.ai, elaUrl: '' } : null };
+    current = { ...x, imagePreview: null, forensics: x.forensics ? { ...x.forensics, reverse: x.forensics.reverse || [], timeline: x.forensics.timeline || [], ai: x.forensics.ai, elaUrl: '', notStored: true } : null };
     $('#text').value = x.text; $('#url').value = x.url || '';
     $('#placeholder').hidden = true; $('#report').hidden = false; renderAll(current); showTab('deduction');
     document.dispatchEvent(new CustomEvent('sb:case-open', { detail: current }));
     return true;
   }
-  $('#history-clear').addEventListener('click', () => { store.set('scambunker.cases', []); $('#history-list').innerHTML = '<p class="empty">No saved cases yet.</p>'; });
+  // Clearing case files also removes checklist notes (they can quote case content) and the case on screen. Cancelling
+  // stops the click here, so modules that clear their own stores on #history-clear never see it.
+  $('#history-clear').addEventListener('click', e => {
+    const n = store.get('scambunker.cases', []).length;
+    if (!confirm(`Delete ${n ? `all ${n} saved case${n === 1 ? '' : 's'}` : 'all case data'}, their checklist notes, sender details and custody logs from this browser? This cannot be undone.`)) { e.stopImmediatePropagation(); e.stopPropagation(); return; }
+    store.set('scambunker.cases', []); try { localStorage.removeItem('scambunker.grading'); } catch { }
+    $('#history-list').innerHTML = '<p class="empty">No saved cases yet.</p>';
+    current = null; $('#text').value = ''; $('#url').value = ''; $('#report').hidden = true; $('#placeholder').hidden = false;
+    const sr = $('#s-result'); if (sr) { sr.innerHTML = ''; sr.hidden = true; }
+    document.dispatchEvent(new CustomEvent('sb:cases-cleared'));
+    toast('All case files deleted');
+  });
 
   // ---------- Persona ----------
   $('#btn-persona').addEventListener('click', () => $('#dlg-persona').showModal());
@@ -511,7 +541,7 @@ How I want you to work:
   function toast(m) { const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove('show'), 2600); }
 
   // Public API for feature modules (public/*.js) — see CONTRIBUTING.md
-  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, server: () => server, isStatic: () => !!server.static };
+  window.ScamBunker = { get current() { return current; }, esc, post, toast, panel, showTab, store, renderAll: () => current && renderAll(current), openCase, teamCase, serverTeam, server: () => server, isStatic: () => !!server.static, verdictText: { headlineFor, adviceFor } };
 
   init();
 })();

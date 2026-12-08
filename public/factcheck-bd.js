@@ -36,7 +36,7 @@
   window.ScamBunkerFactcheckBD = api;
 
   const style = document.createElement('style');
-  style.textContent = '.fc-bd{margin:.35rem 0 .1rem}.fc-bd summary{cursor:pointer;color:var(--blue);font-weight:600;width:max-content;max-width:100%}.fc-bd ul{list-style:none;padding:0;margin:.3rem 0 0;display:flex;flex-wrap:wrap;gap:.35rem 1rem}.fc-bd a{color:var(--blue)}.fc-bd-note{margin:.25rem 0 0;font-size:.85em;color:var(--muted,inherit)}';
+  style.textContent = '.fc-bd{margin:.35rem 0 .1rem;min-width:0;max-width:100%;flex:1 1 100%;overflow-wrap:anywhere}.fc-bd summary{cursor:pointer;color:var(--blue);font-weight:600;width:max-content;max-width:100%}.fc-bd ul{list-style:none;padding:0;margin:.3rem 0 0;display:flex;flex-wrap:wrap;gap:.35rem 1rem}.fc-bd a{color:var(--blue)}.fc-bd-note{margin:.25rem 0 0;font-size:.85em;color:var(--muted,inherit)}';
   document.head.appendChild(style);
 
   function decorate(root) {

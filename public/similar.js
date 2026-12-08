@@ -382,6 +382,18 @@
     };
   }
 
+  // Identity of a case's content: the same normalised text, link and attachment hash is the same case, run again (I-3).
+  // Saved cases carry `fp`; older saves are fingerprinted from what they kept (text excerpt, link, image hash).
+  // Only the scheme and host are case-insensitive; path (trailing slash included) and query are kept as typed.
+  const normUrl = u => { u = String(u || '').trim(); try { const x = new URL(u); return `${x.protocol}//${x.host}${x.pathname}${x.search}`; } catch { return u; } };
+  function fingerprint(c) {
+    if (!c) return '';
+    if (c.fp) return c.fp;
+    const s = [String(c.text || '').normalize('NFKC').toLowerCase().replace(/\s+/g, ' ').trim(), normUrl(c.url), (c.forensics && c.forensics.sha256) || (c.video && c.video.sha256) || ''].join('\u0001');
+    return s.replace(/\u0001/g, '') ? fnv1a(s).toString(16) + '-' + s.length.toString(16) : '';
+  }
+  const sameContent = (a, b) => { const x = fingerprint(a); return !!x && x === fingerprint(b); };
+
   // ---------- CheckMate ordered matching ----------
   const STAGE_ORDER = { exact: 0, normalised: 1, similarity: 2 };
   const diffHintFor = (rawText, matchType) => {
@@ -409,7 +421,7 @@
     const candidates = [...(past || []), ...(Array.isArray(packs) ? packEntries(packs) : [])];
     const out = [], seen = new Set();
     for (const p of candidates) {
-      if (!p || p.id === c.id) continue;
+      if (!p || p.id === c.id || sameContent(p, c)) continue; // the same content is the same case run again (I-3)
       if (p.source !== 'pack' && c.at && p.at && p.at > c.at) continue;
       const pText = p.strippedText || p.text;
       if (!pText && !p.normHash && !p.exactHash) continue;
@@ -641,7 +653,7 @@
   const api = {
     sha256Hex, redactPii, stripPii, normalize, exactHash, normHash,
     shingles, minhash, estimate, jaccard, toTemplateRecord,
-    findSimilar, simpleReason, observation,
+    findSimilar, simpleReason, observation, fingerprint, sameContent,
     exportPack, validatePack, packEntries,
     SAME_SCRIPT, RELATED, MIN_TOKENS, MIN_MATCH_TOKENS, PACK_FORMAT, PACK_VERSION, BAD,
   };
