@@ -6,12 +6,13 @@
 <title data-i18n="meta.title">Scam Bunker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try { var t = localStorage.getItem('scambunker.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { }
 document.documentElement.dataset.mode = 'simple';
 (function (h) { var l = ''; try { l = localStorage.getItem('scambunker.lang') || ''; } catch (e) { } if (l !== 'en' && l !== 'bn') l = /^bn\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'bn' : 'en'; h.lang = l; if (l !== 'en') { h.dataset.i18nLoading = ''; setTimeout(function () { delete h.dataset.i18nLoading; }, 2500); } })(document.documentElement); try { if (localStorage.getItem('scambunker.mode') === 'investigator') document.documentElement.dataset.mode = 'investigator'; } catch (e) { }</script>
 <meta name="description" data-i18n-attr="content:meta.description" content="Check a suspicious message, link, number, screenshot, photo or video for free. A plain answer, the evidence, and what to do next. Private: checked on your device.">
 <link rel="stylesheet" href="app.css">
+<link rel="stylesheet" href="look.css">
 <link rel="stylesheet" href="ai-local.css">
 <link rel="stylesheet" href="osint.css">
 <link rel="stylesheet" href="events.css">
@@ -22,11 +23,12 @@ document.documentElement.dataset.mode = 'simple';
 <link rel="stylesheet" href="handoff.css">
 <link rel="stylesheet" href="intake-media.css">
 <link rel="stylesheet" href="i18n.css">
+<link rel="stylesheet" href="feedback.css">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='6' fill='%2316181d'/><circle cx='14' cy='14' r='6.5' fill='none' stroke='%23fff' stroke-width='2.6'/><path d='M19 19l6 6' stroke='%23fff' stroke-width='2.8' stroke-linecap='square'/></svg>">
 <!-- manifest link: added by share-target.js once the service worker controls the page -->
 <link rel="apple-touch-icon" href="icons/icon-192.png">
-<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
-<meta name="theme-color" content="#15181c" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#0f2329" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#091619" media="(prefers-color-scheme: dark)">
 </head>
 <body>
 <header class="topbar">
@@ -102,6 +104,22 @@ document.documentElement.dataset.mode = 'simple';
   </section>
   <p class="sr-only" role="status" aria-live="polite" id="s-status"></p>
   <section class="s-result" id="s-result" aria-label="Result" data-i18n-attr="aria-label:result.label" hidden></section>
+  <section class="s-cover" aria-labelledby="s-cover-h">
+    <h2 id="s-cover-h" data-i18n="cover.title">What you can check</h2>
+    <ul class="s-cover-grid">
+      <li><button type="button" class="s-kind" data-kind="message"><b data-i18n="cover.message">A message</b><span data-i18n="cover.message.d">SMS, WhatsApp, Messenger, email. In English, Bangla or Banglish.</span></button></li>
+      <li><button type="button" class="s-kind" data-kind="link"><b data-i18n="cover.link">A link</b><span data-i18n="cover.link.d">Look-alike addresses, throwaway domains, shorteners, fake login pages.</span></button></li>
+      <li><button type="button" class="s-kind" data-kind="screenshot"><b data-i18n="cover.screenshot">A screenshot or QR code</b><span data-i18n="cover.screenshot.d">We read the text and the code inside, on your device.</span></button></li>
+      <li><button type="button" class="s-kind" data-kind="contact"><b data-i18n="cover.contact">A phone number or email</b><span data-i18n="cover.contact.d">Country, network, mobile-money numbers, free-mail look-alikes.</span></button></li>
+      <li><button type="button" class="s-kind" data-kind="photo"><b data-i18n="cover.photo">A photo or video</b><span data-i18n="cover.photo.d">When and where it was taken, edits, and whether it is old news reused.</span></button></li>
+      <li><button type="button" class="s-kind" data-kind="claim"><b data-i18n="cover.claim">A viral claim</b><span data-i18n="cover.claim.d">Miracle cures, fake quotes, misleading posts, with fact-checker links.</span></button></li>
+    </ul>
+    <div class="s-how">
+      <p><b data-i18n="cover.how1">Every sign is shown.</b> <span data-i18n="cover.how1.d">You see the exact words or detail behind each reason, and how strong it is.</span></p>
+      <p><b data-i18n="cover.how2">Leads, not accusations.</b> <span data-i18n="cover.how2.d">We judge messages and links, never people. “We couldn’t tell” is an honest answer.</span></p>
+      <p><b data-i18n="cover.how3">Private by default.</b> <span data-i18n="cover.how3.d">Checks run in your browser. Nothing is sent unless you choose to.</span></p>
+    </div>
+  </section>
 </main>
 
 <main class="layout" data-i18n-region="en">
@@ -318,6 +336,7 @@ document.documentElement.dataset.mode = 'simple';
 <script src="shared/ai-prompt.js"></script>
 <script src="ai.js"></script>
 <script src="ai-cloud.js"></script>
+<script src="feedback.js"></script>
 <script src="dossier.js"></script>
 <script src="osint.js"></script>
 <script src="provenance.js"></script>
@@ -330,6 +349,8 @@ document.documentElement.dataset.mode = 'simple';
 <script src="factcheck-bd.js"></script>
 <script src="shared/corroborate-core.js"></script>
 <script src="corroborate.js"></script>
+<script src="shared/feeds-core.js"></script>
+<script src="feeds.js"></script>
 <script src="video.js"></script>
 <script src="events-core.js"></script>
 <script src="events.js"></script>

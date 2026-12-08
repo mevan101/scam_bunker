@@ -41,6 +41,14 @@ When an upstream file legitimately changes, re-check its licence, update the pin
 - **bulwark-tr** is one person's Turkish inbox plus hand-/LLM-written contrast pairs. `ambiguous` rows (mostly illegal-betting ads) are excluded as the card asks; `spam` (ads from real businesses) is excluded because it is neither a scam nor ordinary mail for our purposes. Its legitimate bank / OTP / parcel / government / bill rows form the **genuine notifications** slice together with our invented ones. Turkish is outside our target languages: the rule engine is not expected to catch Turkish scams, but it must not raise false alarms on genuine notifications.
 - **PhiUSIIL** gives a URL only; the rule engine sees it as `analyze({ url })`.
 
+## DEV / TEST split (external corpora)
+
+Every external corpus is split 50/50 by `splitOf` in `datasets.js`: `fmix32(fnv1a32('split|' + norm(text) + '|' + url)) & 1` → `test` when 1, `dev` when 0 (`norm` is the same NFKC / lower-case / whitespace normaliser used for de-duplication, `fmix32` is the MurmurHash3 finaliser). The split depends only on the row content, so it is stable across runs, machines and dataset re-orderings, and identical texts always land in the same half.
+
+- **DEV** rows may be read, grepped and clustered while writing rules (`fit-ensemble.js` also trains only on DEV). Local triage excerpts (`.cache/worst-excerpts.md`) list DEV rows only.
+- **TEST** rows are never printed or inspected; they are only counted. **TEST is the headline number** in the console output and in `report.md` (`TEST / DEV per language`); DEV is shown next to it so over-fitting is visible as a DEV ≫ TEST gap.
+- The invented corpora are not split: they are the CI gate and every row is written for this repo.
+
 ## Invented corpora
 
 `test/bench/corpus/scams.js` (every scam / manipulation category in docs/MISSION.md, at least two items each in English, Bangla and Banglish) and `test/bench/corpus/benign.js` (ordinary messages, including the legitimate look-alikes: real OTP notices, bank and bKash / Nagad alerts, deliveries, recruiter emails, marketing, scam warnings, family chat about money and new phones). Everything is made up: phone numbers use the Ofcom drama range (07700 900xxx) or are masked, domains are invented, names are generic. These corpora are the CI gate (`thresholds.json`).
