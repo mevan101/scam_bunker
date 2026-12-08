@@ -530,14 +530,15 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
   }
   function mountAgeCard(box, simple) {
     if (!box) return;
-    const old = $(':scope > .os-age-check', box), html = ageCardHtml(SB.current, simple);
+    const old = box.querySelector('.os-age-check'), html = ageCardHtml(SB.current, simple);
     if (old && old.dataset.html === html) return;
     const hadFocus = old && old.contains(document.activeElement);
     old?.remove();
     if (!html || box.hidden && simple) return;
     const t = document.createElement('template'); t.innerHTML = html.trim(); const el = t.content.firstChild; el.dataset.html = html;
-    const before = simple ? $(':scope > [data-tour="actions"]', box) : null;
-    box.insertBefore(el, before || null);
+    // Simple mode: in the evidence column, after the reasons.
+    const host = simple ? (box.querySelector('.s-main') || box) : box;
+    host.insertBefore(el, null);
     if (hadFocus) ($('[data-os-age]', el) || $('h3, b', el))?.focus?.();
   }
   const simpleBox = () => document.getElementById('s-result'), dedBox = () => document.querySelector('[data-panel="deduction"]');

@@ -140,3 +140,18 @@ Simple mode uses the same tokens with bigger type (17px input, 28px verdict), `-
 - **Controls use `min-height`, never a fixed `height`**, so longer translated labels grow instead of clipping.
 - **Strength labels in Simple mode are sentence case** ("Strong sign"). Uppercase `.w` badges are Investigator-only.
 - **Bangla (`lang="bn"`):** the font stack falls through to Noto Sans Bengali (loaded only for Bengali text, via unicode-range). `:lang(bn)` sets line-height 1.7 (headings 1.4), forces letter-spacing to normal and removes uppercase transforms. Set `lang="bn"` on `<html>` or on translated elements.
+
+## Visual layer: the evidence desk (`public/look.css`)
+
+Loaded after `app.css`. It changes look, never structure or controls.
+
+- **Shell:** the top bar and the Simple-mode hero are one ink-teal band (`--shell`, `--on-shell`, `--on-shell-2`). Investigator's tools row stays on the paper ground.
+- **Ground:** warm paper (`--bg`) with near-white sheets (`--surface`). Dark mode is the same world at night, not an inversion.
+- **Type:** Bricolage Grotesque (`--display`) for headings and the verdict only; IBM Plex Sans for everything people read; Noto Sans Bengali for Bangla.
+- **Signature move: the highlighter.** The primary action is highlighter yellow (`--hl`). In a result, the person's own message is shown back with each quoted phrase marked (`.s-mark`: yellow = warning sign, coral = strong sign) and numbered like the reason it supports (`.s-r-n`). Colour is never the only cue: every mark has a number and every reason states its strength in words.
+- **Result layout:** the verdict spans the page. Below it, `.s-cols` puts the evidence and reasons (`.s-main`) on the left and "What to do now" (`.s-do`, four steps, the rest behind "Show more") on the right, with the share/handoff buttons (`.s-foot`) sticky under the steps. Below 960px the order is verdict → what to do → evidence → buttons, so on a phone the action comes straight after the answer.
+- **Once there is an answer** the hero shrinks: heading and intro hide, the message box drops to three lines, the example chips stay so another example is one tap away.
+- **One action colour.** Buttons and links use `--btn`/`--accent` (deep teal in light, pale teal in dark, both ≥6:1). Highlighter yellow is kept for the main "Check it" button and for marks, so it keeps meaning "look here". In the result footer, only "Copy the answer" is filled; the rest are ghost buttons.
+- **Marks carry every reason number** as small round badges (`.s-mark-ns` > `.s-mark-n`), so overlapping quotes never lose a number.
+- **Phone header:** two rows at 390px (brand and links; language, mode and theme). The tour card becomes a bottom sheet capped at 42vh and jumps to the answer step as soon as the visitor checks something.
+- State colours (red, amber, green) appear only where they carry meaning.
