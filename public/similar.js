@@ -355,6 +355,11 @@
     return inter / (a.size + b.size - inter);
   }
 
+  // Did the case's own wording carry scam signs? A case judged bad only for its link, a list hit or its file is not a
+  // scam *script*: the same words with a different link are not evidence (undefined = not known, e.g. older records).
+  const wordingSigns = c => (c && c.heuristics && Array.isArray(c.heuristics.hits) ? c.heuristics.hits.length > 0 : undefined);
+  const badScript = m => !!m && (m.source === 'pack' || (BAD.includes(m.verdict) && m.wordingSigns !== false));
+
   // ---------- PII-stripped template record ----------
   function toTemplateRecord(c) {
     if (!c) return null;
@@ -374,6 +379,7 @@
       exactHash: c.exactHash || (raw ? exactHash(raw) : null),
       normHash: c.normHash || sha256Hex(norm),
       strippedText: stripped.slice(0, 4000),
+      wordingSigns: c.wordingSigns !== undefined ? c.wordingSigns : wordingSigns(c),
       source: c.source || 'local',
       packName: c.packName || '',
       packOrg: c.packOrg || '',
@@ -471,6 +477,7 @@
           matchType,
           matchChain,
           diffHint: diffHintFor(qText, matchType),
+          wordingSigns: p.source === 'pack' ? true : p.wordingSigns,
           source: p.source || 'local',
           packName: p.packName || '',
           packOrg: p.packOrg || '',
@@ -485,7 +492,7 @@
 
   // ---------- Plain-language reason for Simple mode (ScamBunker.addReasons) ----------
   function simpleReason(matches) {
-    const same = (matches || []).filter(m => m.sameScript && (m.source === 'pack' || BAD.includes(m.verdict)));
+    const same = (matches || []).filter(m => m.sameScript && badScript(m));
     if (!same.length) return null;
     const top = same[0];
     const weight = (top.matchType === 'exact' || top.matchType === 'normalised') ? 'strong' : 'moderate';
@@ -505,7 +512,7 @@
   function observation(matches) {
     const same = (matches || []).filter(m => m.sameScript); if (!same.length) return null;
     const top = same[0];
-    const bad = same.filter(m => m.source === 'pack' || BAD.includes(m.verdict)).length;
+    const bad = same.filter(badScript).length;
     const pct = Math.round(top.similarity * 100);
     const how = top.matchType === 'exact' ? 'Exact hash match'
       : top.matchType === 'normalised' ? 'Normalised-text match (same script after stripping personal details, links and spelling variants)'
@@ -546,7 +553,7 @@
     const seen = new Set(), entries = [];
     for (const item of items || []) {
       const rec = toTemplateRecord(item);
-      if (!rec || !BAD.includes(rec.verdict)) continue;
+      if (!rec || !BAD.includes(rec.verdict) || rec.wordingSigns === false) continue;
       if (tokens(rec.strippedText).length < MIN_MATCH_TOKENS) continue;
       if (seen.has(rec.normHash)) continue;
       seen.add(rec.normHash);
@@ -699,6 +706,7 @@
       const existing = byId.get(c.id);
       if (existing) {
         if (existing.verdict !== effVerdict) { existing.verdict = effVerdict; changed = true; }
+        if (existing.wordingSigns === undefined && wordingSigns(c) !== undefined) { existing.wordingSigns = wordingSigns(c); changed = true; }
       } else if (c.text) {
         const rec = toTemplateRecord(c);
         if (rec) { byId.set(rec.id, rec); changed = true; }

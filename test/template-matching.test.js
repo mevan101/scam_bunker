@@ -486,4 +486,26 @@ test('a deadline written with / or . after a labeled account is kept whole', () 
   }
 });
 
+test('wording judged bad only for its link is not a scam script; wording with its own signs still is (invented data)', () => {
+  const words = 'Hi! The photos from Saturday are here: https://parcel-fee.example/pay/now';
+  const linkOnly = { id: 'a', at: '2026-03-01T10:00:00Z', verdict: 'Suspicious', text: words, heuristics: H.analyze({ text: 'Hi! The photos from Saturday are here:' }) };
+  assert.strictEqual(linkOnly.heuristics.hits.length, 0, 'fixture: the wording alone matches no pattern');
+  const rec = S.toTemplateRecord(linkOnly);
+  assert.strictEqual(rec.wordingSigns, false);
+  const q = { id: 'b', at: '2026-03-02T10:00:00Z', text: 'Hi! The photos from Saturday are here: https://parcel-fee.example/album' };
+  const m = S.findSimilar(q, [rec]);
+  assert.strictEqual(m.length, 1, 'still listed as the same wording');
+  assert.strictEqual(S.simpleReason(m), null, 'but not offered as a reason');
+  assert.strictEqual(S.observation(m).weight, 'weak');
+  assert.strictEqual(S.exportPack([linkOnly], { name: 'Invented pack' }).entries.length, 0, 'never exported as a scam script');
+  // The same flow with wording that carries its own signs still counts, and older records without the flag keep working.
+  const scamText = 'Your parcel is held at customs. Pay the release fee of 250 Tk within 24 hours or it will be returned: https://parcel-fee.example/pay';
+  const scam = { id: 'c', at: '2026-03-01T10:00:00Z', verdict: 'Likely scam', text: scamText, heuristics: H.analyze({ text: scamText }) };
+  assert(scam.heuristics.hits.length > 0, 'fixture: the scam wording matches patterns');
+  const q2 = { id: 'd', at: '2026-03-02T10:00:00Z', text: scamText.replace('/pay', '/release') };
+  assert(S.simpleReason(S.findSimilar(q2, [S.toTemplateRecord(scam)])), 'wording with its own signs is a script');
+  const legacy = { ...S.toTemplateRecord(linkOnly) }; delete legacy.wordingSigns;
+  assert(S.simpleReason(S.findSimilar(q, [legacy])), 'records saved before the flag behave as before');
+});
+
 process.exit(failed ? 1 : 0);
