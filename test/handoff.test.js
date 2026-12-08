@@ -146,3 +146,9 @@ for (const s of ['Phone:+44 7700 900123', 'Phone:07700900123', 'tel.:01712345678
 assert.strictEqual(X.redactText('Meet at 9:41 or 10:30'), 'Meet at 9:41 or 10:30', 'times kept');
 assert(X.whatIsSent({ forensics: {} }, { photo: true }).includes(X.COPY['handoff.item.photoSent']), 'the dialog says when the photo itself is sent');
 console.log('✓ Phone:/Tel: labelled numbers removed; times kept; photo sending is listed');
+
+// Regression: long prompts (>= URL_LIMIT) open an empty claude.ai/new chat without transferring the prompt,
+// so handoff.js must only call markSent(kase) when short === true (prompt < URL_LIMIT).
+const handoffSrc = read('public/handoff.js');
+assert.match(handoffSrc, /const img = !!kase\?\.forensics, short = p\.length < URL_LIMIT;\s*if \(short\) markSent\(kase\);/, 'long prompts must not mark the case as sent');
+console.log('✓ long handoffs (>= URL_LIMIT) do not falsely mark the case as sent');

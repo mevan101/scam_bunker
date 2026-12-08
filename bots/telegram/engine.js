@@ -38,6 +38,11 @@ function pickLang({ languageCode, text, forwarded }) {
 const DIGITS = /(?<![\d০-৯])[\d০-৯]{4,8}(?![\d০-৯])|(?<![\d০-৯])[\d০-৯]{15,19}(?![\d০-৯])/g;
 const mask = s => String(s || '').replace(DIGITS, m => '•'.repeat(Math.min(m.length, 6)));
 
+// Detect Bangladesh context from the message itself (Bengali script, Banglish, or BD mobile-money services)
+// so Bangladesh report routes are shown even when the user's Telegram interface language is English.
+const BD_MSG = /[\u0980-\u09FF]|\b(?:bkash|bekash|nagad|rocket|upay|mcash|surecash|bdt|taka|dhaka|chittagong|chattogram|sylhet|bangladesh|apnar|tomar|pathan|korun|koren|jitechen|pin\s+din|otp\s+din)\b/i;
+const normUrl = u => String(u || '').trim().toLowerCase().replace(/\/+$/, '');
+
 function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/', defaultCountry = '' } = {}) {
   const E = load(root);
   const T = lang => (lang === 'bn' ? strings.bn : strings.en);
@@ -45,12 +50,25 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
   const text = (lang, key, vars) => strings.fill(T(lang)[key] ?? strings.en[key], { url: appUrl, countries: countries(), ...vars });
   const countryFor = lc => fallbackReporting.countryFor(lc, defaultCountry, E.reporting);
 
-  function routes(lang, country) {
+  function routes(lang, country, seenUrls = new Set()) {
     const L = T(lang), r = country && E.reporting[country];
     const label = x => (lang === 'bn' && strings.bn.route[x]) || x;
-    if (!r) return [text(lang, 'reportAny'), `• ${L.reportGeneric}: https://www.econsumer.gov/`, text(lang, 'reportPick')];
+    if (!r) {
+      const generic = 'https://www.econsumer.gov/';
+      if (seenUrls.has(normUrl(generic))) return [text(lang, 'reportPick')];
+      seenUrls.add(normUrl(generic));
+      return [text(lang, 'reportAny'), `• ${L.reportGeneric}: ${generic}`, text(lang, 'reportPick')];
+    }
+    const links = [];
+    for (const l of (r.links || [])) {
+      if (!/^https:\/\//.test(l.url)) continue;
+      const key = normUrl(l.url);
+      if (seenUrls.has(key)) continue;
+      seenUrls.add(key);
+      links.push(`• ${label(l.label)}: ${l.url}`);
+    }
     return [text(lang, 'reportIn', { country: L.country[country] || r.name }),
-      ...(r.links || []).filter(l => /^https:\/\//.test(l.url)).map(l => `• ${label(l.label)}: ${l.url}`),
+      ...links,
       ...(r.phones || []).map(p => `• ${label(p.label)}: ${p.number}`)];
   }
 
@@ -58,7 +76,6 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
   // nothing about the message is kept.
   function check({ text: input = '', links = [], languageCode = '', forwarded = false } = {}) {
     const lang = pickLang({ languageCode, text: input, forwarded });
-    const country = countryFor(languageCode || (lang === 'bn' ? 'bn' : ''));
     const truncated = input.length > MAX_CHARS;
     const body = truncated ? input.slice(0, MAX_CHARS) : input;
     const hidden = [...new Set(links.filter(u => /^https?:\/\//i.test(u) && !body.includes(u)))].slice(0, 10);
@@ -68,6 +85,7 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
     const bare = !hidden.length && URL_ONLY.test(link) ? link.replace(/^(?!https?:)/i, 'https://') : '';
     const msg = bare ? '' : body, url = hidden[0] || bare;
     const h = E.H.analyze({ text: [msg, ...hidden.slice(1)].join('\n'), url });
+    const country = BD_MSG.test(body) || h.lang === 'bn' || h.lang === 'banglish' ? 'BD' : countryFor(languageCode || (lang === 'bn' ? 'bn' : ''));
     const c = { text: msg, url, heuristics: h, platform: h.platform || '' };
     const v = { verdict: h.verdict, category: h.category, risk: h.score };
     const { vc, reasons, actions } = E.P.withLang(lang, () => ({ vc: E.P.verdictCopy(v, c), reasons: E.P.plainReasons(c), actions: E.P.plainActions(c, v) }));
@@ -77,8 +95,18 @@ function createEngine({ root, appUrl = 'https://mevan101.github.io/scam_bunker/'
     lines.push('', text(lang, 'why'), ...reasons.slice(0, 3).map((r, i) => `${i + 1}. ${r.quote ? `“${mask(r.quote)}”: ` : ''}${r.text}`));
     // "Open the full investigation, or ask Claude" points at the web app's buttons, which a chat doesn't have.
     const acts = actions.filter(a => !/Claude/.test(a.text)); // every step the website lists, so no rule's advice is cut
-    if (acts.length) lines.push('', text(lang, 'todo'), ...acts.map(a => `• ${a.text}${a.href && /^https:\/\//.test(a.href) ? `\n  ${a.label || a.href}: ${a.href}` : ''}`));
-    if (SCAMMY.includes(v.verdict)) lines.push('', ...routes(lang, country));
+    const shownUrls = new Set();
+    const actLines = [];
+    for (const a of acts) {
+      let line = `• ${a.text}`;
+      if (a.href && /^https:\/\//.test(a.href)) {
+        const key = normUrl(a.href);
+        if (!shownUrls.has(key)) { shownUrls.add(key); line += `\n  ${a.label || a.href}: ${a.href}`; }
+      }
+      actLines.push(line);
+    }
+    if (actLines.length) lines.push('', text(lang, 'todo'), ...actLines);
+    if (SCAMMY.includes(v.verdict)) lines.push('', ...routes(lang, country, shownUrls));
     lines.push('', text(lang, 'app'), text(lang, 'footer'));
     let reply = lines.join('\n');
     if (reply.length > MAX_REPLY) reply = reply.slice(0, MAX_REPLY - 1) + '…';

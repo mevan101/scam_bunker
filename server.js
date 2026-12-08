@@ -7,13 +7,14 @@ const http = require('http');
 const net = require('net');
 const fs = require('fs');
 const path = require('path');
-const { guardedRequest } = require('./server/net-guard');
+const { guardedRequest, httpError } = require('./server/net-guard');
 const html$ = require('./server/html-scan');
 const provenance = require('./server/provenance');
 const factcheck = require('./server/factcheck');
 const corroborate = require('./server/corroborate');
 const events = require('./server/events');
 const osint = require('./server/osint');
+const serverAi = require('./server/ai');
 const feeds = require('./server/feeds');
 
 const PORT = process.env.PORT || 4400;
@@ -26,25 +27,29 @@ const LLM_BASE_URL = (process.env.LLM_BASE_URL || '').replace(/\/$/, '');
 const LLM_API_KEY = process.env.LLM_API_KEY || '';
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '');
 
+const isLocalHost = u => { try { return /^(localhost|127\.\d+\.\d+\.\d+|\[::1\]|::1)$/i.test(new URL(u).hostname); } catch { return false; } };
+
 // Resolved at startup by detectProvider()
-const provider = { kind: 'none', label: 'none', leadModel: '', agentModel: '', vision: false };
+const provider = { kind: 'none', label: 'none', leadModel: '', agentModel: '', vision: false, local: false };
 async function detectProvider() {
   if (ANTHROPIC_KEY) {
-    Object.assign(provider, { kind: 'anthropic', label: 'Claude API', vision: true,
+    Object.assign(provider, { kind: 'anthropic', label: 'Claude API', vision: true, local: isLocalHost(ANTHROPIC_URL),
       leadModel: process.env.DEDUCE_LEAD_MODEL || 'claude-opus-5-5', agentModel: process.env.DEDUCE_AGENT_MODEL || 'claude-sonnet-5-5' });
   } else if (LLM_BASE_URL) {
     const m = process.env.LLM_MODEL || process.env.DEDUCE_AGENT_MODEL || '';
-    Object.assign(provider, { kind: 'openai', label: new URL(LLM_BASE_URL).hostname, base: LLM_BASE_URL, key: LLM_API_KEY,
+    const u = new URL(LLM_BASE_URL);
+    const isGateway = u.port === '20128' || /omniroute/i.test(LLM_BASE_URL);
+    Object.assign(provider, { kind: 'openai', label: isGateway ? `OmniRoute (${u.host})` : u.hostname, base: LLM_BASE_URL, key: LLM_API_KEY, local: !isGateway && isLocalHost(LLM_BASE_URL),
       leadModel: process.env.DEDUCE_LEAD_MODEL || m, agentModel: m, vision: process.env.LLM_VISION === '1' });
-  } else if (require('./server/ai').omniroute()) {
-    Object.assign(provider, require('./server/ai').omniroute());
+  } else if (serverAi.omniroute()) {
+    Object.assign(provider, serverAi.omniroute(), { local: false });
   } else {
     try {
       const r = await fetch(`${OLLAMA_URL}/api/tags`, { signal: AbortSignal.timeout(1500) });
       const models = ((await r.json()).models || []).map(x => x.name);
       if (models.length) {
         const pref = process.env.OLLAMA_MODEL || models.find(n => /vision|llava|gemma3|qwen2\.5vl|minicpm-v|llama4/i.test(n)) || models[0];
-        Object.assign(provider, { kind: 'openai', label: `Ollama (${pref})`, base: `${OLLAMA_URL}/v1`, key: 'ollama', local: /^(localhost|127\.\d+\.\d+\.\d+|\[::1\])$/.test(new URL(OLLAMA_URL).hostname),
+        Object.assign(provider, { kind: 'openai', label: `Ollama (${pref})`, base: `${OLLAMA_URL}/v1`, key: 'ollama', local: isLocalHost(OLLAMA_URL),
           leadModel: pref, agentModel: pref, vision: /vision|llava|gemma3|vl|minicpm-v|llama4/i.test(pref) });
       }
     } catch { /* no local Ollama */ }
@@ -58,57 +63,117 @@ const { AGENTS, LEAD_BRIEF, caseFileText: sharedCaseFileText, buildHandoffPrompt
 
 
 // ---------- Helpers ----------
-function send(res, code, body, type = 'application/json') {
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store' });
+function send(res, code, body, type = 'application/json', extraHeaders = {}) {
+  if (res.writableEnded || res.destroyed) return;
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extraHeaders });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 function readBody(req, limit = 12 * 1024 * 1024) {
   return new Promise((resolve, reject) => {
-    let size = 0; const chunks = [];
-    req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('Body too large')); req.destroy(); } else chunks.push(c); });
-    req.on('end', () => { try { resolve(JSON.parse(Buffer.concat(chunks).toString() || '{}')); } catch (e) { reject(e); } });
-    req.on('error', reject);
+    const declared = +req.headers['content-length'];
+    if (Number.isFinite(declared) && declared > limit) {
+      req.resume();
+      return reject(httpError(413, 'Request body is too large.', 'body_too_large'));
+    }
+    let size = 0, settled = false;
+    const chunks = [];
+    const done = (err, val) => { if (settled) return; settled = true; err ? reject(err) : resolve(val); };
+    req.on('data', c => {
+      if (settled) return;
+      size += c.length;
+      if (size > limit) {
+        chunks.length = 0;
+        req.resume();
+        return done(httpError(413, 'Request body is too large.', 'body_too_large'));
+      }
+      chunks.push(c);
+    });
+    req.on('end', () => {
+      if (settled) return;
+      const raw = Buffer.concat(chunks).toString('utf8');
+      if (!raw.trim()) return done(null, {});
+      let parsed;
+      try { parsed = JSON.parse(raw); } catch { return done(httpError(400, 'Request body must be valid JSON.', 'invalid_json')); }
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return done(httpError(400, 'Request body must be a JSON object.', 'invalid_body'));
+      }
+      done(null, parsed);
+    });
+    req.on('error', e => done(httpError(400, 'Could not read request body.', 'body_error')));
   });
 }
 
+function reqSignal(req, res) {
+  const ac = new AbortController();
+  res.on('close', () => { if (!res.writableEnded) ac.abort(); });
+  return ac.signal;
+}
+
+function combinedSignal(timeoutMs, signal) {
+  const ts = AbortSignal.timeout(timeoutMs);
+  return signal && typeof AbortSignal.any === 'function' ? AbortSignal.any([ts, signal]) : ts;
+}
+
+async function readAiJson(r, signal) {
+  try { return await r.json(); } catch (err) {
+    if (err?.name === 'TimeoutError' || err?.name === 'AbortError' || signal?.aborted || /timeout|abort/i.test(err?.cause?.code || err?.code || '')) {
+      throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
+    }
+    return {};
+  }
+}
+
 // One call shape for every provider. content: [{type:'text',text}|{type:'image',dataUrl}]
-async function llm({ lead = false, system, content, maxTokens = 1800 }) {
+async function llm({ lead = false, system, content, maxTokens = 1800, timeoutMs, signal }) {
+  const ms = timeoutMs || serverAi.AGENT_TIMEOUT_MS();
   const model = lead ? provider.leadModel : provider.agentModel;
-  if (provider.kind === 'anthropic') return claude({ model, system, maxTokens, content: content.map(c => {
+  if (provider.kind === 'anthropic') return claude({ model, system, maxTokens, timeoutMs: ms, signal, content: content.map(c => {
     if (c.type !== 'image') return c;
     const m = /^data:(image\/[a-z+]+);base64,(.*)$/.exec(c.dataUrl);
     return { type: 'image', source: { type: 'base64', media_type: m[1], data: m[2] } };
   }) });
-  if (provider.kind !== 'openai') throw new Error('No AI provider configured');
+  if (provider.kind !== 'openai') throw httpError(400, 'No AI provider configured', 'no_provider');
   const call = async (withImages) => {
     const parts = content.filter(c => withImages || c.type !== 'image').map(c => c.type === 'image' ? { type: 'image_url', image_url: { url: c.dataUrl } } : { type: 'text', text: c.text });
-    const r = await fetch(`${provider.base}/chat/completions`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json', ...(provider.key ? { Authorization: `Bearer ${provider.key}` } : {}) },
-      body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: parts.length === 1 ? parts[0].text : parts }] }),
-      signal: AbortSignal.timeout(300000), redirect: 'error', // never follow a gateway's redirect to another address
-    });
-    const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(j?.error?.message || j?.error || `${provider.label} ${r.status}`);
+    let r;
+    try {
+      r = await fetch(`${provider.base}/chat/completions`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', ...(provider.key ? { Authorization: `Bearer ${provider.key}` } : {}) },
+        body: JSON.stringify({ model, max_tokens: maxTokens, temperature: 0.2, messages: [{ role: 'system', content: system }, { role: 'user', content: parts.length === 1 ? parts[0].text : parts }] }),
+        signal: combinedSignal(ms, signal), redirect: 'error', // never follow a gateway's redirect to another address
+      });
+    } catch (err) {
+      throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
+    }
+    const j = await readAiJson(r, signal);
+    if (!r.ok) throw serverAi.plainAiError({ status: r.status, label: provider.label, local: provider.local });
     return j.choices?.[0]?.message?.content || '';
   };
   const hasImage = content.some(c => c.type === 'image');
-  if (hasImage && provider.vision) { try { return await call(true); } catch { /* model can't see images: fall back to text */ } }
+  if (hasImage && provider.vision) { try { return await call(true); } catch (e) { if (e?.code === 'ai_timeout' || e?.code === 'ai_cancelled') throw e; /* model can't see images: fall back to text */ } }
   return call(false);
 }
 
-async function claude({ model, system, content, maxTokens = 1800 }) {
-  const r = await fetch(ANTHROPIC_URL, {
-    method: 'POST',
-    headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
-    body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content }] }),
-  });
-  const j = await r.json();
-  if (!r.ok) throw new Error(j?.error?.message || `Anthropic API ${r.status}`);
+async function claude({ model, system, content, maxTokens = 1800, timeoutMs, signal }) {
+  const ms = timeoutMs || serverAi.AGENT_TIMEOUT_MS();
+  let r;
+  try {
+    r = await fetch(ANTHROPIC_URL, {
+      method: 'POST',
+      headers: { 'x-api-key': ANTHROPIC_KEY, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({ model, max_tokens: maxTokens, system, messages: [{ role: 'user', content }] }),
+      signal: combinedSignal(ms, signal),
+    });
+  } catch (err) {
+    throw serverAi.plainAiError({ err, label: provider.label, local: provider.local });
+  }
+  const j = await readAiJson(r, signal);
+  if (!r.ok) throw serverAi.plainAiError({ status: r.status, label: provider.label, local: provider.local });
   return (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('\n');
 }
 
 const caseFileText = (c) => sharedCaseFileText(c, factcheck.caseFileSections);
-const ai = require('./server/ai').create({ llm: (o) => llm(o), provider: () => provider });
+const ai = serverAi.create({ llm: (o) => llm(o), provider: () => provider });
 
 // ---------- Routes ----------
 async function handleAgent(req, res) {
@@ -121,7 +186,7 @@ async function handleAgent(req, res) {
     if (/^data:image\/[a-z+]+;base64,/.test(body.case.imageData)) content.push({ type: 'image', dataUrl: body.case.imageData });
   }
   content.push({ type: 'text', text: `CASE FILE\n\n${caseFileText(body.case || {})}\n\nWrite your specialist report: findings with evidence, confidence per finding, and open questions. Under 400 words. Plain text, short headed sections.` });
-  const text = await llm({ system: agent.brief, content, maxTokens: 1400 });
+  const text = await llm({ system: agent.brief, content, maxTokens: 1400, timeoutMs: serverAi.AGENT_TIMEOUT_MS(), signal: reqSignal(req, res) });
   send(res, 200, { agent: body.agent, name: agent.name, report: text });
 }
 
@@ -130,7 +195,7 @@ async function handleLead(req, res) {
   const body = await readBody(req);
   const reports = (body.reports || []).map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n');
   const raw = await llm({
-    lead: true, system: LEAD_BRIEF, maxTokens: 2500,
+    lead: true, system: LEAD_BRIEF, maxTokens: 2500, timeoutMs: serverAi.AGENT_TIMEOUT_MS(), signal: reqSignal(req, res),
     content: [{ type: 'text', text: `CASE FILE\n\n${caseFileText(body.case || {})}\n\nSPECIALIST REPORTS\n\n${reports}` }],
   });
   let parsed = null;
@@ -237,7 +302,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'POST' && u.pathname === '/api/prompt') return await handlePrompt(req, res);
     if (req.method === 'POST' && u.pathname === '/api/fetch') return await handleFetch(req, res);
     if (req.method === 'POST' && u.pathname === '/api/search') return await handleSearch(req, res);
-    if (req.method === 'POST' && ai.routes[u.pathname]) return send(res, 200, await ai.routes[u.pathname](await readBody(req, 256 * 1024)));
+    if (req.method === 'POST' && ai.routes[u.pathname]) return send(res, 200, await ai.routes[u.pathname](await readBody(req, 256 * 1024), { signal: reqSignal(req, res) }));
     if (req.method === 'POST' && osint.routes[u.pathname]) return await osint.routes[u.pathname](await readBody(req, 64 * 1024), res, send);
     if (req.method === 'POST' && factcheck.routes[u.pathname]) return send(res, 200, await factcheck.routes[u.pathname](await readBody(req)));
     if (req.method === 'POST' && u.pathname === '/api/events/extract') return send(res, 200, await events.extractFromUrl((await readBody(req)).url));
@@ -253,7 +318,13 @@ const server = http.createServer(async (req, res) => {
       res.end(DEV && type.startsWith('text/html') ? data.toString().replace('</body>', DEV_SNIPPET + '</body>') : data);
     });
   } catch (e) {
-    send(res, e.status || 502, { error: e.cause?.code ? `${e.message} (${e.cause.code})` : e.message, ...(e.code && typeof e.code === 'string' && e.status ? { code: e.code } : {}), ...(e.contentType ? { contentType: e.contentType } : {}) });
+    if (res.writableEnded || res.destroyed) return;
+    if (e.status) {
+      const extra = e.status === 413 ? { Connection: 'close' } : {};
+      return send(res, e.status, { error: e.message, ...(e.code && typeof e.code === 'string' ? { code: e.code } : {}), ...(e.contentType ? { contentType: e.contentType } : {}) }, 'application/json', extra);
+    }
+    console.error('Server error:', e.message);
+    send(res, 502, { error: 'Something went wrong while handling that request. Please try again.' });
   }
 });
 

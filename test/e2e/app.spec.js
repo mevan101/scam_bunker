@@ -298,7 +298,9 @@ test.describe('simple mode', () => {
     await expect(page.locator('#s-verdict-h')).toHaveText('We found a warning sign, but not enough to call it a scam');
   });
   test('handoff: consent first, then the footer says it was sent', async ({ page, context }) => {
-    await runSample(page, 'job');
+    // Use a short message so the prompt stays under URL_LIMIT (7000) and actually transfers via ?q=.
+    await page.fill('#s-text', 'Your parcel is on hold. Pay the 1.99 redelivery fee.');
+    await completeCase(page, () => page.locator('#simple form [type=submit]').click());
     const foot = page.locator('.s-foot .s-quiet');
     await expect(foot).toContainText('Nothing was uploaded');
     let opened = 0; context.on('page', p => { opened++; p.close().catch(() => {}); });
@@ -310,6 +312,21 @@ test.describe('simple mode', () => {
     await expect.poll(() => opened).toBe(1);
     await expect(foot).toContainText('You sent this case to claude.ai.');
     await expect(foot).not.toContainText('Nothing was uploaded');
+  });
+  test('handoff: long prompt (>= URL_LIMIT) copies without falsely saying it was sent', async ({ page, context }) => {
+    await page.fill('#s-text', 'Urgent verify your bank account now. ' + 'detail '.repeat(600));
+    await completeCase(page, () => page.locator('#simple form [type=submit]').click());
+    const foot = page.locator('.s-foot .s-quiet');
+    await expect(foot).toContainText('Nothing was uploaded');
+    let openedUrl = ''; context.on('page', p => { openedUrl = p.url(); p.close().catch(() => {}); });
+    await page.getByRole('button', { name: 'Get an AI second opinion (opens claude.ai)' }).click();
+    const dlg = page.getByRole('dialog', { name: /claude\.ai/ });
+    await expect(dlg).toBeVisible();
+    await dlg.getByRole('button', { name: 'Send' }).click();
+    await expect.poll(() => openedUrl).toContain('claude.ai/new');
+    expect(openedUrl).not.toContain('?q=');
+    await expect(foot).toContainText('Nothing was uploaded');
+    await expect(foot).not.toContainText('You sent this case to claude.ai.');
   });
   for (const theme of ['light', 'dark']) {
     test(`handoff dialog: axe-core zero violations, ${theme} theme`, async ({ page }) => {
