@@ -485,6 +485,12 @@
     return auto;
   }
 
+  // The file's own dating, in the same shape app.js gives a fresh local verdict.
+  function fileDating(c) {
+    const f = c.forensics; if (!f) return null;
+    return { earliest: f.earliest ? String(f.earliest.when).replace('T', ' ') : null, basis: f.earliest ? `${f.earliest.src} (${String(f.earliest.what).toLowerCase()})` : 'No embedded timestamps survived. Run a reverse image search and sort by oldest to date it.' };
+  }
+
   // Recompute the verdict, store it on the case, feed it into the main report, re-render.
   // keepDating: the verdict already has its own image dating (the agent team's); leave it and the file's dating alone.
   function finish(c, partial, keepDating) {
@@ -501,9 +507,10 @@
       v.observations = (v.observations || []).filter(o => !o.provenance);
       p.verdict.contradictions.filter(x => x.weight !== 'weak').forEach(x => v.observations.unshift({ fact: 'Image provenance trace', inference: x.text, weight: x.weight, provenance: true }));
       const e = p.verdict.earliest;
-      if (v.image_dating && !p.fileDating && !keepDating) p.fileDating = { ...v.image_dating }; // what the file alone said, before the trace
-      const fd = p.fileDating;
-      if (fd && !keepDating) v.image_dating = e && (!fd.earliest || e.date.slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
+      // What the file alone says (its own timestamps), rebuilt from the forensics every time: never another verdict's
+      // dating, which may be the agent team's free-text date and would leak into later local re-runs.
+      const fd = fileDating(c);
+      if (fd && !keepDating) v.image_dating = e && (!fd.earliest || String(e.date).slice(0, 10) < fd.earliest.slice(0, 10)) ? { ...fd, earliest: fmtDate(e.date), basis: `Earliest evidence of existence from the provenance trace: ${e.source} (${e.item}), trust ${e.trust}` } : { ...fd };
       SB.renderAll();
       persist(c);
       document.dispatchEvent(new CustomEvent('sb:provenance', { detail: c }));
