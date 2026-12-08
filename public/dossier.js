@@ -2,7 +2,7 @@
 // Entity resolution: union-find over cases and subjects that share any identifying indicator key.
 (function () {
   // Indicator types that identify an actor. Anything else (hashtags, amounts, platforms) is too weak to link cases.
-  const STRONG_TYPES = ['wallet', 'handle', 'phone', 'email', 'domain', 'image', 'camera'];
+  const STRONG_TYPES = ['wallet', 'handle', 'phone', 'email', 'domain', 'page', 'image', 'camera'];
   const BAD_VERDICTS = ['Scam', 'Likely scam'];
   const SUSPECT_VERDICTS = ['Scam', 'Likely scam', 'Suspicious', 'Coordinated / inauthentic'];
   const WALLET_RE = { Bitcoin: /^(bc1[a-z0-9]{25,87}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})$/, 'Ethereum/EVM': /^0x[a-fA-F0-9]{40}$/, 'Tron (USDT-TRC20)': /^T[1-9A-HJ-NP-Za-km-z]{33}$/ };
