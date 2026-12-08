@@ -13,6 +13,8 @@ jobs:
         with: { node-version: 22 }
       # Dev-only tooling, pinned in test/e2e/package-lock.json. The app itself stays zero-dependency.
       - run: npm ci
+      # apt mirror downloads can stall (fb1df05: fonts fetch timed out); let apt itself retry slow or reset fetches.
+      - run: printf 'Acquire::Retries "5";\nAcquire::http::Timeout "30";\nAcquire::https::Timeout "30";\n' | sudo tee /etc/apt/apt.conf.d/80-retries
       - run: npx playwright@1.65.1 install --with-deps chromium
       - run: npx playwright test
       - if: ${{ !cancelled() }}
