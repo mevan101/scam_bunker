@@ -114,18 +114,20 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
     assert.match(await deep.res.text(), /index\.html$/);
   });
 
-  await test('HTML is network-first (and refreshes the cache); assets are stale-while-revalidate', async () => {
+  await test('HTML and assets are network-first (and refresh the cache), so a deploy never mixes old JS with new HTML', async () => {
     const sw = swScope(builtSw);
     await sw.fire('install');
+    assert.ok(sw.self.skipped, 'a new worker takes over at once instead of waiting for every tab to close');
     const nav = await sw.fire('fetch', { request: sw.req('/scam_bunker/index.html', { mode: 'navigate' }) });
     assert.match(await nav.res.text(), /^network /);
     assert.match(await sw.store.get('https://example.test/scam_bunker/index.html').clone().text(), /^network /);
     const js = await sw.fire('fetch', { request: sw.req('/scam_bunker/app.js') });
-    assert.match(await js.res.text(), /^cached /, 'served from cache first');
-    assert.ok(sw.net.some(u => u.endsWith('/scam_bunker/app.js')), 'revalidated in the background');
-    assert.match(await sw.store.get('https://example.test/scam_bunker/app.js').clone().text(), /^network /, 'cache updated for next time');
-    const miss = await sw.fire('fetch', { request: sw.req('/scam_bunker/icons/new.png') });
-    assert.match(await miss.res.text(), /^network /, 'cache miss goes to network');
+    assert.match(await js.res.text(), /^network /, 'online: the current deploy, not the cached copy');
+    assert.match(await sw.store.get('https://example.test/scam_bunker/app.js').clone().text(), /^network /, 'cache updated for offline use');
+    const off = swScope(builtSw, { online: false });
+    await off.fire('install');
+    const offJs = await off.fire('fetch', { request: off.req('/scam_bunker/app.js') });
+    assert.match(await offJs.res.text(), /^cached /, 'offline: falls back to the cache');
   });
 
   await test('activate deletes only old scam-bunker caches; SKIP_WAITING message activates the waiting worker', async () => {

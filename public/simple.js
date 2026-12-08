@@ -177,6 +177,9 @@
     const srv = SB.server(), agents = esc(srv.ai ? t('foot.agents', { provider: srv.provider || 'on' }) : t('foot.askClaude'));
     const intakeNote = c.intake && c.intake.adapter !== 'example' ? [esc(t('foot.checkedAs', { what: intakeLabel({ id: c.intake.adapter, label: c.intake.label }) })), ...(c.intake.notes || []).map(esc)].join(' ') : '';
     const n = BAR_N[vc.riskWord];
+    // A re-render (the full analysis arriving, a module adding reasons) must not drop keyboard or screen-reader focus.
+    const FOC = 'a[href],button,textarea,input,select,[tabindex]', prev = document.activeElement;
+    const had = prev && prev !== document.body && result.contains(prev) ? { id: prev.id, i: [...result.querySelectorAll(FOC)].indexOf(prev) } : null;
     result.hidden = false;
     const ev = evidenceHtml(c, reasons), MAX_ACTS = 4;
     result.innerHTML = `
@@ -232,6 +235,10 @@
         <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>
       </div>`;
+    if (had && !reveal) {
+      const el = (had.id && document.getElementById(had.id)) || [...result.querySelectorAll(FOC)][had.i] || $('#s-verdict-h');
+      if (el) el.focus({ preventScroll: true });
+    }
     if (reveal) {
       const h = $('#s-verdict-h');
       result.scrollIntoView({ behavior: reduced.matches ? 'auto' : 'smooth', block: 'start' });

@@ -496,7 +496,7 @@
         const bmp = await bitmapOf(file);
         const small = canvasOf(bmp, 360), px = pixelFeatures(small.getContext('2d').getImageData(0, 0, small.width, small.height));
         r.screenshot = screenshotScore({ width: bmp.width || bmp.naturalWidth, height: bmp.height || bmp.naturalHeight, format: formatOf(u8), name: file.name, pixels: px, ...exifCamera(u8) });
-        try { const q = await decodeQr(bmp); r.qr = q.values; r.qrBoxes = q.boxes; } catch (e) { r.qrFailed = true; r.notes.push(NO_QR); console.debug('intake-media: QR decoding failed', e); }
+        try { const q = await decodeQr(bmp); r.qr = q.values; r.qrBoxes = q.boxes; } catch (e) { r.qrFailed = true; r.notes.push(NO_QR_LOAD); console.debug('intake-media: QR decoding failed', e); }
         if (r.screenshot.isScreenshot || r.qr.length) readable.add(keyOf(file));
         r.qr.forEach(q => { const a = analyzeQr(q, { context: (opts.text || '') }); r.notes.push(a.reasons[a.reasons.length - 1].text); });
         // An image that is almost all QR code (a saved code, a cropped photo of one) has no message text to read.
@@ -508,7 +508,7 @@
             r.notes.unshift(r.ocr.text ? `Read ${wordCount(r.ocr.text)} words from the screenshot on this device (English + Bangla).${BANGLA.test(r.ocr.text) ? ' ' + BANGLA_CAVEAT : ''}` : NO_TEXT);
           } catch (e) {
             if (e.name === 'AbortError' || ctrl.signal.aborted) { r.cancelled = true; r.notes.unshift('Reading the text was cancelled. You can paste the text from the screenshot instead.'); }
-            else { r.ocrFailed = true; r.notes.unshift(NO_TEXT); console.debug('intake-media: OCR failed', e); }
+            else { r.ocrFailed = true; r.notes.unshift(NO_TEXT_LOAD); console.debug('intake-media: OCR failed', e); }
           }
         }
         if (bmp.close) bmp.close();
@@ -523,16 +523,25 @@
     results.set(file, p); active = { file, ctrl, p };
     return p;
   }
+  // Nothing in the picture was read: no text, no QR payload, and a reader failed (or a screenshot came back empty).
+  // A camera photo of a QR code counts too: it is not a screenshot, but its code went unchecked.
+  const unreadPicture = r => !(r.ocr && r.ocr.text) && !r.qr.length
+    && !!(r.ocrFailed || r.qrFailed || (r.screenshot && r.screenshot.isScreenshot && r.ocr));
   const NO_TEXT = 'We couldn’t read the text in this picture. Paste the text instead.';
   const NO_QR = 'This browser can’t read QR codes yet. Type or paste the link under the code.';
+  // The reader itself failed (usually it could not be downloaded): say so, rather than blaming the picture or the browser.
+  const NO_TEXT_LOAD = 'We couldn’t load the text reader (check your internet connection), so the text in this picture was not checked. Paste the text instead.';
+  const NO_QR_LOAD = 'We couldn’t load the QR code reader (check your internet connection), so a QR code in this picture would not have been checked. Paste the link under the code instead.';
+  const UNREAD_HEADLINE = 'We couldn’t read this picture, so we can’t tell yet. Paste the text or link from it and check again.';
   const wordCount = t => (t.match(/[\p{L}\p{N}]+/gu) || []).length;
   function summaryLine(r) {
     const bits = [];
     if (r.qr.length) bits.push(r.qr.length > 1 ? `Found ${r.qr.length} QR codes.` : 'Found a QR code.');
     if (r.ocr && r.ocr.text) bits.push(`Read ${wordCount(r.ocr.text)} words from the screenshot.`);
     else if (r.cancelled) bits.push('Reading the text was cancelled.');
-    else if (r.ocrFailed || (r.ocr && !r.ocr.text)) bits.push(NO_TEXT);
-    if (r.qrFailed) bits.push(NO_QR);
+    else if (r.ocrFailed) bits.push(NO_TEXT_LOAD);
+    else if (r.ocr && !r.ocr.text) bits.push(NO_TEXT);
+    if (r.qrFailed) bits.push(NO_QR_LOAD);
     if (!bits.length) return '';
     return bits.join(' ') + ' Checked on this device only.';
   }
@@ -633,6 +642,11 @@
             if (v.deduction) v.deduction = v.headline;
           }
         }
+        // Nothing in a screenshot could be read and the person typed nothing: a calm verdict would be a guess.
+        if (unreadPicture(r) && !(c.text || '').trim() && ['Likely legitimate', 'No strong red flags'].includes(v.verdict)) {
+          v.verdict = 'Insufficient evidence'; v.category = 'Picture could not be read'; v.headline = UNREAD_HEADLINE; v.advice = UNREAD_HEADLINE;
+          if (v.deduction) v.deduction = UNREAD_HEADLINE;
+        }
         if (q) {
           const low = CALM.concat('Suspicious', 'Edited image'), calm = CALM.includes(v.verdict);
           if (q.quishing === 'strong') { v.risk = Math.max(+v.risk || 0, 62); if (low.includes(v.verdict)) { v.verdict = 'Likely scam'; v.category = 'QR code phishing (quishing)'; v.headline = 'The QR code leads somewhere it should not. Do not scan it, log in or pay through it.'; } }
@@ -709,7 +723,8 @@
     if (r.via === 'adapter' ? r.consumed : !(c.imagePreview && c.imagePreview === r.previewSrc)) return;
     // Check again replaces this case, even when the corrected text was cleared and there is nothing to add.
     r.case = c;
-    if (!(r.qr.length || (r.ocr && r.ocr.text))) return;
+    // A screenshot whose reader failed still has to change the answer: nothing in it was checked.
+    if (!(r.qr.length || (r.ocr && r.ocr.text) || unreadPicture(r))) return;
     r.consumed = true;
     try { applyToCase(c, r); } catch (err) { console.debug('intake-media: could not add reasons', err); }
   });
