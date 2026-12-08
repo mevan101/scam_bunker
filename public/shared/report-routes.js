@@ -104,12 +104,18 @@
   // No \b: amounts are often glued to the coin ("50USDT") and "cryptocurrency" must count too. য় may be precomposed
   // (U+09DF) or য + nukta. bKash calls its transaction ID "Trx", so TRX has its own rule below.
   const CRYPTO = /crypto|bitcoin|usdt|tether|ethereum|binance|bybit|okx|trc-?20|erc-?20|bep-?20|seed phrase|wallet address|ক্রিপ্টো|বিটক(?:য়|য়)েন|ইউএসডিটি|(?:^|[^a-z])(?:btc|eth)(?![a-z])|\btron\b/i;
-  // TRX after a non-taka amount, even across a line or after a colon, unless it labels a transaction ID ("Trx ID: #9AB12CD", "Trx: _9AB12CD_"; a bare "- Ref123456" is not a label). An ID has a
-  // letter right before a digit, so "100USD", "no risk" and "#1 offer" do not count as one.
-  const TRX = /\d\s*:?\s*trx(?![a-z])(?!\s*(?:id\b|no\b|#|:)[\s:#.\-]*(?:(?:id|no)\b[\s:#.\-]*)?[_*`]*(?=[a-z0-9]*[a-z]\d)[a-z0-9]{6,}(?![a-z0-9]))/gi;
-  const TAKA_BEFORE = /(?:\btk|৳|\bbdt|\btaka)\.?[^\S\r\n\v\f\u0085\u2028\u2029]*[\d,.]*$/i;
+  // TRX right after an amount is the coin, unless a transaction ID follows ("Trx ID: #9AB12CD", "Trx - 9AB12CD", "Trx_9AB12CD")
+  // or the amount is in taka ("Tk 500 Trx status"). A bKash ID is an upper-case code with a letter right before a digit,
+  // checked case-sensitively, so "100USD", "Ref123456", "no risk" and "#1 offer" are not IDs.
+  const TRX = /\d\s*:?\s*trx(?![a-z])/gi;
+  const TRX_ID_AFTER = /^[\s:#.\-_*`]*(?:(?:[iI][dD]|[nN][oO])\.?[\s:#.\-_*`]*)?(?=[A-Z0-9]*[A-Z]\d)[A-Z0-9]{6,12}(?![A-Za-z0-9])/;
+  // "Tk 500" before the amount, but not the "Tk" that closes an earlier amount ("500 Tk 100 TRX" is a coin amount).
+  const TAKA_BEFORE = /(?<!\d[^\S\r\n\v\f\u0085\u2028\u2029]*)(?:\btk|৳|\bbdt|\btaka)\.?[^\S\r\n\v\f\u0085\u2028\u2029]*[\d,.]*$/i;
   function trxCoin(t) {
-    for (const m of t.matchAll(TRX)) if (!TAKA_BEFORE.test(t.slice(Math.max(0, m.index - 24), m.index + 1))) return true;
+    for (const m of t.matchAll(TRX)) {
+      if (TRX_ID_AFTER.test(t.slice(m.index + m[0].length, m.index + m[0].length + 40))) continue;
+      if (!TAKA_BEFORE.test(t.slice(Math.max(0, m.index - 24), m.index + 1))) return true;
+    }
     return false;
   }
   const caseText = c => [c && c.text, c && c.url].filter(Boolean).join('\n');
