@@ -17,6 +17,17 @@ const test = (name, fn) => tests.push([name, fn]);
 
 // ---------- Entity resolution ----------
 const ind = (type, v, label) => ({ type, key: `${type}:${v}`, label: label || v });
+test('cases that share only an exact page on a shared host are one cluster; another page on that host is not', () => {
+  const cases = [
+    { id: 'a', at: '2026-01-01T00:00:00Z', verdict: 'Scam', risk: 80, indicators: [ind('page', 'dropbox.com/s/invented1/pay.html')] },
+    { id: 'b', at: '2026-02-01T00:00:00Z', verdict: 'Suspicious', risk: 40, indicators: [ind('page', 'dropbox.com/s/invented1/pay.html')] },
+    { id: 'c', at: '2026-03-01T00:00:00Z', verdict: 'Suspicious', risk: 40, indicators: [ind('page', 'dropbox.com/s/invented2/other.html')] },
+  ];
+  const cl = D.buildClusters(cases, []);
+  assert.strictEqual(cl.length, 1);
+  assert.deepStrictEqual(cl[0].cases.map(c => c.id), ['a', 'b']);
+});
+
 test('union-find merges cases that share any strong indicator, transitively', () => {
   const cases = [
     { id: 'a', at: '2026-01-01T00:00:00Z', verdict: 'Scam', risk: 80, platform: 'Instagram', indicators: [ind('wallet', 'TJYeasTPa6gpEEfYqCP9sMBc7NJqKPDJvT'), ind('handle', 'mentor_amy')] },

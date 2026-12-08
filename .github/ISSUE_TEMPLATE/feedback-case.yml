@@ -1,0 +1,59 @@
+name: Feedback case ("Was this right?")
+description: Tell the team a result was wrong, so it can be added to the benchmark (test/bench). Issues are public.
+title: "Feedback: "
+labels: ["feedback", "benchmark"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Do not paste real names, numbers or messages. Describe it in your own words or use made-up details.**
+
+        Scam Bunker never sends this for you. The fields below were filled in by the app with only your answer, the result, the rule IDs and the app version. Issues on GitHub are public.
+  - type: input
+    id: answer
+    attributes:
+      label: Your answer
+      description: What you chose under "Was this right?"
+      placeholder: No, it was safe
+    validations:
+      required: true
+  - type: input
+    id: verdict
+    attributes:
+      label: What Scam Bunker said
+      placeholder: Suspicious
+    validations:
+      required: true
+  - type: input
+    id: rule_ids
+    attributes:
+      label: Rule IDs
+      description: The checks that fired (no message text).
+      placeholder: urgency-deadline, otp-share
+  - type: input
+    id: app_version
+    attributes:
+      label: App version
+      placeholder: 0.1.0
+  - type: textarea
+    id: description
+    attributes:
+      label: What it was, in your own words
+      description: For example "a delivery text from my real courier with a tracking link". No real names, numbers, links or screenshots of private messages.
+  - type: textarea
+    id: case_json
+    attributes:
+      label: Optional - the file from "Help improve Scam Bunker"
+      description: Paste the JSON only if you checked it first. Personal details are replaced with placeholders such as [PHONE] and [NAME], but read it again and remove anything we missed.
+      render: json
+  - type: markdown
+    attributes:
+      value: |
+        **For maintainers:** add `benchmark.item` to the file named in `benchmark.corpus` (`test/bench/corpus/scams.js` or `benign.js`) under the right category, re-check that it holds no real personal data, then run the benchmark.
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: This contains no real names, phone numbers, emails, account numbers, wallet addresses or private messages.
+          required: true

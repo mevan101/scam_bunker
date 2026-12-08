@@ -14,7 +14,7 @@
 //   --worst N                                    false positives / negatives listed per kind (default 20)
 const fs = require('fs'), path = require('path');
 const { loadCorpora, CACHE } = require('./datasets.js');
-const { evaluate, genuine } = require('./metrics.js');
+const { evaluate, genuine, confusion, breakdown } = require('./metrics.js');
 const { resolve } = require('./detectors.js');
 
 function args(argv) {
@@ -45,16 +45,19 @@ async function runDetector(detector, corpora) {
     const p = [];
     for (const it of items) {
       const r = await detector.predict(it);
-      p.push({ id: it.id, source: it.source, label: it.label, category: it.category, lang: it.lang, script: it.script, genuine: !!it.genuine, text: it.text, url: it.url, public: !!it.public,
+      p.push({ id: it.id, source: it.source, split: it.split, label: it.label, category: it.category, lang: it.lang, script: it.script, genuine: !!it.genuine, text: it.text, url: it.url, public: !!it.public,
         score: r.score, flagged: !!r.flagged, strong: r.strong, verdict: r.verdict, predictedCategory: r.category, reasons: r.reasons || [] });
     }
     preds[name] = p; results[name] = evaluate(p);
+    // External corpora: DEV (rules may be tuned on it) and TEST (never inspected; the headline number) reported apart.
+    if (p.some(x => x.public)) for (const half of ['dev', 'test']) { const h = p.filter(x => x.split === half); results[name][half] = { overall: confusion(h), strong: confusion(h.map(x => ({ ...x, flagged: x.strong ?? x.flagged }))), genuine: genuine(h), byLanguage: breakdown(h, x => x.lang) }; }
   }
   return { results, preds };
 }
 
+// Only DEV rows of public corpora are ever listed: TEST misses must not be read while writing rules.
 function worst(preds, n, { withPublicText = false } = {}) {
-  const all = Object.values(preds).flat();
+  preds = Object.fromEntries(Object.entries(preds).map(([k, v]) => [k, v.filter(p => !p.public || p.split !== 'test')]));
   const row = p => ({ id: p.id, category: p.category, lang: p.lang, score: +p.score.toFixed(2), verdict: p.verdict, predictedCategory: p.predictedCategory, reasons: p.reasons,
     excerpt: p.public && !withPublicText ? null : excerpt(p) });
   const byId = (a, b) => a.id < b.id ? -1 : 1;
@@ -95,7 +98,22 @@ function markdown(report, baseline) {
     '"Flagged" = any warning (for the rule engine: every verdict except "No strong red flags"); "strong" = Likely scam / Scam. ' +
     'Only the committed invented corpora are a CI gate; external datasets are report-only. Text from public datasets is never written here (real people\'s messages).', '');
   if (Object.keys(report.skipped).length) L.push(`Skipped corpora: ${Object.entries(report.skipped).map(([k, v]) => `${k} (${v})`).join('; ')}.`, '');
-  L.push('## Overall', '', '| Corpus | Gate | Items (pos / neg) | Precision | Recall | F1 | Benign FPR | Strong: precision / recall / FPR | ECE | Brier |', '|---|---|---|---|---|---|---|---|---|---|');
+  const split = Object.entries(corpora).filter(([, r]) => r.test);
+  if (split.length) {
+    const cell = c => `${c.n} (${c.positives} / ${c.negatives}) | ${pct(c.precision)} | ${pct(c.recall)} | ${pct(c.fpr)}`;
+    L.push('## Headline: TEST half of each external corpus', '', 'Every external corpus is split 50/50 by a hash of the normalised text (DATASETS.md "DEV / TEST split"). Rules are written and tuned on DEV only; TEST rows are never inspected, so **TEST is the number to quote**.', '',
+      '| Corpus | TEST items (pos / neg) | TEST precision | TEST recall | TEST benign FPR | DEV items (pos / neg) | DEV precision | DEV recall | DEV benign FPR |', '|---|---|---|---|---|---|---|---|---|');
+    for (const [name, r] of split) L.push(`| ${name} | ${cell(r.test.overall)} | ${cell(r.dev.overall)} |`);
+    L.push('', '### TEST / DEV per language', '', '| Corpus | Language | TEST pos / neg | TEST precision | TEST recall | DEV pos / neg | DEV precision | DEV recall |', '|---|---|---|---|---|---|---|---|');
+    for (const [name, r] of split) for (const lang of [...new Set([...Object.keys(r.test.byLanguage), ...Object.keys(r.dev.byLanguage)])].sort()) {
+      const t = r.test.byLanguage[lang], d = r.dev.byLanguage[lang], c = x => x ? `${x.positives} / ${x.negatives} | ${pct(x.precision)} | ${pct(x.recall)}` : '– | – | –';
+      L.push(`| ${name} | ${lang} | ${c(t)} | ${c(d)} |`);
+    }
+    const gt = split.map(([, r]) => r.test.genuine).filter(Boolean);
+    if (gt.length) L.push('', `Genuine notifications in TEST halves: ${gt.reduce((a, g) => a + g.falseAlarms, 0)} / ${gt.reduce((a, g) => a + g.n, 0)} false alarms.`);
+    L.push('');
+  }
+  L.push('## Overall (all rows: DEV + TEST)', '', '| Corpus | Gate | Items (pos / neg) | Precision | Recall | F1 | Benign FPR | Strong: precision / recall / FPR | ECE | Brier |', '|---|---|---|---|---|---|---|---|---|---|');
   for (const [name, r] of Object.entries(corpora)) { const o = r.overall, s = r.strong; L.push(`| ${name} | ${meta[name]?.committed ? 'CI gate' : 'report'} | ${o.n} (${o.positives} / ${o.negatives}) | ${pct(o.precision)}${delta(name, 'precision')} | ${pct(o.recall)}${delta(name, 'recall')} | ${pct(o.f1)}${delta(name, 'f1')} | ${pct(o.fpr)}${delta(name, 'fpr')} | ${pct(s.precision)} / ${pct(s.recall)} / ${pct(s.fpr)} | ${r.calibration.ece?.toFixed(3) ?? '–'} | ${r.calibration.brier?.toFixed(3) ?? '–'} |`); }
   L.push('', '## Genuine notifications (false alarms)', '', 'OTP codes, bank and mobile-money alerts, parcel updates and bills that are real. A false alarm here teaches people to ignore warnings.', '',
     '| Corpus | Genuine items | Any warning | Strong warning |', '|---|---|---|---|');
@@ -154,7 +172,7 @@ async function main() {
     fs.writeFileSync(path.join(CACHE, 'worst-excerpts.md'), '# Local only (git-ignored): redacted excerpts incl. public datasets. Do not commit or paste.\n\n' +
       ['falsePositives', 'falseNegatives'].map(k => `## ${k}\n\n` + local[k].map((x, i) => `${i + 1}. ${x.id} [${x.score}, ${x.verdict || '–'}; ${x.reasons.join(', ') || '–'}] ${x.excerpt}`).join('\n')).join('\n\n') + '\n');
   }
-  for (const [name, r] of Object.entries(results)) { const x = r.overall; console.log(`${name.padEnd(19)} n=${String(x.n).padStart(5)}  precision ${pct(x.precision).padStart(6)}  recall ${pct(x.recall).padStart(6)}  F1 ${pct(x.f1).padStart(6)}  benign FPR ${pct(x.fpr).padStart(6)}`); }
+  for (const [name, r] of Object.entries(results)) for (const [tag, x] of r.test ? [['TEST', r.test.overall], ['dev', r.dev.overall]] : [['', r.overall]]) { console.log(`${(name + (tag ? ` ${tag}` : "")).padEnd(24)} n=${String(x.n).padStart(5)}  precision ${pct(x.precision).padStart(6)}  recall ${pct(x.recall).padStart(6)}  F1 ${pct(x.f1).padStart(6)}  benign FPR ${pct(x.fpr).padStart(6)}`); }
   if (report.genuineAll) console.log(`genuine notifications: ${report.genuineAll.falseAlarms}/${report.genuineAll.n} false alarms (${pct(report.genuineAll.falseAlarmRate)})`);
   if (partial) {
     console.log(`partial report (external datasets skipped: ${Object.keys(skipped).join(', ')}; committed report left untouched — pass --write-report to overwrite): ${path.relative(process.cwd(), mdFile)}`);

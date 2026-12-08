@@ -161,10 +161,11 @@
     if (back) back.focus({ preventScroll: true });
   }
 
-  // When the visitor loads an example themselves during step 2, move on to the answer.
+  // When the visitor checks something themselves during the first two steps (their own message or an example),
+  // move on to explaining their answer instead of staying on top of it.
   document.addEventListener('sb:case', () => {
-    if (!card || loading || !STEPS[step] || !STEPS[step].loads) return;
-    setTimeout(() => { if (card) { const i = nextIndex(STEPS, step, 1, exists); if (i >= 0) show(i); } }, 0);
+    if (!card || loading || !STEPS[step] || STEPS[step].needsCase || step >= STEPS.findIndex(x => x.needsCase)) return;
+    setTimeout(() => { if (!card) return; const a = STEPS.findIndex(x => x.needsCase); const i = exists(STEPS[a]) ? a : nextIndex(STEPS, step, 1, exists); if (i >= 0) show(i); }, 0);
   });
   // The result is re-rendered when the full analysis completes; mark the new elements again.
   document.addEventListener('sb:case-complete', () => setTimeout(() => {
