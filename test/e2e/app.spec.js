@@ -302,7 +302,8 @@ test.describe('simple mode', () => {
     await expect(page.getByRole('link', { name: /existing fact-checks/ })).toHaveCount(0);
   });
   test('headline agrees with a warning-sign reason', async ({ page }) => {
-    await page.fill('#s-text', 'Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.');
+    // One moderate sign (an undelivered parcel, no fee asked): the engine stays calm, the headline still warns.
+    await page.fill('#s-text', 'Your package could not be delivered. The address is incomplete, please update it.');
     await completeCase(page, () => page.locator('#simple form [type=submit]').click());
     await expect(page.locator('#s-verdict-h')).toHaveText('We found a warning sign, but not enough to call it a scam');
   });

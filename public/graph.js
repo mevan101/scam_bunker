@@ -490,6 +490,9 @@
     try {
       const shared = sharedWithEarlier(c, store.get('scambunker.cases', []));
       if (!shared.length) return;
+      // The repeat-offender reason already says this detail was seen before; don't say it twice with another strength.
+      const offTypes = new Set((c.offenders || []).map(o => o.type));
+      if (shared.every(s => offTypes.has(s.type))) return;
       const what = { wallet: 'crypto wallet', phone: 'phone number', email: 'email address', domain: 'website', image: 'picture', camera: 'camera' };
       const top = shared.sort((a, b) => b.n - a.n)[0], others = shared.reduce((m, s) => Math.max(m, s.n), 0);
       SB.addReasons(c, [{ text: `The same ${what[top.type] || 'detail'} was also in ${plural(others, 'other message')} you checked on this device. Scammers often reuse the same numbers, wallets and websites, but someone else's details can also be copied, so treat this as a warning sign, not proof.`, weight: 'moderate', source: 'graph' }]);

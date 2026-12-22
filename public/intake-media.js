@@ -554,7 +554,7 @@
   }
   const qrDomains = r => r.qr.map(q => { const p = classifyPayload(q); const h = p.kind === 'url' ? safeHost(p.url).replace(/^www\./, '') : ''; return h && !/^\d+(\.\d+){3}$/.test(h) ? registrable(h) : null; });
   const viaLocalApp = () => { const sb = SB(); return !(sb.isStatic && sb.isStatic()) && !!(sb.server && sb.server().online); };
-  const ageNote = d => sendsNote([{ what: 'domain', values: [d], to: viaLocalApp() ? 'the public domain registry (RDAP) through your Scam Bunker app' : 'rdap.org (and on to the registry for that domain)' }]);
+  const ageNote = d => `This sends only the website name (${d}) to a public registration lookup.`;
   const safeHost = u => { try { return new URL(u).hostname; } catch { return ''; } };
 
   // The shell picks one adapter per input, so either adapter returns both the QR and the OCR findings. The image itself
