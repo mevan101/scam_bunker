@@ -7,35 +7,39 @@
   const RR = window.ScamBunkerReportRoutes, RL = window.ScamBunkerReportLocal, SB = window.ScamBunker;
   if (!RR || !RL || !SB) return;
   const esc = SB.esc;
+  // Every line has a key in public/locales/*.json; the English here is the fallback.
   const STR = {
-    button: 'Already paid or shared a code?',
-    title: 'Already paid or shared a code?',
-    lede: 'It can happen to anyone. Scammers are good at this. Acting fast gives you the best chance.',
-    railLegend: 'What happened?',
-    rails: { 'mobile-money': 'I sent money by mobile money (bKash, Nagad, Rocket)', bank: 'I paid by card or bank transfer', crypto: 'I sent crypto', 'gift-card': 'I paid with gift cards', code: 'I shared a code, PIN or password' },
-    stepsH: 'Do this now',
-    warningH: 'Watch out for a second scam',
-    close: 'Close',
-    newTab: ' (opens in a new tab)',
+    button: 'Already paid or shared a code?', lede: 'It can happen to anyone. Scammers are good at this. Acting fast gives you the best chance.',
+    legend: 'What happened?', steps: 'Do this now', second: 'Watch out for a second scam', close: 'Close', newTab: ' (opens in a new tab)',
   };
+  const RAIL = { 'mobile-money': 'I sent money by mobile money (bKash, Nagad, Rocket)', bank: 'I paid by card or bank transfer', crypto: 'I sent crypto', 'gift-card': 'I paid with gift cards', code: 'I shared a code, PIN or password' };
+  const tx = (k, en, vars) => (window.ScamBunkerI18n ? window.ScamBunkerI18n.tx(k, en, vars) : en);
+  const L = k => tx('paid.ui.' + k, STR[k]);
+  // Provider and agency lists are joined here so the joining words are in the visitor's language too.
+  function stepText(s) {
+    const vars = { ...(s.vars || {}) };
+    if (s.providers) vars.list = s.providers.map(p => p.phone ? `${p.name} ${p.phone}` : tx('paid.call.mfs.inApp', `${p.name}: the helpline in the ${p.name} app`, { name: p.name })).join('; ');
+    if (s.names) vars.list = s.names.join(tx('paid.or', ' or '));
+    return tx(s.key, s.text, vars);
+  }
   let rail = null, dlg = null;
 
-  const btn = extra => `<button type="button" class="ghost s-btn s-paid-btn${extra || ''}" data-paid-open aria-haspopup="dialog">${esc(STR.button)}</button>`;
+  const btn = extra => `<button type="button" class="ghost s-btn s-paid-btn${extra || ''}" data-paid-open aria-haspopup="dialog">${esc(L('button'))}</button>`;
 
   function stepsHTML() {
     const p = RR.paidSteps(RL.country(), rail, SB.current);
     rail = p.rail;
-    const links = s => { const ls = (s.links || []).filter(l => /^https?:\/\//i.test(l.href)); return ls.length ? `<span class="s-paid-links">${ls.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.label)}<span class="sr-only">${esc(STR.newTab)}</span></a>`).join('')}</span>` : ''; };
-    return `<ol class="s-paid-steps">${p.steps.map(s => `<li><p>${esc(s.text)}${links(s)}</p></li>`).join('')}</ol>
-      <div class="s-paid-warn" role="note"><h3>${esc(STR.warningH)}</h3><p>${esc(p.warning)}</p></div>`;
+    const links = s => { const ls = (s.links || []).filter(l => /^https?:\/\//i.test(l.href)); return ls.length ? `<span class="s-paid-links">${ls.map(l => `<a href="${esc(l.href)}" target="_blank" rel="noopener noreferrer">${esc(l.labelKey ? tx(l.labelKey, l.label, l.vars) : l.label)}<span class="sr-only">${esc(L('newTab'))}</span></a>`).join('')}</span>` : ''; };
+    return `<ol class="s-paid-steps">${p.steps.map(s => `<li><p>${esc(stepText(s))}${links(s)}</p></li>`).join('')}</ol>
+      <div class="s-paid-warn" role="note"><h3>${esc(L('second'))}</h3><p>${esc(tx(p.warningKey, p.warning))}</p></div>`;
   }
   function body() {
     const r = rail || RR.defaultRail(SB.current, RL.country());
-    return `<div class="s-paid-head"><h2 id="s-paid-h">${esc(STR.title)}</h2><button type="button" class="ghost s-btn" data-paid-close>${esc(STR.close)}</button></div>
-      <p class="s-paid-lede">${esc(STR.lede)}</p>
+    return `<div class="s-paid-head"><h2 id="s-paid-h">${esc(L('button'))}</h2><button type="button" class="ghost s-btn" data-paid-close>${esc(L('close'))}</button></div>
+      <p class="s-paid-lede">${esc(L('lede'))}</p>
       ${RL.picker()}
-      <fieldset class="s-paid-rails"><legend>${esc(STR.railLegend)}</legend>${RR.RAILS.map(k => `<label><input type="radio" name="s-paid-rail" value="${esc(k)}"${k === r ? ' checked' : ''}> ${esc(STR.rails[k])}</label>`).join('')}</fieldset>
-      <h3 class="s-paid-sub">${esc(STR.stepsH)}</h3>
+      <fieldset class="s-paid-rails"><legend>${esc(L('legend'))}</legend>${RR.RAILS.map(k => `<label><input type="radio" name="s-paid-rail" value="${esc(k)}"${k === r ? ' checked' : ''}> ${esc(tx('paid.rail.' + k, RAIL[k]))}</label>`).join('')}</fieldset>
+      <h3 class="s-paid-sub">${esc(L('steps'))}</h3>
       <div data-paid-steps aria-live="polite">${stepsHTML()}</div>`;
   }
   function open(opener) {
@@ -68,6 +72,13 @@
     const sec = result.querySelector('[aria-labelledby="s-do-h"]');
     if (sec && !sec.querySelector('[data-paid-open]')) sec.insertAdjacentHTML('beforeend', `<p class="s-paid-row">${btn()}</p>`);
   }).observe(result, { childList: true });
+
+  // The language can change after the page is drawn (and Bangla loads a moment after it).
+  const relang = () => {
+    document.querySelectorAll('[data-paid-open]').forEach(b => { b.textContent = L('button'); });
+    if (dlg && dlg.open) dlg.innerHTML = body();
+  };
+  document.addEventListener('sb:lang', relang); document.addEventListener('sb:lang-ready', relang);
 
   window.ScamBunkerAlreadyPaid = { open, STR };
 })();

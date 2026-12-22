@@ -345,6 +345,13 @@
 
   // ---------- Simple mode: truthful privacy wording + quiet "AI check: ..." status line ----------
   // Hooks into Simple mode DOM without editing public/simple.js.
+  // The status and home lines in the visitor's language, chosen by the same state as the English copy.
+  const STATE_KEY = { remote: 'remote', 'local-computer': 'computer', 'on-device': 'device', unconsented: 'off', off: 'off' };
+  const localCopy = (copy, names) => {
+    const I = root.ScamBunkerI18n; if (!I) return copy;
+    const k = STATE_KEY[copy.state] || 'off';
+    return { ...copy, aiStatus: I.tx(`ai.status.${k}`, copy.aiStatus, { names }), homePrivacy: I.tx(['remote', 'computer'].includes(k) ? `ai.home.${k}` : 'home.privacy', copy.homePrivacy, { names }) };
+  };
   let syncSeq = 0;
   async function syncSimplePrivacy() {
     const seq = ++syncSeq;
@@ -355,14 +362,14 @@
     const c = SB.current;
     const agentsRan = !!(c && Object.entries(c.agents || {}).some(([k, a]) => k !== 'heuristics' && k !== 'metadata' && a && (a.status === 'done' || a.status === 'run')));
     const handedOff = !!(c && root.ScamBunkerHandoff?.wasSent?.(c));
-    const copy = privacyCopy({ server: s, activeProviders: activePs, staticMode: SB.isStatic(), serverConsented: isServerConsented(), agentsRan, handedOff });
+    const names = activePs.filter(p => !(typeof p.isLocal === 'function' ? p.isLocal() : p.kind === 'local')).map(p => p.shortLabel || p.label || p.id).join(', ');
+    const copy = localCopy(privacyCopy({ server: s, activeProviders: activePs, staticMode: SB.isStatic(), serverConsented: isServerConsented(), agentsRan, handedOff }), names);
 
     // 1. Simple home privacy line + quiet AI status line
-    const homePriv = document.querySelector('#simple-home .s-privacy');
+    const homePriv = document.querySelector('#simple .s-privacy:not(.s-share-hint)');
     if (homePriv) {
-      const span = homePriv.querySelector('span[data-i18n="s.privacy"]') || homePriv.querySelector('span');
-      const isEn = (root.ScamBunkerI18n?.lang?.() || 'en') === 'en';
-      if (span && (isEn || copy.state === 'remote' || copy.state === 'local-computer')) span.textContent = copy.homePrivacy;
+      const span = homePriv.querySelector('span');
+      if (span) span.textContent = copy.homePrivacy;
       let st = document.getElementById('s-ai-status');
       if (!st) {
         st = document.createElement('p');
@@ -374,6 +381,7 @@
         homePriv.after(st);
       }
       st.textContent = copy.aiStatus;
+      st.hidden = copy.state === 'off' || copy.state === 'unconsented'; // nothing to say on the home page while AI is off
     }
 
     // 2. Simple result footer: truthful privacy wording + live AI status / Cancel / timeout

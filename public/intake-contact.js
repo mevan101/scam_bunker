@@ -55,7 +55,8 @@
   const isDisposable = (d, extra) => [lc(d), regDomain(d)].some(x => DISPOSABLE.has(x) || (extra && extra.has(x)));
   const brandIn = s => BRANDS.find(([, re]) => re.test(String(s || '')));
   const ownedBy = (brand, host) => brand[2].some(d => underDomain(host, d));
-  const signal = (strength, text, detail) => ({ strength, text, detail: detail || '' });
+  // `key` and `vars` give Simple mode the sentence in the visitor's language (public/locales/*.json); `text` is the English.
+  const signal = (strength, text, detail, key, vars) => ({ strength, text, detail: detail || '', ...(key ? { key, vars } : {}) });
   const WEIGHT = { proof: 40, strong: 28, moderate: 16, weak: 6 };
 
   // Lookalike / risky-domain flags from the shared link engine (scam.js), so emails and links are judged the same way.
@@ -249,14 +250,14 @@
     const mfs = ctx.match(MFS_RE);
     if (mfs) {
       const m = mfs[1] ? MFS.bkash : mfs[2] ? MFS.nagad : MFS.rocket;
-      if (out.e164 && !out.e164.startsWith('+880')) S.push(signal('strong', `The message mentions ${m.name}, but this number is from ${out.country}, not Bangladesh.`, `${m.name} does not contact customers from foreign numbers. Its helpline is ${m.helpline}.`));
-      else if (out.kind === 'Bangladesh mobile') S.push(signal('moderate', `The message mentions ${m.name}, but this is an ordinary mobile number (${out.operator || 'Bangladesh'}), not ${m.name}'s official line.`, `${m.name}'s official helpline is the short number ${m.helpline}. Agents and staff never ask for your PIN or OTP.`));
+      if (out.e164 && !out.e164.startsWith('+880')) S.push(signal('strong', `The message mentions ${m.name}, but this number is from ${out.country}, not Bangladesh.`, `${m.name} does not contact customers from foreign numbers. Its helpline is ${m.helpline}.`, 'sender.mfs.foreign', { name: m.name, country: out.country }));
+      else if (out.kind === 'Bangladesh mobile') S.push(signal('moderate', `The message mentions ${m.name}, but this is an ordinary mobile number (${out.operator || 'Bangladesh'}), not ${m.name}'s official line.`, `${m.name}'s official helpline is the short number ${m.helpline}. Agents and staff never ask for your PIN or OTP.`, 'sender.mfs.mobile', { name: m.name, operator: out.operator || 'Bangladesh' }));
       out.mfs = m;
     } else if (BANK_RE.test(ctx) && out.iso && opts.home && out.iso !== opts.home && !out.iso.startsWith('NANP-')) {
       S.push(signal('strong', `The message talks about a bank, but the number is from ${out.country}, not your country.`, 'Your bank calls and texts from its own local numbers. Call the number on the back of your card instead.'));
     }
-    if (/\bagent\b|এজেন্ট/iu.test(ctx) && /(cash ?out|ক্যাশ ?আউট|send money|সেন্ড ?মানি|পাঠান|\bpathan\b)/iu.test(ctx)) S.push(signal('moderate', 'It asks you to send money or cash out to an "agent number".', 'Scammers pose as agents to collect money. Only use agents you visit in person, and never move money because a stranger asked.'));
-    if (/(cash ?in|ক্যাশ ?ইন|received tk|টাকা গ্রহণ|you have received)/iu.test(ctx) && out.kind === 'Bangladesh mobile' && mfs) S.push(signal('moderate', 'This looks like a "you received money" message sent from an ordinary mobile number.', `Real ${out.mfs.name} messages come from the sender name "${out.mfs.name.split(' ')[0]}", not a phone number. Check your balance in the app or with ${out.mfs.ussd} before doing anything.`));
+    if (/\bagent\b|এজেন্ট/iu.test(ctx) && /(cash ?out|ক্যাশ ?আউট|send money|সেন্ড ?মানি|পাঠান|\bpathan\b)/iu.test(ctx)) S.push(signal('moderate', 'It asks you to send money or cash out to an "agent number".', 'Scammers pose as agents to collect money. Only use agents you visit in person, and never move money because a stranger asked.', 'sender.agent'));
+    if (/(cash ?in|ক্যাশ ?ইন|received tk|টাকা গ্রহণ|you have received)/iu.test(ctx) && out.kind === 'Bangladesh mobile' && mfs) S.push(signal('moderate', 'This looks like a "you received money" message sent from an ordinary mobile number.', `Real ${out.mfs.name} messages come from the sender name "${out.mfs.name.split(' ')[0]}", not a phone number. Check your balance in the app or with ${out.mfs.ussd} before doing anything.`, 'sender.received'));
     // Check it yourself: search links only; no paid lookups and no owner lookups.
     const q = out.e164 || p.raw;
     out.links.push({ label: 'Search the web for reports', how: 'Looks for scam reports that mention this number', href: 'https://duckduckgo.com/?q=' + encodeURIComponent(`"${q}" scam`) });
@@ -323,10 +324,10 @@
   // Plain-language reasons (strongest first) and to-do items for the Simple result.
   function reasonsFor(r) {
     const rs = [];
-    if (r.headers) for (const s of r.headers.signals) rs.push({ text: s.text, weight: WEIGHT[s.strength], strength: s.strength, source: 'email headers' });
-    for (const p of r.phones) for (const s of p.signals) rs.push({ text: s.text, weight: WEIGHT[s.strength], strength: s.strength, source: 'phone number ' + p.display });
+    if (r.headers) for (const s of r.headers.signals) rs.push({ text: s.text, key: s.key, vars: s.vars, weight: WEIGHT[s.strength], strength: s.strength, source: 'email headers' });
+    for (const p of r.phones) for (const s of p.signals) rs.push({ text: s.text, key: s.key, vars: s.vars, weight: WEIGHT[s.strength], strength: s.strength, source: 'phone number ' + p.display });
     const fromHdr = new Set(r.headers ? r.emails.filter(e => e.role).map(e => e.address) : []);
-    for (const e of r.emails) if (!fromHdr.has(e.address) || !r.headers) for (const s of e.signals) rs.push({ text: s.text, weight: WEIGHT[s.strength], strength: s.strength, source: 'email address ' + e.address });
+    for (const e of r.emails) if (!fromHdr.has(e.address) || !r.headers) for (const s of e.signals) rs.push({ text: s.text, key: s.key, vars: s.vars, weight: WEIGHT[s.strength], strength: s.strength, source: 'email address ' + e.address });
     const seen = new Set();
     return rs.filter(x => x.strength !== 'weak' || rs.length < 4).filter(x => !seen.has(x.text) && seen.add(x.text)).sort((a, b) => b.weight - a.weight);
   }
@@ -338,10 +339,10 @@
     }
     if (r.headers && r.headers.passed && !bad(r.headers.signals)) a.push({ text: 'Your email provider reports that the sender checks passed. If you copied the full headers, that means the email came from the domain shown, not that the domain is honest: still check the domain itself.' });
     const mfs = r.phones.find(p => p.mfs);
-    if (mfs) a.push({ text: `Never share your ${mfs.mfs.name} PIN or OTP with anyone. If you are worried, call ${mfs.mfs.name} yourself on ${mfs.mfs.helpline}.` });
-    if (r.phones.some(p => bad(p.signals))) a.push({ text: 'Do not call back or reply to this number. Block it and report it to your mobile operator.' });
-    if (r.phones.some(p => p.signals.some(s => /bank/i.test(s.text)))) a.push({ text: 'Call your bank on the number printed on your card or its official website, not a number from the message.' });
-    if (r.emails.some(e => bad(e.signals)) && !(r.headers && bad(r.headers.signals))) a.push({ text: 'Do not reply to this address or send it money, documents or codes.' });
+    if (mfs) a.push({ text: `Never share your ${mfs.mfs.name} PIN or OTP with anyone. If you are worried, call ${mfs.mfs.name} yourself on ${mfs.mfs.helpline}.`, key: 'sender.act.pin', vars: { name: mfs.mfs.name, phone: mfs.mfs.helpline } });
+    if (r.phones.some(p => bad(p.signals))) a.push({ text: 'Do not call back or reply to this number. Block it and report it to your mobile operator.', key: 'sender.act.noCall' });
+    if (r.phones.some(p => p.signals.some(s => /bank/i.test(s.text)))) a.push({ text: 'Call your bank on the number printed on your card or its official website, not a number from the message.', key: 'sender.act.bank' });
+    if (r.emails.some(e => bad(e.signals)) && !(r.headers && bad(r.headers.signals))) a.push({ text: 'Do not reply to this address or send it money, documents or codes.', key: 'sender.act.email' });
     const seen = new Set(); return a.filter(x => !seen.has(x.text) && seen.add(x.text));
   }
 
@@ -391,7 +392,7 @@
   const register = () => { if (registered || typeof SB.registerIntake !== 'function') return; ADAPTERS.forEach(a => SB.registerIntake(a)); registered = true; };
   register(); document.addEventListener('sb:ready', register); document.addEventListener('sb:intake-ready', register);
 
-  const addReasons = (c, r) => { if (!r.length) return; if (typeof SB.addReasons === 'function') SB.addReasons(c, r.map(x => ({ text: x.text, weight: x.strength, source: 'sender check: ' + x.source }))); else c.reasons = [...(c.reasons || []), ...r]; };
+  const addReasons = (c, r) => { if (!r.length) return; if (typeof SB.addReasons === 'function') SB.addReasons(c, r.map(x => ({ text: x.text, key: x.key, vars: x.vars, weight: x.strength, source: 'sender check: ' + x.source }))); else c.reasons = [...(c.reasons || []), ...r]; };
   const addActions = (c, a) => { if (!a.length) return; if (typeof SB.addActions === 'function') SB.addActions(c, a); else c.actions = [...(c.actions || []), ...a]; };
 
   const OBS_W = { strong: 'strong', moderate: 'moderate', weak: 'weak', proof: 'strong' };
