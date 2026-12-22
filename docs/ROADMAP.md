@@ -1,0 +1,107 @@
+# Roadmap
+
+What we build next, in what order, and how we know it worked. [MISSION.md](MISSION.md) says why, [PRODUCT.md](PRODUCT.md) says how it should feel. Last updated 22 December 2026.
+
+## The goal
+
+**Someone in Bangladesh gets a suspicious message, pastes it in, and within a minute knows whether to worry and what to do, in their own language.**
+
+When two pieces of work compete, the one that helps that person more goes first.
+
+## Where we stand
+
+Measured on messages the rules were never tuned on (the TEST halves in `test/bench/`), 22 December 2026, `main` at dec220d.
+
+| Measure | Today | Target | Why it matters |
+|---|---|---|---|
+| Bangla / Banglish scams that get a warning | 68.4% | 85% | Our main audience |
+| English SMS spam that gets a warning | 58.1% | 70% | The most common format |
+| Phishing links that get a warning, from the address alone | 32.6% | 50% | A link is often all people have |
+| Harmless Bangla messages wrongly flagged | 1 in 427 | at most 3 in 427 | False alarms make people stop trusting it |
+| Invented genuine bank and code notices wrongly flagged | 0 of 28 | 0 | The worst mistake to make |
+| Rules with their own reason in Bangla | 68 of 176 shown | all | A vague reason does not convince anyone |
+| People outside the project who have tried it | not known | 10 | We are guessing until we watch someone use it |
+
+## Iterations
+
+Each one ships on its own, with before and after numbers. An iteration is done when its finish line is met, not when the code is written.
+
+### 1. Catch more Bangla scams
+
+- Tiny on-device wording model that backs up the rules. In [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.
+- "Tell me your PIN" counts as a likely scam in Bangla, as it does in English. Also in #65.
+- Run the Colab notebook once and compare the bigger model with today's engine.
+
+**Finish line:** 85% on Bangla with at most 3 false alarms in 427, or a written reason why the bigger model is not worth its download.
+
+### 2. Everything in Bangla
+
+- "Already paid" panel, specific reasons for every rule, feedback row, sender warnings. In [#66](https://github.com/mevan101/scam_bunker/pull/66).
+- Still to do: raw email header warnings, the feedback export window, AI progress and error messages.
+- A native speaker reads every Bangla sentence once.
+
+**Finish line:** no English left in Simple mode, checked by a test and by a person.
+
+### 3. Watch real people use it
+
+- Five people who have never seen it, on their own phones, with three tasks: check a message, check a screenshot, find out what to do after paying. Say nothing and take notes.
+- At least two of them older than 50, and at least two using Bangla.
+- Fix the three biggest problems before adding any feature.
+
+**Finish line:** four of five finish all three tasks without help. This can start at any time and needs no code.
+
+### 4. A shorter result page
+
+On a phone, a result is about 3,700 pixels tall, more than four screens. The answer and the first steps are on top, which is right, but the rest competes for attention.
+
+- Merge "What we spotted" and "Why we think so", which repeat the same quotes.
+- Show "Already paid or shared a code?" once per result, not twice on the page.
+- Fold AI, sharing and investigation options into one "More" section.
+
+**Finish line:** two and a half screens or fewer, with the usability tasks from iteration 3 still passing.
+
+### 5. Links
+
+- Study missed phishing addresses in the DEV half: free website builders, brand names in paths, random subdomains.
+- Say clearly when only the address was checked, not the page.
+
+**Finish line:** 50% of phishing links with at most 2 false alarms per 750 real sites.
+
+### 6. Screenshots
+
+Most scams arrive as screenshots, and in an earlier check about 1 in 6 real Bangla photo cards gave fewer than five readable words.
+
+- Build an invented screenshot set (chat, SMS, Facebook post, photo card) and measure text reading on it.
+- Improve contrast, scaling and cropping before reading. Consider a better Bangla reader only if that is not enough.
+
+**Finish line:** a published reading score, and 90% of invented screenshots reaching the same verdict as their typed text.
+
+### 7. Get it to people
+
+- A one-page Bangla explainer and a short demo video.
+- Offer it to a few university clubs and fact-checking groups, and ask for scams they see locally.
+- Run the Telegram bot for a small group first.
+
+**Finish line:** 10 regular users outside the project and 20 locally reported scam patterns.
+
+## Not now
+
+- **Detecting AI-made images as a verdict.** Public benchmarks show these detectors fail on real posts.
+- **Accounts, or a server that stores messages.** Privacy is a reason to choose us.
+- **More investigator tools.** That side is already deep. Simple mode is what needs work.
+- **Speech-to-text for scam calls.** Useful, but after screenshots.
+
+## Rules for GPU work
+
+- Google Colab only, with compute units already included in the plan. Never buy units, turn on pay-as-you-go or use a paid Google Cloud machine for this project.
+- T4 only, 45 minutes at most per run. The notebook enforces both.
+- Beat the current engine on unseen messages before shipping, and say so if it does not.
+- One planned run per question. Try it on a small model without a GPU first.
+
+## How we work
+
+1. **Pick** the top unfinished item above.
+2. **Measure** it before changing anything.
+3. **Build** the smallest version that moves the number, in one pull request.
+4. **Check** unseen messages, false alarms, a phone screen, both languages.
+5. **Update** the table here with the new number, even when it did not improve.
