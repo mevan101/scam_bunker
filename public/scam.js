@@ -24,6 +24,7 @@
   // A warning or explainer about a scam is not one. Not "alert", "fraud" or "warning": real scams use them ("FRAUD ALERT", "FINAL WARNING").
   const BN_SCAM_WARNING = /প্রতারণা|প্রতারক|ভুয়া|\b(protarona|protarok|bhua)\b/i; // not সতর্ক ("alert"): scams use it
   const EN_SCAM_WARNING = /\b(beware|scams?|scammers?|fraudsters?|be careful|watch out|(do not|don'?t|never) (call|reply|click|pay|send|text))\b/i;
+  const any = (...res) => ({ test: s => res.some(r => r.test(s)) });
   const RULES = [
     // ----- Phishing -----
     ['Phishing', 22, new RegExp(NEG + String.raw`\b(verify|confirm|update|unlock|restore)\b[^.!?\n]{0,15}\b(your|ur)\b[^.!?\n]{0,25}\b(account|password|identity|login|payment|card|details)\b`, 'i'), 'Asks you to verify/confirm account or payment details', { id: 'verify-details', plain: 'It asks you to confirm your account or payment details. Real companies do not ask for these in a message.', advice: 'dont_click', ask: true }],
@@ -137,6 +138,10 @@
   RULES.push(
     ['Mobile-money fraud', 30, bn(MFS + String.raw`[^।.!?\n]{0,60}(পিন|\bpin\b|ওটিপি|\botp\b|কোড|\bcode\b)[^।.!?\n]{0,30}` + BN_ASK + '|' + String.raw`(পিন|\bpin\b|ওটিপি|\botp\b)[^।.!?\n]{0,25}` + BN_ASK + String.raw`[^।.!?\n]{0,60}` + MFS), 'Asks for a bKash / Nagad / Rocket PIN or code (the real services never ask)', { id: 'bn-mfs-pin', plain: 'It asks for your bKash, Nagad or Rocket PIN or code. These services never ask for your PIN.', advice: 'dont_share_code', lang: 'bn', signature: true, ask: true, unless: BN_NEVER }],
     ['Phishing', 20, bn(String.raw`(ওটিপি|\botp\b|ভেরিফিকেশন কোড|পিন নম্বর|পিন নাম্বার|পিন কোড|পিনটি|\bpin ta\b|\bpin number\b|কোডটি|কোড টা|কোড নম্বর|গোপন কোড|\bcode ta\b|\bcode ti\b|\bcode number\b|\bpin\b(?= ?(ar|o|and|&|এবং|ও)\b))[^।.!?\n]{0,30}(বলুন|বলেন|দিন|দেন|পাঠান|ফরোয়ার্ড|\bbolen\b|\bbolun\b|\bdin\b|\bden\b|\bpathan\b|\bforward\b|\bsend koren\b)`), 'Asks you to read out or forward a one-time code or PIN (Bangla / Banglish)', { id: 'bn-otp', plain: 'It asks you to read out or forward a code or PIN. Anyone with that code can take your money or account.', advice: 'dont_share_code', lang: 'bn', ask: true, unless: BN_NEVER, replaces: ['otp'] }],
+    // Nobody genuine asks to be told a PIN. Not "PIN code" (also a postal code), a map pin, or typing it into an app ("দিন").
+    ['Phishing', 35, bn(String.raw`(পিন|\bpin\b)(?!\s*(কোড|\bcode\b))[^।.!?\n]{0,20}(বলুন|বলেন|পাঠান|জানান|\bbolen\b|\bbolun\b|\bpathan\b|\bjanan\b)`), 'Asks you to tell or send them your PIN (Bangla / Banglish)', { id: 'bn-pin-tell', signature: true, ask: true, plain: 'It asks you to tell them your PIN. No bank, bKash, Nagad or Rocket worker ever needs your PIN.', plainBn: 'এখানে আপনার পিন বলতে বা পাঠাতে বলা হয়েছে। ব্যাংক, বিকাশ, নগদ বা রকেটের কেউ কখনো আপনার পিন চায় না।', advice: 'dont_share_code', lang: 'bn', unless: any(BN_NEVER, bn(String.raw`(লোকেশন|ম্যাপ|\blocation\b|\bmap\b)`)), replaces: ['otp', 'bn-otp'] }],
+    // "Your account will be blocked; give the code to keep it": the threat and the ask in one message.
+    ['Phishing', 30, bn(String.raw`(একাউন্ট|অ্যাকাউন্ট|\baccount\b|\bsim\b|সিম)[^।.!?\n]{0,25}(বন্ধ|ব্লক|লক|স্থগিত|\bbondho\b|\bblock\b|\block\b)[^]{0,120}?(পিন|ওটিপি|কোড|\bpin\b|\botp\b|\bcode\b)[^।.!?\n]{0,20}(বলুন|বলেন|(?<![০-৯0-9]\s?)দিন(?![\u0980-\u09FF])|দেন(?![\u0980-\u09FF])|পাঠান|\bbolen\b|\bbolun\b|\bdin\b|\bden\b|\bpathan\b)`), 'Threatens to block your account unless you hand over a code or PIN (Bangla / Banglish)', { id: 'bn-block-for-code', signature: true, ask: true, plain: 'It says your account will be blocked unless you give a code or PIN. That is how accounts get stolen.', plainBn: 'এখানে বলা হয়েছে কোড বা পিন না দিলে অ্যাকাউন্ট বন্ধ হয়ে যাবে। এভাবেই অ্যাকাউন্ট চুরি হয়।', advice: 'dont_share_code', lang: 'bn', unless: any(BN_NEVER, BN_WARNING, bn(String.raw`(অ্যাপে|অ্যাপ থেকে|শাখায়|\bapp e\b|\bbranch\b)`)), unlessScope: 'message', skipIf: ['bn-pin-tell'], replaces: ['otp', 'bn-otp'] }],
     // "Money/bonus has arrived, send your PIN or code to claim it": the bait and the ask in one message.
     ['Phishing', 30, bn(String.raw`(বোনাস|টাকা|ক্যাশব্যাক|\bbonus\b|\bcash ?back\b|\btaka\b|\btk\b)[^।.!?\n]{0,30}(এসেছে|এসেছে|জমা হয়েছে|পেয়েছেন|\besheche\b|\beseche\b|\bpeyechen\b|\bpaisen\b|\bjoma hoyeche\b)[^]{0,120}?(পিন|ওটিপি|কোড|\bpin\b|\botp\b|\bcode\b)[^।.!?\n]{0,30}(বলুন|বলেন|দিন|দেন|পাঠান|\bbolen\b|\bbolun\b|\bdin\b|\bden\b|\bpathan\b|\bsend\b|\bshare\b)`), 'Says money or a bonus arrived and asks for your PIN or code to claim it', { id: 'bn-money-for-code', signature: true, plain: 'It says money or a bonus has arrived for you, then asks for your PIN or code to claim it. Real money never needs your PIN.', plainBn: 'এখানে বলা হয়েছে আপনার জন্য টাকা বা বোনাস এসেছে, তারপর সেটা পেতে পিন বা কোড চাওয়া হয়েছে। আসল টাকা পেতে কখনো পিন লাগে না।', advice: 'dont_share_code', lang: 'bn', unless: BN_NEVER }],
     ['Mobile-money fraud', 30, bn(String.raw`(ভুল(ে| করে)|\b(vul|bhul|vule|bhule)\b)[^।.!?\n]{0,50}(টাকা|\btaka\b|\btk\b|৳)[^]{0,80}?(ফেরত|\bferot\b|\bfert\b|\bferat\b|\breturn\b)`), '"I sent money to your number by mistake, please return it" (mobile-money reversal scam)', { id: 'bn-wrong-send', plain: 'Someone says they sent you money by mistake and asks you to send it back. This is a common mobile-money trick.', advice: 'verify_official_channel', lang: 'bn', unless: BN_WARNING }],
@@ -162,7 +167,6 @@
   // ----- South Asia pack (docs/THREATS_SOUTH_ASIA.md appendix): authority impersonation, malware / APK, loans, betting, -----
   // fake government handouts, traffic fines, KYC, power cuts, OTP / PIN tricks. `plainBn` is the Bangla reason shown next to `plain`.
   // GOV_LINK_ONLY: a genuine notice that links only to an official .gov.* site (and nowhere else) does not fire the fine / handout / KYC rules.
-  const any = (...res) => ({ test: s => res.some(r => r.test(s)) });
   const DISCLAIMER = /\b(this is |it'?s |it is |we are )?(not|no|never) (a |any )?(scam|fraud|fake)\b(?!\s*(recruit|job|offer|agent|compan|employ|call|message|sms|link|site|page))|(প্রতারণা|ভুয়া|ফেক) (নয়|না)/giu;
   const notDisclaimer = guard => ({ test: s => guard.test(String(s).replace(DISCLAIMER, ' ')) });
   // A real safety notice warns about scammers AND tells you never to share; a lure that only says "fraud alert" is not one.
@@ -799,6 +803,7 @@
   // A payment or credential ask anywhere in the message (used for the signature-rule floor).
   const ASK = /\b(send|transfer|wire|pay|lend|deposit)\b[^.!?\n]{0,40}(\b(money|cash|funds|bill|invoice|fee|payment|rent)\b|\d[\d,.]*\s?k?\s?(usd|usdt|usdc|gbp|eur|inr|bdt|tk|taka|rs|rupees?|dollars?|pounds?|euros?|bucks)\b)|\b(pay|wire|lend)\b( me| us| it)?\b[^.!?\n]{0,10}\b(now|asap|today|urgently)\b|\b(bank details|account number|sort code|card number|cvv|password|pin)\b|[$€£₹৳]\s?\d|\b(taka|tk)\b[^.!?\n]{0,30}\b(pathao|pathan|pathaba|pathabe|din|den|dao|lagbe)\b|(টাকা|৳)[^।.!?\n]{0,30}(পাঠা|দাও|দিন|দেন|লাগবে)|\b(transferencia|transferência|virement|pix|kirim (uang|dana))\b|पैसे भेज|(أرسل|حوّل|حول)[^.!?\n]{0,10}(المال|مبلغ)/iu;
   const NON_SCHEME = ['Spam / premium-rate', 'Pressure', 'Payment rails', 'Off-platform move', 'Manipulation / misinformation', 'Engagement bait', 'Impersonation'];
+  const CONTEXT_IDS = new Set(RULES.filter(r => r[4]?.context).map(r => r[4].id));
   const SIGNATURE_FLOOR = 55;
   // Fewer words than this, with no link, number, email, wallet or handle, is too little to judge (docs/COMPETITORS.md §4 item 2).
   const SHORT_INPUT_WORDS = 6;
@@ -921,6 +926,17 @@
     else if (!text.trim() && !url) { verdict = 'Insufficient evidence'; category = '—'; }
     else if (!hits.length && !coord.length && wordCount(text) < SHORT_INPUT_WORDS && !['urls', 'phones', 'emails', 'wallets', 'handles'].some(k => (entities[k] || []).length)) { verdict = 'Insufficient evidence'; category = 'Too little to judge'; }
     else { verdict = 'No strong red flags'; category = 'No known scheme matched'; }
+
+    // Second reader (public/shared/wording-model.js), when loaded: the rules found a sign but not enough to warn, and the wording
+    // is very close to known scam messages. It needs that sign (a broad context word does not count), never applies to scam warnings, and stops at "Suspicious".
+    if (['No strong red flags', 'Insufficient evidence'].includes(verdict) && (hits.some(h => !CONTEXT_IDS.has(h.id)) || links.some(l => l.risk >= 10)) && !EN_SCAM_WARNING.test(full) && !BN_SCAM_WARNING.test(full)) {
+      const near = window.ScamBunkerWording && window.ScamBunkerWording.check(text);
+      if (near) {
+        hits.push({ id: 'wording-model', category: 'Wording', weight: 10, label: 'Wording is close to known scam messages (small on-device model; a hint, not proof)', excerpt: near.match, match: near.match,
+          plain: 'The wording is very close to scam messages we have studied. This is a hint, not proof.', plainBn: 'লেখার ধরন আমাদের দেখা প্রতারণার মেসেজের খুব কাছাকাছি। এটা একটা ইঙ্গিত, প্রমাণ নয়।', advice: 'verify_official_channel' });
+        score = Math.max(score, 25); verdict = 'Suspicious'; category = scamCats[0]?.[0] || 'Unclear';
+      }
+    }
 
     return { score, verdict, category, hits, byCategory: byCat, signatureFloor, entities, links, coordination: coord, platform, playbook: platform ? PLATFORM_PLAYBOOK[platform] || [] : [] };
   }
