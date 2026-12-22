@@ -51,7 +51,20 @@
   const riskLabel = w => t(`risk.${slug(w)}`);
   const weightWord = w => has(`weight.${w}`, 'en') ? t(`weight.${w}`) : w;
   const RANK = { proof: 0, strong: 1, moderate: 2, info: 3, weak: 4, ok: 5 };
-  const short = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const short = (s, n = 70) => {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= n) return s;
+    const cut = n - 1;
+    // Never slice in the middle of a URL: cut cleanly before it, or keep the URL intact if it starts the quote.
+    for (const m of s.matchAll(/https?:\/\/\S+/gi)) {
+      const start = m.index, end = start + m[0].length;
+      if (start < cut && end > cut) {
+        if (start > 0) return s.slice(0, start).trimEnd() + '…';
+        return m[0] + (end < s.length ? '…' : '');
+      }
+    }
+    return s.slice(0, cut) + '…';
+  };
 
   // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1): even a weak
   // rule match is a warning sign, never "no known pattern".
