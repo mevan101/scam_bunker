@@ -57,6 +57,8 @@
   // rule match is a warning sign, never "no known pattern".
   const ALARMING = ['proof', 'strong', 'moderate', 'weak'];
   const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
+  // 'image' or 'video' when a file was checked with no words pasted next to it, so the advice fits what the person gave us.
+  const mediaOnly = c => !c || String(c.text || '').trim() || c.url ? '' : c.video ? 'video' : c.forensics ? 'image' : '';
   function verdictCopy(v, c) {
     if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
       const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk), rw = riskWord(risk);
@@ -75,6 +77,8 @@
       none: t('sub.none'),
       info: v.category === 'Picture could not be read' ? t('sub.unreadable') : t('sub.info'),
     }[base.tone];
+    // "Not sure" has no honest risk level: show "Not known" with no bars lit, not a reassuring "Low".
+    if (base.tone === 'info') return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub: mediaOnly(c) === 'video' && v.category !== 'Picture could not be read' ? t('sub.video') : sub, risk: +v.risk || 0, riskWord: 'Unknown', riskLabel: t('risk.unknown') };
     const rw = riskWord(v.risk);
     return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
   }
@@ -82,7 +86,7 @@
   // Plain reasons, strongest first, each quoting the exact words or detail it is about.
   function plainReasons(c) {
     const out = [], h = c.heuristics || { hits: [], links: [], entities: {}, coordination: [] }, f = c.forensics;
-    (c.offenders || []).forEach(o => out.push({ weight: 'strong', quote: o.label, text: t(o.cases.length > 1 ? 'reason.offender.other' : 'reason.offender.one', { type: tx(`offender.type.${o.type}`, o.type), n: o.cases.length }), source: 'offenders' }));
+    (c.offenders || []).forEach(o => out.push({ weight: o.cases.some(p => ['Scam', 'Likely scam', 'Suspicious', 'Coordinated / inauthentic'].includes(p.verdict)) ? 'strong' : 'moderate', quote: o.label, text: t(o.cases.length > 1 ? 'reason.offender.other' : 'reason.offender.one', { type: tx(`offender.type.${o.type}`, o.type), n: o.cases.length }), source: 'offenders' }));
     const seen = new Set(), hits = (h.hits || []).slice().sort((a, b) => b.weight - a.weight);
     hits.forEach(x => {
       const key = x.id || x.label; if (seen.has(key)) return; seen.add(key);
@@ -101,7 +105,7 @@
       else if (f.exif && !Object.keys(f.exif).length) out.push({ weight: 'info', quote: '', text: t('reason.stripped'), source: 'image' });
     }
     (c.simpleReasons || []).forEach(r => out.push({ weight: r.weight || 'moderate', quote: r.quote || '', text: r.key ? tx(r.key, r.text, r.vars) : r.text, source: r.source || 'module' }));
-    if (!out.length) out.push({ weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
+    if (!out.length) out.push(mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
     // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.
@@ -140,7 +144,8 @@
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
-      if (hasLink) add(t('act.noLink'));
+      // One "don't open the link" step: a rule's own link advice already says it.
+      if (hasLink && !(h.hits || []).some(x => x.advice === 'dont_click')) add(t('act.noLink'));
       if (/Phishing|Impersonation/.test(cat)) add(t('act.phishing'));
       if (/Job/.test(cat)) add(t('act.job'));
       if (/Investment|Romance/.test(cat)) add(t('act.investment'));
@@ -160,7 +165,7 @@
     } else if (['AI-generated content', 'Edited image'].includes(v.verdict)) {
       add(t('act.image.1')); add(t('act.image.2')); add(t('act.image.3'));
     } else if (v.verdict === 'Insufficient evidence') {
-      add(t('act.insufficient'));
+      add(t({ image: 'act.insufficient.image', video: 'act.insufficient.video' }[mediaOnly(c)] || 'act.insufficient'));
     } else {
       add(t('act.ok.1'));
       add(t('act.ok.2'));

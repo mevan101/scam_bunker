@@ -496,7 +496,7 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
   // Domain-age card: in the Simple result and in the Investigator deduction panel. Both are re-rendered by their owners,
   // so the card is re-attached after each render.
   // Simple mode is localised (public/i18n.js); the Investigator card stays English.
-  const tx = (simple, k, f, v) => (simple && window.ScamBunkerI18n && window.ScamBunkerI18n.lang() !== 'en' ? window.ScamBunkerI18n.tx(k, f, v) : f);
+  const tx = (simple, k, f, v) => (simple && window.ScamBunkerI18n ? window.ScamBunkerI18n.tx(k, f, v) : f); // Simple mode reads the locale file in English too (plain wording)
   function ageCardHtml(c, simple) {
     const T = (k, f, v) => tx(simple, k, f, v);
     const doms = c && canLookup() ? caseDomains(c) : [];
@@ -521,7 +521,7 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
     return t(p + (a.ageDays == null ? 'date' : 'days'), v);
   }
   function ageLine(d, a, simple) {
-    if (simple && window.ScamBunkerI18n && window.ScamBunkerI18n.lang() !== 'en') return esc(ageLineKey(d, a));
+    if (simple && window.ScamBunkerI18n) return esc(ageLineKey(d, a)); // plain words in every language; the technical line is for Investigator
     if (a.error) return `${esc(d)}: the record could not be read (${esc(a.error)})`;
     if (a.registered === false) return `${esc(d)}: no public registration record was found`;
     const who = a.queried ? `${esc(d)} is part of ${esc(a.queried)}, which` : esc(d);
