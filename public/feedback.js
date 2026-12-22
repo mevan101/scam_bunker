@@ -215,11 +215,13 @@
   const sameRules = (a, b) => a.length === b.length && a.every((x, i) => x === b[i]);
 
   // The earlier "safe" answer for exactly this pattern, if any (never the same case).
-  function findSafeMatch(entries, c) {
+  // rerun: a check is starting. An identical re-run keeps its case id (I-3), so the answer given on that case counts.
+  // Otherwise (agents finishing after the visitor answered) a case never matches its own answer.
+  function findSafeMatch(entries, c, { rerun = false } = {}) {
     if (!c || c.forensics || c.video) return null; // text and links only: an image fingerprint would need its pixels
     const fp = fingerprint(c.text, c.url), rules = ruleIdsOf(c);
     if (!fp) return null;
-    return (entries || []).find(e => e && e.answer === 'safe' && e.id !== c.id && e.fp === fp && sameRules(e.ruleIds || [], rules) && isFlagged(e.verdict)) || null;
+    return (entries || []).find(e => e && e.answer === 'safe' && (rerun || e.id !== c.id) && e.fp === fp && sameRules(e.ruleIds || [], rules) && isFlagged(e.verdict)) || null;
   }
   // One step down the ladder; the risk is capped at the top of the new band.
   function demote(v) {
@@ -364,9 +366,9 @@
     if (c.feedbackAdjust) x.feedbackAdjust = c.feedbackAdjust; else delete x.feedbackAdjust;
     SB.store.set('scambunker.cases', list);
   }
-  function applySafeMatch(c) {
+  function applySafeMatch(c, opts) {
     if (!c || c.feedbackAdjust) return;
-    const m = findSafeMatch(store.all(), c); if (!m) return;
+    const m = findSafeMatch(store.all(), c, opts); if (!m) return;
     const v = verdictOf(c), d = demote(v); if (!d) return;
     const tgt = c.final ? 'final' : 'local';
     c.feedbackAdjust = { at: m.at, from: m.id, original: { verdict: v.verdict, risk: v.risk }, originals: { [tgt]: pick(v) }, to: d.verdict, toRisk: d.risk };
@@ -385,7 +387,7 @@
     rerender(c); refresh(); SB.toast('Done. Your earlier “safe” answer was removed');
   }
 
-  document.addEventListener('sb:case', e => { applySafeMatch(e.detail); placeInv(); });
+  document.addEventListener('sb:case', e => { applySafeMatch(e.detail, { rerun: true }); placeInv(); });
   document.addEventListener('sb:case-open', () => placeInv());
   document.addEventListener('sb:case-complete', e => {
     const c = e.detail; if (!c) return;

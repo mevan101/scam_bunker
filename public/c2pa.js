@@ -142,7 +142,7 @@
     if (!s) return '';
     const badge = s.state === 'trusted' || s.state === 'valid' ? '<span class="w moderate">validated</span>' : s.state === 'invalid' ? '<span class="w strong">failed</span>' : '<span class="w weak">not checked</span>';
     const rows = [['Result', s.line], ['Validation state', s.state], ['Signer (certificate subject)', s.signer || '—'], ['Certificate issuer', s.issuer || '—'], ['Signed at', s.signedAt || '— (no trusted timestamp)'], ['Algorithm', s.alg || '—'], ['Certificate serial', s.serial || '—'],
-      ['Claim generator', s.generator || '—'], ['Title in manifest', s.title || '—'], ['AI involvement declared', s.ai ? `${s.ai === 'generated' ? 'AI-generated' : 'AI-edited'} (${s.aiSourceType}${s.inheritedAi ? ', from an ingredient' : ''})` : 'none declared'],
+      ['Claim generator', s.generator || '—'], ['Title in manifest', s.title || '—'], ['AI involvement declared', s.ai ? `${s.ai === 'generated' ? 'AI-generated' : 'AI-edited'} (${s.aiSourceType}${s.inheritedAi ? ', from an ingredient' : ''})` : s.state === 'unavailable' || s.readError ? 'unknown (couldn\u2019t check)' : 'none declared'],
       ['Trust list', s.trusted ? 'Signer is on a trust list' : 'Not checked against a trust list (signingCredential.untrusted is expected)'],
       ['Failure codes', (s.failures || []).join(', ') || 'none'], ['Ingredient failures', (s.ingredientFailures || []).join(', ') || 'none'], ['Passed checks', [...new Set(s.successes || [])].join(', ') || '—'], ['Informational', [...new Set(s.informational || [])].join(', ') || '—'],
       ['Manifests in store', String(s.manifests ?? '—')], ['Ingredients', String(s.ingredients ?? '—')], ['Validator', `c2pa-web ${VERSION} (run on this device; the image was not uploaded)`]];

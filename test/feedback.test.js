@@ -158,6 +158,7 @@ ok('the same message (even with a different code or amount) is lowered one step 
   const short = 'Your parcel is held. Pay the fee at https://bit.ly/3xAbCdE today.';
   assert.notStrictEqual(F.fingerprint(short), F.fingerprint(short.replace('3xAbCdE', '9zQrStU')), 'a new short link is a different pattern');
   assert.strictEqual(F.findSafeMatch(st.all(), first), null, 'a case never matches itself');
+  assert(F.findSafeMatch(st.all(), first, { rerun: true }), 'an identical re-run keeps its case id and still gets the earlier answer');
 });
 ok('a different scammer number, link or wording is NOT lowered', () => {
   const st = F.makeStore(memory()); st.answer(mkCase('c1', SCAMMY), 'safe');

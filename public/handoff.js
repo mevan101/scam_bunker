@@ -105,7 +105,7 @@
     if (String(c.text || '').trim()) items.push(t('handoff.item.text'));
     if (c.url || (e.urls || []).length) items.push(t('handoff.item.links'));
     if ((e.phones || []).length || (e.emails || []).length || redact) items.push(t(redact ? 'handoff.item.contactsRemoved' : 'handoff.item.contacts'));
-    if (c.page) items.push(t('handoff.item.page'));
+    if (c.page && !c.page.error && String(c.page.markdown || '').trim()) items.push(t('handoff.item.page'));
     if (c.forensics) items.push(t(photo ? 'handoff.item.photoSent' : 'handoff.item.photo'));
     if (c.video) items.push(t('handoff.item.video'));
     items.push(t('handoff.item.results'));

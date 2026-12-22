@@ -62,7 +62,7 @@ test('Simple mode says it in plain words and raises a clean-looking case to warn
   await runText(page, 'Hi! The photos from Saturday are here: https://picnic-photos.test/album');
   await expect(page.locator('#v-title')).toHaveText('Suspicious');
   await setMode(page, 'simple');
-  await expect(page.getByText('This website is on a public list of known phishing sites')).toBeVisible();
+  await expect(page.locator('#s-result').getByText('This website is on a public list of known phishing sites')).toBeVisible();
   await expect(page.locator('#s-verdict-h')).toHaveText('We found warning signs');
   await expect(page.locator('#s-why-h').locator('..')).not.toContainText(/C2|Admiralty/);
 });
@@ -214,7 +214,7 @@ test('works offline from the cache and marks an old copy', async ({ page }, info
   await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('older copy');
   await expect(lists(page).locator('.ob', { hasText: 'fake-bank-login.example' })).toContainText('older copy');
   await setMode(page, 'simple');
-  await expect(page.getByText(/public list of known phishing sites .*an older copy/)).toBeVisible();
+  await expect(page.locator('#s-result').getByText(/public list of known phishing sites .*an older copy/)).toBeVisible();
 });
 
 test('a list can be turned off and stays off', async ({ page }, info) => {

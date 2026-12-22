@@ -17,20 +17,37 @@ const HYPE = /^(breaking|urgent|share|shared|deleted|before|true|100%|amen|wow|o
 
 const clean = s => String(s || '').replace(/https?:\/\/\S+/g, ' ').replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{FE0F}\u{200D}]/gu, ' ').replace(/[#@][\w.]+/g, ' ').replace(/\s+/g, ' ').trim();
 
+// Bangla script has no capitals and \b does not work around its vowel signs, so Bangla claim words are matched as
+// substrings. Banglish (Bangla in Latin letters) gets its own word list.
+const BN_CLAIM = /(নিশ্চিত|ঘোষণা|নিহত|মারা গেছে|মারা গেছেন|মারা যান|মৃত্যু|গ্রেপ্তার|গ্রেফতার|নিষিদ্ধ|প্রমাণিত|প্রমাণ|দাবি|গুজব|সরকার|মন্ত্রণালয়|মন্ত্রী|পুলিশ|র‍্যাব|আদালত|সেনাবাহিনী|নির্বাচন|ভাইরাল|সেতু|হাসপাতাল|বন্যা|ভূমিকম্প)/g;
+const BANGLISH_CLAIM = /\b(sorkar|shorkar|montronaloy|montri|nishchit|nishchito|ghoshona|nihoto|mara gese|mara geche|mara jay|griftar|greftar|nishiddho|promanito|gujob|gujab|polish|adalot|nirbachon|bonna)\b/gi;
+const BN_DATE = /(১৯|২০)[০-৯]{2}|[০-৯]|গতকাল|আজ|গত সপ্তাহে|গত মাসে|সালে|জানুয়ারি|ফেব্রুয়ারি|মার্চ|এপ্রিল|মে মাসে|জুন|জুলাই|আগস্ট|সেপ্টেম্বর|অক্টোবর|নভেম্বর|ডিসেম্বর/;
+const BN_PERSONAL = /(আমি|আমার|আমরা|আমাদের|তুমি|তোমার|আপনি|আপনার|তোর)|\b(ami|amar|amra|tumi|tomar|apni|apnar)\b/gi;
+const BN_CTA = /^(শেয়ার|শেয়ার|লাইক|কমেন্ট|ফলো|share koren|share korun)/i;
+// Email header lines (Received:, Date:, …) are routing data, not claims; Subject: keeps its text.
+const HEADER_LINE = /^(received|date|from|to|cc|bcc|reply-to|return-path|message-id|mime-version|content-[\w-]+|dkim-signature|arc-[\w-]+|authentication-results|received-spf|delivered-to|x-[\w-]+|in-reply-to|references|thread-[\w-]+):\s/i;
+// Everyday arrangements are not checkable facts: clock times and weekdays don't count as data, and family/greeting words
+// don't count as names ("Hi Mum, I will be home around 7").
+const TIME_RE = /\b\d{1,2}(?::\d{2})?\s?(?:am|pm|a\.m\.|p\.m\.)|\b(?:around|at|by|till|until) \d{1,2}(?::\d{2})?\b|\b\d{1,2}:\d{2}\b/gi;
+const NOT_NAMES = /^(monday|tuesday|wednesday|thursday|friday|saturday|sunday|mum|mom|mummy|mommy|dad|daddy|ma|baba|ammu|abbu|sis|bro|hi|hello|dear|hey|thanks)$/i;
+const GREETING = /^(hi|hello|hey|dear|good (?:morning|evening|night))\b/i;
+
 const DENIAL = /\b(not|no|never|false|fake|myth|hoax|debunked|untrue|lies?|isn't|wasn't|aren't)\b/i;
 const NEGATION = /\b(not|no|never|cannot)\b|n't\b/i;
 
 function sentences(text) {
   const out = [];
-  for (const line of String(text || '').split(/\n+/)) {
-    for (const part of line.split(/(?<=[.!?…])\s+|(?<=[!?]{2})(?=\S)/)) {
+  for (let line of String(text || '').split(/\n+/)) {
+    if (HEADER_LINE.test(line.trim())) continue;
+    line = line.replace(/^\s*subject:\s*/i, '');
+    for (const part of line.split(/(?<=[.!?…])\s+|(?<=।)\s*(?=\S)|(?<=[!?]{2})(?=\S)/)) {
       // "Doctors don't want you to know this: <claim>" → keep the claim after the colon when it is substantial,
       // unless the lead-in denies it ("It is a hoax that: …"); a call to action ("Share, not their lies: …") is still split off
       const i = part.indexOf(': ');
       if (i > 0 && (CALL_TO_ACTION.test(clean(part.slice(0, i))) || !DENIAL.test(part.slice(0, i))) && part.slice(i + 2).split(/\s+/).length >= 5) out.push(part.slice(0, i), part.slice(i + 2)); else out.push(part);
     }
   }
-  return out.map(clean).map(s => s.replace(/[.!…]+$/, '').trim()).filter(Boolean);
+  return out.map(clean).map(s => s.replace(/[.!…।]+$/, '').trim()).filter(Boolean);
 }
 
 function scoreSentence(s) {
@@ -38,21 +55,25 @@ function scoreSentence(s) {
   const why = [];
   let score = 0;
   if (words.length < 5 || words.length > 45) return { score: -1, why };
-  if (/\?$/.test(s) || CALL_TO_ACTION.test(s)) return { score: -1, why };
-  if (DATE_RE.test(s)) { score += 2; why.push('date'); }
-  else if (NUMBER_RE.test(s)) { score += 2; why.push('number'); }
+  if (/[?？]$/.test(s) || CALL_TO_ACTION.test(s) || BN_CTA.test(s)) return { score: -1, why };
+  const data = s.replace(TIME_RE, ' ');
+  if (DATE_RE.test(data) || BN_DATE.test(data)) { score += 2; why.push('date'); }
+  else if (NUMBER_RE.test(data)) { score += 2; why.push('number'); }
   const verb = CLAIM_VERBS.exec(s); if (verb) { score += 3; why.push(`"${verb[0].toLowerCase()}"`); }
+  const local = [...new Set([...(s.match(BN_CLAIM) || []), ...(s.match(BANGLISH_CLAIM) || []).map(w => w.toLowerCase())])];
+  if (local.length) { if (!verb) { score += 3; why.push(`"${local[0]}"`); } if (local.length > 1) { score += 1; why.push('named entity'); } }
+  if (GREETING.test(s)) score -= 2;
   // Named entities: capitalised words that do not start the sentence (shouting in ALL CAPS does not count)
-  const names = words.slice(1).filter(w => /^[A-Z][a-z]+(?:[-'][A-Za-z]+)?[,.;:]?$/.test(w) && !STOP.has(w.toLowerCase().replace(/\W/g, '')));
+  const names = words.slice(1).filter(w => /^[A-Z][a-z]+(?:[-'][A-Za-z]+)?[,.;:]?$/.test(w) && !STOP.has(w.toLowerCase().replace(/\W/g, '')) && !NOT_NAMES.test(w.replace(/\W/g, '')));
   if (names.length) { score += Math.min(2, names.length); why.push('named entity'); }
-  const personal = (s.match(FIRST_SECOND_PERSON) || []).length;
+  const personal = (s.match(FIRST_SECOND_PERSON) || []).length + (s.match(BN_PERSONAL) || []).length;
   if (personal) score -= Math.min(4, 2 * personal); // personal anecdotes are rarely fact-checkable
   return { score, why };
 }
 
 // Short keyword query: the API matches claim text, and long sentences full of filler return nothing.
 function toQuery(claim) {
-  const kept = claim.replace(/[“”"'’]/g, '').split(/[^\p{L}\p{N}%$€£]+/u).filter(w => w && !STOP.has(w.toLowerCase()) && !HYPE.test(w));
+  const kept = claim.replace(/[“”"'’]/g, '').split(/[^\p{L}\p{M}\p{N}%$€£]+/u).filter(w => w && !STOP.has(w.toLowerCase()) && !HYPE.test(w));
   return kept.slice(0, 10).join(' ').toLowerCase();
 }
 
