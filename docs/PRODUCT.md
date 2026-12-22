@@ -1,6 +1,6 @@
 # Product spec: simple first, deep when needed
 
-Read [MISSION.md](MISSION.md) first. This document turns it into concrete product decisions for everyone building Scam Bunker (Claude Code agents, Devin sessions, human contributors).
+Read [MISSION.md](MISSION.md) first, and [ROADMAP.md](ROADMAP.md) for what comes next. This document turns it into concrete product decisions for everyone building Scam Bunker (Claude Code agents, Devin sessions, human contributors).
 
 ## The problem with the current UI
 
