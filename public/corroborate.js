@@ -94,62 +94,9 @@
   }
 
   // ======================= Reporting routes (P2-5) =======================
-  // Every URL below was opened and checked when added (Nov 2026). Phone numbers are the organisations' published lines.
-  const ROUTES = {
-    countries: {
-      BD: { name: 'Bangladesh', emergency: '999', routes: [
-        { name: 'CID Cyber Police Centre (Bangladesh Police)', url: 'https://www.cid.gov.bd/public/cpc', phone: '01320010148', email: 'cyber@police.gov.bd', what: 'Online fraud, hacking, impersonation and other cyber crime, nationwide.' },
-        { name: 'Police Cyber Support for Women (PCSW)', url: 'https://www.police.gov.bd/en/police_cyber_support_for_women', phone: '01320000888', email: 'cybersupport.women@police.gov.bd', what: 'Harassment, sextortion and abuse of women online.' },
-        { name: 'DMP Cyber Crime Investigation (CTTC)', url: 'https://dmp.gov.bd/', email: 'cyberhelp@dmp.gov.bd', what: 'Cyber crime in the Dhaka Metropolitan area.' },
-        { name: 'BTRC Complain Box', url: 'https://crm.btrc.gov.bd/', what: 'Fraud calls/SMS and complaints against mobile operators or ISPs (SIM misuse, unresolved operator complaints).' },
-        { name: 'bKash fraud helpline', url: 'https://www.bkash.com/en/customer-service/avoid-fraud', phone: '16247', what: 'Report a fraudulent bKash transaction or number immediately (24/7). Never share your PIN or OTP. Alternative line 02-55663001 (bkash.com contact page).' },
-        { name: 'Bangladesh Bank CIPC', url: 'https://www.bb.org.bd/en/index.php/services/cipc_procedure', phone: '16236', email: 'bb.cipc@bb.org.bd', what: 'Escalate a complaint against a bank or mobile financial service after the provider has not resolved it.' },
-        { name: 'BGD e-GOV CIRT', url: 'https://www.cirt.gov.bd/', what: 'National CERT: phishing sites, malware and security incidents.' },
-      ] },
-      US: { name: 'United States', emergency: '911', routes: [
-        { name: 'FBI Internet Crime Complaint Center (IC3)', url: 'https://www.ic3.gov/', what: 'Online fraud and crypto investment scams, especially with losses.' },
-        { name: 'FTC ReportFraud', url: 'https://reportfraud.ftc.gov/', what: 'Scams, impersonation, bad business practices.' },
-      ] },
-      GB: { name: 'United Kingdom', emergency: '999', routes: [
-        { name: 'Report Fraud (England, Wales, Northern Ireland)', url: 'https://www.reportfraud.police.uk/', phone: '0300 123 2040', what: 'Fraud and cyber crime. Replaced Action Fraud in December 2025. In Scotland call Police Scotland on 101.' },
-        { name: 'NCSC: report a scam email or website', url: 'https://www.ncsc.gov.uk/collection/phishing-scams/report-scam-email', what: 'Forward phishing email to the Suspicious Email Reporting Service; report scam websites.' },
-      ] },
-      CA: { name: 'Canada', emergency: '911', routes: [
-        { name: 'Canadian Anti-Fraud Centre', url: 'https://antifraudcentre-centreantifraude.ca/', what: 'Fraud and scams, including crypto and romance scams.' },
-      ] },
-      AU: { name: 'Australia', emergency: '000', routes: [
-        { name: 'Scamwatch (ACCC)', url: 'https://www.scamwatch.gov.au/report-a-scam', what: 'Report a scam to help warn others.' },
-        { name: 'ReportCyber (ASD)', url: 'https://www.cyber.gov.au/report-and-recover/report', what: 'Cyber crime with losses or identity theft; referred to police.' },
-      ] },
-      IN: { name: 'India', emergency: '112', routes: [
-        { name: 'National Cyber Crime Reporting Portal', url: 'https://cybercrime.gov.in/', what: 'Financial fraud and other cyber crime.' },
-      ] },
-    },
-    platforms: [
-      { key: 'meta', match: /facebook|instagram|messenger|threads|\bmeta\b/i, name: 'Facebook / Instagram (Meta)', url: 'https://www.meta.com/safety/scam-protection-center/safety-tips/how-to-report-on-meta/', what: 'Use “Report” on the post, profile or message; this page lists every route.' },
-      { key: 'whatsapp', match: /whatsapp/i, name: 'WhatsApp', url: 'https://faq.whatsapp.com/1142481766359885', what: 'Chat → contact or group info → Report. WhatsApp receives the last five messages.' },
-      { key: 'telegram', match: /telegram/i, name: 'Telegram', url: 'https://telegram.org/faq_spam', what: 'Report the account or channel in the app; see the Spam FAQ.' },
-      { key: 'linkedin', match: /linkedin/i, name: 'LinkedIn', url: 'https://www.linkedin.com/help/linkedin/answer/a1338436', what: 'Report fake profiles and fake recruiters from the profile’s “More” menu.' },
-      { key: 'tiktok', match: /tiktok/i, name: 'TikTok', url: 'https://support.tiktok.com/en/safety-hc/report-a-problem', what: 'Long-press or Share → Report on the video, account or comment.' },
-      { key: 'youtube', match: /youtube/i, name: 'YouTube', url: 'https://support.google.com/youtube/answer/2802027', what: 'Report the video, channel, comment or ad.' },
-      { key: 'reddit', match: /reddit/i, name: 'Reddit', url: 'https://support.reddithelp.com/hc/en-us/articles/360058309512', what: 'Report the post, comment or account.' },
-      { key: 'x', match: /\bx\b|twitter/i, name: 'X / Twitter', url: null, what: 'Use “Report post” or “Report account” from the ⋯ menu in the app (no public form verified).' },
-    ],
-    web: [
-      { name: 'Google Safe Browsing: report phishing', url: 'https://safebrowsing.google.com/safebrowsing/report_phish/', what: 'Gets a phishing URL blocked in Chrome, Firefox and Safari.' },
-      { name: 'Microsoft: report an unsafe site', url: 'https://www.microsoft.com/en-us/wdsi/support/report-unsafe-site', what: 'Blocks the URL in Edge / SmartScreen.' },
-      { name: 'Netcraft', url: 'https://report.netcraft.com/report', what: 'Phishing and fraud sites; Netcraft notifies hosts and registrars.' },
-      { name: 'APWG', url: 'https://apwg.org/reportphishing/', what: 'Forward phishing emails to the Anti-Phishing Working Group.' },
-      { name: 'Chainabuse', url: 'https://www.chainabuse.com/', what: 'Crypto scam addresses and sites (public, multi-chain).' },
-    ],
-  };
-  function routesFor(platform, country) {
-    return {
-      country: ROUTES.countries[country] || null,
-      platforms: platform ? ROUTES.platforms.filter(p => p.match.test(platform)) : [],
-      web: ROUTES.web,
-    };
-  }
+  // The data lives in public/shared/report-routes.js, shared with Simple mode (public/report-local.js).
+  const RR = typeof window !== 'undefined' && window.ScamBunkerReportRoutes ? window.ScamBunkerReportRoutes : require('./shared/report-routes.js');
+  const ROUTES = RR.ROUTES, routesFor = RR.routesFor;
 
   const api = { sunPosition, refraction, shadow, compass, angDiff, parseOffset, localToUtc, timesForShadow, routesFor, ROUTES };
   if (typeof window !== 'undefined') window.ScamBunkerCorroborate = api;
@@ -163,6 +110,7 @@
   style.textContent = '[data-panel="corroborate"] a { color: var(--accent); } [data-panel="corroborate"] h3 { margin: 22px 0 10px; } [data-panel="corroborate"] h4 { margin: 16px 0 8px; }';
   document.head.appendChild(style);
   const $ = s => document.querySelector(s);
+  const localStore = () => { try { return window.localStorage; } catch { return null; } };
   const panelEl = () => document.querySelector('[data-panel="corroborate"]');
   const safeUrl = u => (/^https?:\/\//i.test(u || '') ? u : null);
   const ext = (u, label) => (safeUrl(u) ? `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(label)} ↗<span class="sr-only"> (opens in a new tab)</span></a>` : esc(label));
@@ -187,7 +135,7 @@
     const p = panelEl(); if (!p) return;
     if (!c) { p.innerHTML = '<p class="empty">Analyse something first. Corroboration checks use the date, place and links from the case.</p>'; return; }
     const d = caseDefaults(c), st = c.corroborate || (c.corroborate = {});
-    const f = st.form || (st.form = { ...d, domain: d.domains[0] || '', claim: '', bearing: '', ratio: '', country: SB.store.get('sb-corroborate-country', 'BD'), platformSel: d.platform });
+    const f = st.form || (st.form = { ...d, domain: d.domains[0] || '', claim: '', bearing: '', ratio: '', country: SB.store.get('sb-corroborate-country', RR.currentCountry(localStore()) === RR.NONE ? 'BD' : RR.currentCountry(localStore())), platformSel: d.platform });
     const countries = Object.entries(ROUTES.countries).map(([k, v]) => [k, v.name]);
     p.innerHTML = `
       <p class="callout">Each check is a <b>lead, not a verdict</b>. Nothing leaves your machine until you press a lookup button; sun position is computed locally. Examples here are invented.${isStatic() ? ' <b>Web version:</b> there is no Scam Bunker server here, so weather, certificate and phishing-list lookups go straight from your browser to Open-Meteo and GitHub (ScamSniffer list).' : ''}</p>
@@ -230,7 +178,7 @@
   }
 
   function routeCard(r) {
-    const bits = [r.phone && `Phone <b>${esc(r.phone)}</b>`, r.email && `Email <code>${esc(r.email)}</code>`].filter(Boolean).join(' · ');
+    const bits = [r.phone && `Phone <b>${esc(r.phone)}</b>`, r.email && `Email <code>${esc(r.email)}</code>`, r.checked && `Last checked ${esc(r.checked)}`].filter(Boolean).join(' · ');
     return `<div class="linkcard"><div class="top"><b>${ext(r.url, r.name)}</b></div><p class="muted">${esc(r.what)}${bits ? '<br>' + bits : ''}</p></div>`;
   }
   function renderRoutes(f) {
@@ -387,7 +335,7 @@
   document.addEventListener('sb:case', e => {
     const c = e.detail; if (!c || contributed.has(c) || typeof SB.addActions !== 'function' || !caseDefaults(c).domains.length) return;
     contributed.add(c);
-    try { SB.addActions(c, [{ key: 'act.reportFake', text: 'If the link looks fake, report it to Google so browsers warn other people.', href: 'https://safebrowsing.google.com/safebrowsing/report_phish/' }]); } catch { }
+    try { SB.addActions(c, [{ key: 'act.reportFake', text: 'If the link looks fake, report it to Google so browsers warn other people.', href: 'https://safebrowsing.google.com/safebrowsing/report_phish/', label: 'Report a phishing site to Google' }]); } catch { }
   });
 
   document.addEventListener('click', e => {
