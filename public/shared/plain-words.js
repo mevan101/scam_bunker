@@ -83,6 +83,11 @@
   // Only a link was given (typed, or read from a QR code), so all we could judge is the address, never the page behind it.
   // About one phishing address in five has nothing wrong with it, so a clean one must not read as "low risk".
   const linkOnly = c => !!c && !!(c.url || c.heuristics?.links?.length) && !/[\p{L}\p{N}]/u.test((c.heuristics?.entities?.urls || []).reduce((s, u) => s.replace(u, ' '), String(c.text || '')).replace(/https?:\/\/\S*/gi, ' '));
+  // Say exactly what was looked at: public/feeds.js may also have compared the link with public phishing lists.
+  const linkChecked = c => {
+    const done = (c.feeds?.lists || []).filter(l => l.state === 'ok' || l.state === 'stale').length;
+    return c.feeds?.status === 'run' ? t('reason.none.link.running') : done ? t(done === 1 ? 'reason.none.link.list' : 'reason.none.link.lists', { n: done }) : t('reason.none.link');
+  };
   function verdictCopy(v, c) {
     if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
       const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk), rw = riskWord(risk);
@@ -131,7 +136,7 @@
       else if (f.exif && !Object.keys(f.exif).length) out.push({ weight: 'info', quote: '', text: t('reason.stripped'), source: 'image' });
     }
     (c.simpleReasons || []).forEach(r => out.push({ weight: r.weight || 'moderate', quote: r.quote || '', text: r.key ? tx(r.key, r.text, r.vars) : r.text, source: r.source || 'module' }));
-    if (!out.length) out.push(linkOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.link'), source: 'links' } : mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
+    if (!out.length) out.push(linkOnly(c) ? { weight: 'info', quote: '', text: linkChecked(c), source: 'links' } : mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
     // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.

@@ -749,5 +749,14 @@
   "link.malformed": "This is not a properly written web address.",
   "verdict.link-only": "We can’t tell from the address alone",
   "sub.linkOnly": "Nothing looks wrong with the address, but we did not open the page, and many fake sites have an ordinary-looking address. Don’t enter a password, code or card number unless you went there yourself.",
-  "reason.none.link": "We checked only how the address is written. We did not open the page. If the link came in a message, paste the whole message for a better answer."
+  "reason.none.link": "We checked only how the address is written. We did not open the page. If the link came in a message, paste the whole message for a better answer.",
+  "feeds.site": "This website is on a public list of known phishing sites ({names}, list from {date}). Don’t open it or type anything into it.",
+  "feeds.site.old": "This website is on a public list of known phishing sites ({names}, list from {date}, an older copy because we couldn’t get a newer one). Don’t open it or type anything into it.",
+  "feeds.page": "This page is on a public list of known phishing pages ({names}, list from {date}). Don’t open it or type anything into it. Only this page is listed, not the rest of {host}.",
+  "feeds.page.old": "This page is on a public list of known phishing pages ({names}, list from {date}, an older copy because we couldn’t get a newer one). Don’t open it or type anything into it. Only this page is listed, not the rest of {host}.",
+  "feeds.pages": "Several pages on {host} are on a public list of known phishing pages ({names}, list from {date}). Don’t open them or type anything into them. Only those pages are listed, not the rest of the website.",
+  "feeds.pages.old": "Several pages on {host} are on a public list of known phishing pages ({names}, list from {date}, an older copy because we couldn’t get a newer one). Don’t open them or type anything into them. Only those pages are listed, not the rest of the website.",
+  "reason.none.link.running": "We checked how the address is written and are now comparing it with public lists of phishing sites. We did not open the page.",
+  "reason.none.link.list": "We checked how the address is written and compared it with one public list of phishing sites. It is not listed, but new fake sites appear every day. We did not open the page. If the link came in a message, paste the whole message for a better answer.",
+  "reason.none.link.lists": "We checked how the address is written and compared it with {n} public lists of phishing sites. It is not listed, but new fake sites appear every day. We did not open the page. If the link came in a message, paste the whole message for a better answer."
 }

@@ -2,8 +2,9 @@
 // static mode downloads them straight from raw.githubusercontent.com, server mode asks the local app (/api/feeds/list).
 const { test, expect, openApp, runText, setMode } = require('./fixtures');
 
+const zlib = require('node:zlib');
+
 const LISTS = {
-  'Phishing.Database': 'fake-bank-login.example\npicnic-photos.test\nsites.google.com\n',
   'public_feed': 'https://parcel-fee.example/pay/now\n',
   'eth-phishing-detect': JSON.stringify({ version: 2, whitelist: [], fuzzylist: [], blacklist: ['drainer-airdrop.test'] }),
   'scam-database': JSON.stringify(['drainer-airdrop.test']),
@@ -14,6 +15,10 @@ async function serveLists(page, isStatic, { fetchedAt = Date.now() } = {}) {
   const sent = [];
   page.on('request', r => sent.push({ url: r.url(), body: r.postData() || '' }));
   if (isStatic) {
+    // Phishing.Database is served by the site itself, as a compact gzip copy (scripts/fetch-lists.js).
+    await page.route('**/lists/phishingdb.*', route => route.request().url().endsWith('.json')
+      ? route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ v: 2, fetchedAt, count: 3 }) })
+      : route.fulfill({ status: 200, contentType: 'application/gzip', body: zlib.gzipSync(SERVER.phishingdb) }));
     await page.route('https://raw.githubusercontent.com/**', route => {
       const repo = new URL(route.request().url()).pathname.split('/')[2];
       return LISTS[repo] ? route.fulfill({ status: 200, contentType: 'text/plain', headers: { 'access-control-allow-origin': '*' }, body: LISTS[repo] }) : route.abort();
@@ -65,6 +70,43 @@ test('Simple mode says it in plain words and raises a clean-looking case to warn
   await expect(page.locator('#s-result').getByText('This website is on a public list of known phishing sites')).toBeVisible();
   await expect(page.locator('#s-verdict-h')).toHaveText('We found warning signs');
   await expect(page.locator('#s-why-h').locator('..')).not.toContainText(/C2|Admiralty/);
+});
+
+test('a clean link says how many lists it was compared with; a listed one is explained in Bangla too', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page, { mode: 'simple' });
+  const check = async t => { await page.fill('#s-text', t); await page.click('#s-go'); };
+  await check('https://www.example.org/');
+  await expect(page.locator('#s-result .s-reasons')).toContainText('compared it with 4 public lists of phishing sites');
+  await page.click('[data-lang-set="bn"]');
+  await expect(page.locator('#s-result .s-reasons')).toContainText('৪টা পাবলিক তালিকার');
+  await check('https://picnic-photos.test/album');
+  const why = page.locator('#s-result .s-reasons');
+  await expect(why).toContainText('ফিশিং সাইটের একটা পাবলিক তালিকায় আছে');
+  await expect(why).not.toContainText(/This website|January|December/);
+  await page.click('[data-lang-set="en"]');
+  await expect(why).toContainText(/list from \d+ [A-Z][a-z]+ \d{4}/);
+});
+
+test('web version: an old published copy is still used, and says so', async ({ page }, info) => {
+  test.skip(info.project.name !== 'static', 'static mode only');
+  await serveLists(page, true, { fetchedAt: Date.now() - 3 * 864e5 });
+  await openApp(page);
+  await runText(page, 'Hi! The photos from Saturday are here: https://picnic-photos.test/album');
+  await expect(page.locator('#v-title')).toHaveText('Suspicious');
+  await page.click('#tab-links');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('older copy');
+  await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('This website has no newer copy yet');
+});
+
+test('when no list can be downloaded, a clean link does not claim to have been compared with any', async ({ page }, info) => {
+  await page.route('https://raw.githubusercontent.com/**', r => r.abort());
+  await page.route('**/api/feeds/list', r => r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"down"}' }));
+  await page.route('**/api/corroborate/scamsniffer', r => r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"down"}' }));
+  await openApp(page, { mode: 'simple' });
+  await page.fill('#s-text', 'https://www.example.org/'); await page.click('#s-go');
+  await expect(page.locator('#s-result .s-reasons')).toContainText('We checked only how the address is written');
+  await expect(page.locator('#s-result .s-reasons')).not.toContainText('public lists');
 });
 
 test('the raised verdict is saved, and turning the list off restores the original', async ({ page }, info) => {

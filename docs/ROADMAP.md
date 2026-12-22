@@ -16,7 +16,7 @@ Measured on messages the rules were never tuned on (the TEST halves in `test/ben
 |---|---|---|---|
 | Bangla / Banglish scams that get a warning | 68.4% | 85% | Our main audience |
 | English SMS spam that gets a warning | 58.1% | 70% | The most common format |
-| Phishing links that get a warning, from the address alone | 33.2% | see iteration 5 | A link is often all people have |
+| Phishing links that get a warning (address signs plus the largest public list) | 38.8% (33.2% from the address alone) | see iteration 5 | A link is often all people have |
 | Real sites wrongly called suspicious, out of 127 real pages | 0 (10 before this fix, one of them a Bangladeshi bank) | 0 | A false accusation against a real bank |
 | Harmless Bangla messages wrongly flagged | 1 in 427 | at most 3 in 427 | False alarms make people stop trusting it |
 | Invented genuine bank and code notices wrongly flagged | 0 of 28 | 0 | The worst mistake to make |
@@ -68,6 +68,10 @@ Measured on a 390 by 844 phone with an invented parcel scam and an invented PIN 
 - Done: a clean link says "We can't tell from the address alone" with risk "Not known". It used to say "Low".
 - Done: new signs for hacked-site folders, bank words on free hosting, named short links, and email addresses inside links.
 - Phishing links caught went from 32.6% to 33.2% on unseen addresses, so this barely moved. About one in five has nothing wrong in the address itself, and the public set's genuine half is only bare home pages, so it cannot show false alarms on real login pages.
+
+- Done: the largest public phishing list works again. Its file had moved, so the download failed and nobody noticed. The website now publishes its own copy twice a day, and that job fails if any list stops downloading.
+- With that list, 301 of 775 unseen phishing addresses get a warning instead of 257, and still 1 of 751 genuine home pages. Phishing addresses in the test set may be on the list for the same reason they are in the set, so real use may be lower. Of 300 links reported to OpenPhish on 22 December 2026, only 12 were on it: lists are slow to learn about new sites.
+- Done: a clean link says how many lists it was compared with, in English and Bangla.
 
 **Finish line (changed):** the old target of 50% from the address alone would push us into guessing. New target: 0 genuine pages flagged in `test/fixtures/genuine-links.js`, and the website's age one tap away on every link result. To catch more, look at evidence beyond the address: its age and public phishing lists.
 
