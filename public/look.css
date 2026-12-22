@@ -121,6 +121,20 @@ html:has(#s-result:not([hidden])) .s-cover { display: none; }
 .s-r-n { display: grid; place-items: center; width: 26px; height: 26px; margin-top: 2px; border-radius: 13px; background: var(--ink); color: var(--surface); font: 700 13px/1 var(--sans); }
 .s-reasons > li.w-info .s-r-n, .s-reasons > li.w-ok .s-r-n { background: var(--subtle-2); color: var(--ink-2); }
 
+/* Folded parts: a full-width row with an arrow. */
+.s-fold > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.s-fold > summary::-webkit-details-marker { display: none; }
+.s-fold > summary::after { content: ""; flex: none; width: 9px; height: 9px; margin-right: 4px; border: solid var(--ink-2); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.s-fold[open] > summary::after { transform: rotate(-135deg); }
+.s-fold > summary h3, .ai-local .s-fold > summary h3 { margin: 0; }
+.s-fold[open] > summary { margin-bottom: 10px; }
+.s-fold > summary + .s-sec-lede { margin-top: 0; }
+.s-card.s-fold > .s-card { padding: 16px 0 0; margin-top: 16px; border: 0; border-top: 1px solid var(--line); border-radius: 0; }
+.s-more-fold { margin-top: 8px; }
+.s-more-fold > summary { padding: 0 4px; font-size: 15px; font-weight: 600; color: var(--ink); }
+.s-reasons q.sr-only + p { margin-top: 8px; }
+html:has(#s-result:not([hidden]) [data-paid-open]) .s-paid-home { display: none; } /* the result has its own */
+
 /* What to do: short by default */
 .s-do { border-top: 6px solid var(--hl); }
 .s-actions.is-clipped:not(.is-open) > li.s-more { display: none; }
@@ -160,6 +174,10 @@ html:has(#s-result:not([hidden])) .s-result { margin-top: 24px; }
   .s-cover { margin-top: 36px; }
   .s-verdict { padding: 22px 18px 18px; border-left-width: 6px; }
   .s-ev-text { padding: 14px; font-size: 16px; }
+  .s-ev-text { margin: 0 0 14px; }
+  .s-card.s-fold, .ai-local { padding-block: 8px; }
+  .s-card.s-fold[open], .ai-local:has(> .s-fold[open]) { padding-bottom: 20px; }
+  html:has(#s-result:not([hidden])) .s-examples { display: none; }
 }
 @media (min-width: 641px) and (max-width: 960px) { .s-cover-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (prefers-reduced-motion: reduce) { .s-kind { transition: none; } .s-kind:hover { transform: none; } }

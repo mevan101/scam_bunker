@@ -253,8 +253,11 @@
     el.hidden = !current;
     if (!current) return;
     const anyOn = state.classifier === 'ready' || state.explainer === 'ready';
-    el.innerHTML = `<h3 id="ail-h">${esc(tx('ail.h', 'On-device AI check'))}</h3>${classifierHtml()}${explainerHtml()}
-      ${anyOn ? '<div class="ail-row"><button type="button" class="link" data-ail="off">Stop using on-device AI</button></div>' : ''}`;
+    // Until someone turns it on this is only an offer, so on a phone it is one line. Anything in progress stays in view.
+    const offer = state.classifier === 'off' && state.explainer === 'off', was = el.querySelector('details');
+    const open = !offer || (was ? was.open : matchMedia('(min-width: 961px)').matches);
+    el.innerHTML = `<details class="s-fold"${open ? ' open' : ''}><summary><h3 id="ail-h">${esc(tx('ail.h', 'On-device AI check'))}</h3></summary>${classifierHtml()}${explainerHtml()}
+      ${anyOn ? '<div class="ail-row"><button type="button" class="link" data-ail="off">Stop using on-device AI</button></div>' : ''}</details>`;
   }
 
   async function runClassifier(c) {

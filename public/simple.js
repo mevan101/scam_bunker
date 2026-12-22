@@ -175,6 +175,15 @@
   };
   const BAR_N = { 'Low': 1, 'Medium': 2, 'High': 3, 'Very high': 4 };
 
+  // Folded parts. On a wide screen there is room, so they start open. On a phone "Check it yourself" starts open only
+  // when the answer is not already a clear scam. What the person opened or closed survives a re-render of the same case.
+  const wide = matchMedia('(min-width: 961px)');
+  let folds = { id: null };
+  const isOpen = (c, key, byDefault) => { if (folds.id !== c.id) folds = { id: c.id }; return folds[key] ?? byDefault; };
+  result.addEventListener('click', e => { // the click comes before the fold changes, so the new state is the opposite one
+    const d = e.target.closest('summary')?.parentElement; if (d?.dataset.fold) folds[d.dataset.fold] = !d.open;
+  });
+
   function render(c, { reveal } = {}) {
     if (!c) return;
     const v = c.final || c.local; if (!v) return;
@@ -186,7 +195,8 @@
     const FOC = 'a[href],button,textarea,input,select,[tabindex]', prev = document.activeElement;
     const had = prev && prev !== document.body && result.contains(prev) ? { id: prev.id, i: [...result.querySelectorAll(FOC)].indexOf(prev) } : null;
     result.hidden = false;
-    const ev = evidenceHtml(c, reasons), MAX_ACTS = 4;
+    const { html: ev, marked } = evidenceHtml(c, reasons), MAX_ACTS = 4;
+    const clear = ['Scam', 'Likely scam'].includes(v.verdict), selfOpen = isOpen(c, 'self', wide.matches || !clear), moreOpen = isOpen(c, 'more', wide.matches);
     result.innerHTML = `
       <article class="s-card s-verdict tone-${vc.tone}" data-tour="verdict" aria-labelledby="s-verdict-h">
         <div class="s-v-top"><span class="s-v-icon">${ICON[vc.tone]}</span><span class="s-v-word">${esc(vc.toneWord)}</span></div>
@@ -207,22 +217,17 @@
       </section>
 
       <div class="s-main">
-      ${ev ? `<section class="s-card s-sec s-evidence" aria-labelledby="s-ev-h">
-        <h3 id="s-ev-h">${esc(tx('result.evidence', 'What we spotted in it'))}</h3>
-        <p class="s-ev-text">${ev}</p>
-        <p class="s-sec-lede">${esc(tx('result.evidenceLede', 'The marked words are what the reasons below are about.'))}</p>
-      </section>` : ''}
-
       <section class="s-card s-sec" data-tour="reasons" aria-labelledby="s-why-h">
         <h3 id="s-why-h">${esc(t('result.why'))}</h3>
-        <ol class="s-reasons">${reasons.map((r, i) => `<li class="w-${esc(r.weight)}"><span class="s-r-n" aria-hidden="true">${i + 1}</span><div><span class="w ${esc(r.weight)}">${esc(weightWord(r.weight))}</span>${r.quote ? `<q>${esc(r.quote)}</q>` : ''}<p>${esc(r.text)}</p></div></li>`).join('')}</ol>
+        ${ev ? `<p class="s-ev-text">${ev}</p>` : ''}
+        <ol class="s-reasons">${reasons.map((r, i) => `<li class="w-${esc(r.weight)}"><span class="s-r-n" aria-hidden="true">${i + 1}</span><div><span class="w ${esc(r.weight)}">${esc(weightWord(r.weight))}</span>${r.quote ? `<q${marked.has(i + 1) ? ' class="sr-only"' : ''}>${esc(r.quote)}</q>` : ''}<p>${esc(r.text)}</p></div></li>`).join('')}</ol>
       </section>
 
-      ${checks.length ? `<section class="s-card s-sec" aria-labelledby="s-self-h">
-        <h3 id="s-self-h">${esc(t('result.self'))}</h3>
+      ${checks.length ? `<details class="s-card s-sec s-fold" data-fold="self" data-self-checks${selfOpen ? ' open' : ''}>
+        <summary><h3 id="s-self-h">${esc(t('result.self'))}</h3></summary>
         <p class="s-sec-lede">${esc(t('result.selfLede'))}</p>
         <ul class="s-tools">${checks.map(x => `<li><a class="s-tool" href="${esc(x.href)}" target="_blank" rel="noopener noreferrer"><span><b>${esc(x.label)}</b>${x.how ? `<small>${esc(x.how)}</small>` : ''}</span>${ICON.ext}<span class="sr-only"> ${esc(t('a11y.newTab'))}</span></a></li>`).join('')}</ul>
-      </section>` : ''}
+      </details>` : ''}
 
       ${hidden.length ? `<section class="s-card s-sec s-hidden" aria-labelledby="s-hid-h">
         <h3 id="s-hid-h"><span class="s-h-icon">${ICON.eye}</span>${esc(t('result.hidden'))}</h3>
@@ -233,10 +238,15 @@
       <footer class="s-foot">
         <div class="s-foot-actions">
           <button type="button" class="primary s-btn s-btn-main" data-copy-simple>${esc(t('result.copy'))}</button>
-          <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
-          <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
-        ${SB.aiFooter ? SB.aiFooter(c) : ''}
         </div>
+        <details class="s-fold s-more-fold" data-fold="more"${moreOpen ? ' open' : ''}>
+          <summary>${esc(tx('result.more', 'More options'))}</summary>
+          <div class="s-foot-actions">
+            <button type="button" class="ghost s-btn" data-open-full>${esc(t('result.openFull'))}</button>
+            <button type="button" class="ghost s-btn" data-handoff>${esc(t('result.handoff'))}</button>
+            ${SB.aiFooter ? SB.aiFooter(c) : ''}
+          </div>
+        </details>
         <p class="s-quiet">${esc(root.ScamBunkerHandoff?.wasSent(c) ? t(SB.isStatic() ? 'foot.browser.sent' : 'foot.device.sent') : t(SB.isStatic() ? 'foot.browser' : 'foot.device'))} ${agents}${intakeNote ? ` ${intakeNote}` : ''}</p>
       </footer>
       </div>`;
@@ -267,7 +277,7 @@
   const isWordCh = ch => !!ch && /[\p{L}\p{N}]/u.test(ch);
 
   function evidenceHtml(c, reasons) {
-    const text = String(c.text || '').slice(0, 1500); if (!text.trim()) return '';
+    const text = String(c.text || '').slice(0, 1500); if (!text.trim()) return { html: '', marked: new Set() };
     const { out: low, map } = foldText(text), spans = [];
     reasons.forEach((r, i) => {
       const raw = String(r.quote || ''), cut = /…\s*$/.test(raw);
@@ -285,7 +295,8 @@
       while (b < text.length && isWordCh(text[b])) b++; // a cut-off quote ends at a whole word
       spans.push({ a, b, ns: [i + 1], w: r.weight });
     });
-    if (!spans.length) return '';
+    if (!spans.length) return { html: '', marked: new Set() };
+    const marked = new Set(spans.flatMap(s => s.ns)); // these reasons need no visible quote: their number is on the words
     spans.sort((x, y) => x.a - y.a || y.b - x.b);
     // Overlapping quotes share one mark that carries every reason number, so no reason loses its badge.
     const groups = [];
@@ -299,7 +310,7 @@
       html += esc(text.slice(pos, g.a)) + `<mark class="s-mark m-${esc(g.w)}"><span class="s-mark-ns" aria-hidden="true">${g.ns.sort((x, y) => x - y).map(n => `<span class="s-mark-n">${n}</span>`).join('')}</span>${esc(text.slice(g.a, g.b))}</mark>`;
       pos = g.b;
     });
-    return html + esc(text.slice(pos)) + (String(c.text).length > 1500 ? '…' : '');
+    return { html: html + esc(text.slice(pos)) + (String(c.text).length > 1500 ? '…' : ''), marked };
   }
 
   result.addEventListener('click', async e => {
