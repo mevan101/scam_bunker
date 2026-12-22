@@ -271,6 +271,61 @@ test('weak-only rule matches read as a warning sign; no rule advice is dropped f
   assert.ok(r.length < 4096, 'still under Telegram’s limit');
 });
 
+test('Item 8: TELEGRAM_API_BASE env, deduped econsumer.gov, no mid-URL quote cut, ECONNREFUSED log, Bangla advice, BD routes for EN users', async () => {
+  // 1. TELEGRAM_API_BASE env is used by createBot
+  const prevBase = process.env.TELEGRAM_API_BASE;
+  let seenUrl = '';
+  try {
+    process.env.TELEGRAM_API_BASE = 'http://127.0.0.1:9999/';
+    const b = createBot({ token: TOKEN, engine, log: { log() { }, error() { } }, fetch: async u => { seenUrl = u; return { ok: true, status: 200, json: async () => ({ ok: true, result: { id: 1, username: 't' } }) }; } });
+    await b.call('getMe');
+    assert.strictEqual(seenUrl, `http://127.0.0.1:9999/bot${TOKEN}/getMe`, 'TELEGRAM_API_BASE env is respected without double slash');
+  } finally {
+    if (prevBase === undefined) delete process.env.TELEGRAM_API_BASE; else process.env.TELEGRAM_API_BASE = prevBase;
+  }
+
+  // 2. Dedupe repeated report links (econsumer.gov link must appear at most once)
+  const enReply = engine.check({ text: EN_SCAM, languageCode: 'en' }).reply;
+  const ecLinks = (enReply.match(/https:\/\/www\.econsumer\.gov/gi) || []).length;
+  assert.strictEqual(ecLinks, 1, `econsumer.gov link should appear once, got ${ecLinks}`);
+
+  // 3. Never cut a quote mid-URL
+  const longUrl = 'https://secure-account-verify-login.example.top/path/to/confirm/session/token12345';
+  const urlReply = engine.check({ text: `URGENT: verify your account now at ${longUrl} before it is locked`, languageCode: 'en' }).reply;
+  assert.doesNotMatch(urlReply, /https?:\/\/[^\s]*…/, 'must never cut a quote mid-URL');
+
+  // 4. Log refused connections with the error code (including AggregateError), never "TypeError"
+  const errs = [];
+  const agg = new AggregateError([Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), { code: 'ECONNREFUSED' })], 'AggregateError');
+  const fetchErr = new TypeError('fetch failed', { cause: agg });
+  const bErr = createBot({
+    token: TOKEN, engine,
+    log: { log() { }, error: m => errs.push(String(m)) },
+    sleep: async () => { bErr.stop(); },
+    fetch: async () => { throw fetchErr; },
+  });
+  await bErr.start();
+  assert.ok(errs.some(m => m.includes('ECONNREFUSED')), `expected ECONNREFUSED in log, got: ${errs.join(' | ')}`);
+  assert.ok(!errs.some(m => m.includes('TypeError')), `must not log TypeError: ${errs.join(' | ')}`);
+
+  // 5. Bangla replies translate the generic advice steps
+  const bnReply = engine.check({ text: 'জরুরি: আপনার বিকাশ অ্যাকাউন্ট বন্ধ হয়ে যাবে। এখনই আপনার OTP কোড আর PIN পাঠান এবং নিচের লিংকে ক্লিক করুন https://bkash-verify.top/pin', languageCode: 'bn' }).reply;
+  assert.doesNotMatch(bnReply, /Never share a code|Check with the company|Slow down\.|Do not tap the link/, 'generic steps must be translated in Bangla');
+  assert.match(bnReply, /কখনো কোনো কোড, পিন/, 'Bangla translated dont_share_code step present');
+
+  // 6. Bangladesh report routes shown when message is Bangla, Banglish, or mentions bKash/Nagad/Rocket even if Telegram language is English
+  for (const sample of [
+    'Your bKash account will be suspended! Send your PIN and OTP immediately to keep it active.',
+    'Urgent Nagad verification: share your 6-digit OTP code now or your wallet will be blocked.',
+    'Apnar Rocket account verify korun, ekhoni 500 taka pathan ar PIN din.',
+    BN_SCAM,
+  ]) {
+    const r = engine.check({ text: sample, languageCode: 'en' });
+    assert.strictEqual(r.country, 'BD', `expected BD country for "${sample.slice(0, 40)}"`);
+    assert.match(r.reply, /16247|999|cirt\.gov\.bd/, `expected Bangladesh report routes in reply for "${sample.slice(0, 40)}"`);
+  }
+});
+
 (async () => {
   let failed = 0;
   for (const [name, fn] of tests) {

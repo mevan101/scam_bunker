@@ -91,9 +91,10 @@ test('a detail seen in an earlier check gives one reason, not two with different
   await expect(page.locator('#s-result .s-reasons')).toBeVisible();
   const reasons = (await page.locator('#s-result .s-reasons li').allTextContents()).join('\n');
   expect(reasons.match(/earlier message|other message you checked/g) || [], reasons).toHaveLength(1);
-  const acts = (await page.locator('#s-result .s-actions li').allTextContents()).join('\n');
-  expect((acts.match(/Do not tap the link|Don’t open the link/g) || []).length, acts).toBe(1);
-  expect((acts.match(/report it to Google|phishing site to Google/g) || []).length, acts).toBeLessThanOrEqual(1);
+  // Count steps (list items), not phrases: one step's sentence and its link label can both name Google.
+  const steps = await page.locator('#s-result .s-actions li').allTextContents(), acts = steps.join('\n');
+  expect(steps.filter(x => /Do not tap the link|Don’t open the link/.test(x)).length, acts).toBe(1);
+  expect(steps.filter(x => /Google/.test(x)).length, acts).toBeLessThanOrEqual(1);
 });
 
 test('a video with no words is "not known" with advice that fits a video', async ({ page }) => {

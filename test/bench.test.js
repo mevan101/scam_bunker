@@ -109,5 +109,19 @@ const { guardedRequest } = require('../server/net-guard.js');
   assert.deepStrictEqual(['Adiniza 1.993 TL tutarinda trafik cezasi duzenlenmistir', 'Kargonuz yolda, takip için tıklayın', 'Chase: We blocked a sign-in attempt from a new device. If this was you, no action is needed.'].map(ds.trOrEn), ['tr', 'tr', 'en']);
   assert.strictEqual(isTrain({ id: 'uci-sms:1', text: 'Same text!', url: '' }), isTrain({ id: 'uci-sms:9', text: 'same  TEXT', url: '' }), 'duplicates fall on the same side of the ensemble split');
 
+  // Item 9: offline run (external datasets skipped) must NOT overwrite committed report.md/json; writes .cache/report.partial.md instead.
+  const { execFileSync } = require('child_process');
+  const repMdPath = path.join(__dirname, 'bench/report.md');
+  const repJsonPath = path.join(__dirname, 'bench/report.json');
+  const partialMdPath = path.join(ds.CACHE, 'report.partial.md');
+  const beforeMd = fs.existsSync(repMdPath) ? fs.readFileSync(repMdPath, 'utf8') : null;
+  const beforeJson = fs.existsSync(repJsonPath) ? fs.readFileSync(repJsonPath, 'utf8') : null;
+  if (fs.existsSync(partialMdPath)) fs.unlinkSync(partialMdPath);
+  const out = execFileSync(process.execPath, [path.join(__dirname, 'bench/run.js'), '--offline'], { encoding: 'utf8' });
+  assert.match(out, /partial report.*report\.partial\.md/i, 'stdout explains partial report was written');
+  assert.ok(fs.existsSync(partialMdPath), 'report.partial.md written to .cache');
+  assert.strictEqual(fs.existsSync(repMdPath) ? fs.readFileSync(repMdPath, 'utf8') : null, beforeMd, 'committed report.md untouched when offline');
+  assert.strictEqual(fs.existsSync(repJsonPath) ? fs.readFileSync(repJsonPath, 'utf8') : null, beforeJson, 'committed report.json untouched when offline');
+
   console.log(`bench harness ok (invented: F1 ${(results.invented.overall.f1 * 100).toFixed(1)}%, benign FPR ${(results.invented.overall.fpr * 100).toFixed(1)}%)`);
 })().catch(e => { console.error(e); process.exit(1); });

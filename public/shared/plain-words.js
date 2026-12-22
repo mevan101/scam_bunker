@@ -51,7 +51,20 @@
   const riskLabel = w => t(`risk.${slug(w)}`);
   const weightWord = w => has(`weight.${w}`, 'en') ? t(`weight.${w}`) : w;
   const RANK = { proof: 0, strong: 1, moderate: 2, info: 3, weak: 4, ok: 5 };
-  const short = (s, n = 70) => { s = String(s || '').replace(/\s+/g, ' ').trim(); return s.length > n ? s.slice(0, n - 1) + '…' : s; };
+  const short = (s, n = 70) => {
+    s = String(s || '').replace(/\s+/g, ' ').trim();
+    if (s.length <= n) return s;
+    const cut = n - 1;
+    // Never slice in the middle of a URL: cut cleanly before it, or keep the URL intact if it starts the quote.
+    for (const m of s.matchAll(/https?:\/\/\S+/gi)) {
+      const start = m.index, end = start + m[0].length;
+      if (start < cut && end > cut) {
+        if (start > 0) return s.slice(0, start).trimEnd() + '…';
+        return m[0] + (end < s.length ? '…' : '');
+      }
+    }
+    return s.slice(0, cut) + '…';
+  };
 
   // The reassuring headline is only allowed when every reason is ok/info (docs/COMPETITORS.md §4 item 1): even a weak
   // rule match is a warning sign, never "no known pattern".
@@ -132,6 +145,8 @@
       return text.indexOf(u) < 0;
     });
   }
+  // A module's step: its text and link label in the visitor's language when the module gave keys for them.
+  const actOf = a => [a.key ? tx(a.key, a.text, a.vars) : a.text, a.href, a.labelKey ? tx(a.labelKey, a.label, a.vars) : a.label];
   function plainActions(c, v) {
     const h = c.heuristics || { hits: [], links: [], entities: {} }, cat = v.category || h.category || '';
     const where = !c.platform ? t('act.where.app') : /Email|SMS/i.test(c.platform) ? t('act.where.email') : t('act.where.on', { platform: c.platform });
@@ -145,6 +160,7 @@
     const scammy = ['Scam', 'Likely scam', 'Suspicious'].includes(v.verdict);
     if (scammy) {
       add(t('act.noMoney'));
+      (c.simpleActions || []).filter(a => a.first).forEach(a => add(...actOf(a)));
       // One "don't open the link" step: a rule's own link advice already says it.
       if (hasLink && !(h.hits || []).some(x => x.advice === 'dont_click')) add(t('act.noLink'));
       if (/Phishing|Impersonation/.test(cat)) add(t('act.phishing'));
@@ -157,7 +173,7 @@
       if (/Tech support/.test(cat)) add(t('act.tech'));
       if (/Giveaway|Advance-fee/.test(cat)) add(t('act.prize'));
       add(t('act.block', { where }));
-      add(t('act.paid'), 'https://www.econsumer.gov/', t('act.paid.label'));
+      add(t('act.paid'), ...(c.reportCountry ? [] : ['https://www.econsumer.gov/', t('act.paid.label')]));
       if (links.some(l => l.risk >= 25)) add(t('act.reportSite'), 'https://safebrowsing.google.com/safebrowsing/report_phish/', t('act.reportSite.label'));
     } else if (v.verdict === 'Misleading / manipulated') {
       add(t('act.misleading.1')); add(t('act.misleading.2')); add(t('act.misleading.3'));
@@ -171,7 +187,7 @@
       add(t('act.ok.1'));
       add(t('act.ok.2'));
     }
-    (c.simpleActions || []).forEach(a => add(a.key ? tx(a.key, a.text, a.vars) : a.text, a.href, a.label));
+    (c.simpleActions || []).forEach(a => add(...actOf(a)));
     return acts;
   }
 
