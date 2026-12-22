@@ -6,6 +6,9 @@
 // (stale-while-revalidate) mixed a fresh index.html with the previous deploy's JS and CSS after every update, which
 // broke buttons for returning visitors until they found and clicked "Reload". A new worker also takes over at once.
 // Never cached: /api/*, the dev live-reload stream, non-GET requests and anything cross-origin (third-party APIs, fonts).
+// Shares sent to ./share-target/ are handled by share-sw.js and never go to the network; share-sw.js also adds the
+// share option to manifest.webmanifest, so only a device running this worker is offered it.
+importScripts('share-sw.js'); // "Share to Scam Bunker": answers ./share-target/ on the device
 const VERSION = 'dev';
 const ASSETS = ['./', './index.html'];
 const PREFIX = 'scam-bunker-';
@@ -55,6 +58,9 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('message', (event) => { if (event.data && event.data.type === 'SKIP_WAITING') self.skipWaiting(); });
 
 self.addEventListener('fetch', (event) => {
+  const share = self.ScamBunkerShare;
+  if (share && share.match(event.request)) { event.respondWith(share.respond(event.request)); return; }
   if (!cacheable(event.request)) return;
+  if (share && share.isManifest(event.request)) { event.respondWith(share.withShareTarget(networkFirst(event))); return; }
   event.respondWith(networkFirst(event));
 });

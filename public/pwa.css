@@ -7,3 +7,7 @@
 .pwa-update .pwa-reload:hover { background: color-mix(in srgb, var(--on-ink) 85%, var(--ink)); }
 .pwa-update .pwa-dismiss:hover { border-color: var(--on-ink); }
 .pwa-update button:focus-visible { outline: 2px solid var(--on-ink); outline-offset: 2px; }
+
+/* "Share to Scam Bunker" hint under the Simple box (share-target.js, Android only) */
+.s-share-hint { flex-wrap: wrap; margin-top: var(--s2); }
+.s-share-hint span { flex: 1 1 14rem; }
