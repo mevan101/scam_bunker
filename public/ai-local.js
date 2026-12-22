@@ -250,8 +250,9 @@
   }
   function paint() {
     const el = card(); if (!el) return;
-    el.hidden = !current;
-    if (!current) return;
+    // With no message text there is nothing for the model to read, so do not offer it (a running download stays visible).
+    el.hidden = !current || (state.classifier === 'off' && state.explainer === 'off' && !String(current.text || '').trim());
+    if (el.hidden) return;
     const anyOn = state.classifier === 'ready' || state.explainer === 'ready';
     // Until someone turns it on this is only an offer, so on a phone it is one line. Anything in progress stays in view.
     const offer = state.classifier === 'off' && state.explainer === 'off', was = el.querySelector('details');

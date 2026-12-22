@@ -19,6 +19,8 @@ const MESSAGES = {
   pin: 'আপনার বিকাশ অ্যাকাউন্ট আজ বন্ধ হয়ে যাবে। চালু রাখতে আপনার ওটিপি বলুন 01700000000',
   job: 'Ghore boshe protidin 1500 taka income, registration fee 500 taka bkash e pathan',
   parcel: 'Your parcel is held. Pay 1.99 fee https://dhl-pay.top/x',
+  link: 'https://cuenta-cliente.web.app/',
+  cleanLink: 'https://www.example.org/',
   ordinary: 'কাল বিকেলে ক্লাসের পর লাইব্রেরিতে দেখা হবে, নীল খাতাটা এনো',
 };
 test.use({ timezoneId: 'Asia/Dhaka' }); // the person this matters most to
@@ -49,6 +51,7 @@ test('"Already paid?" reads in Bangla for every kind of payment, and follows a l
 test('the home privacy line is honest once an online AI is turned on, in both languages', async ({ page }) => {
   const line = page.locator('#simple .s-privacy').first(), status = page.locator('#s-ai-status');
   await expect(status).toBeHidden();
+  await expect(line).toContainText('বিনামূল্যে'); // the Bangla file loads a moment after the click
   const before = await line.innerText();
   await page.evaluate(() => {
     ScamBunker.ai.register({ id: 'test-cloud', label: 'Test Cloud', kind: 'cloud', capabilities: ['classify'], available: async () => true, classify: async () => ({ scam: 0 }) });
