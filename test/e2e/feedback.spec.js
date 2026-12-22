@@ -5,6 +5,8 @@ const { test, expect, openApp, runSample } = require('./fixtures');
 const TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
 const axe = async (page, where) => {
   // Buttons fade their colours (.12s); measure contrast only once the theme change has finished animating.
+  // A message fading out at the bottom has low contrast for a moment; so wait until it has gone.
+  await expect(page.locator('#toast')).not.toHaveClass(/show/);
   await page.waitForFunction(() => document.getAnimations().every(a => a.playState !== 'running'));
   const { violations } = await new AxeBuilder({ page }).withTags(TAGS).analyze();
   expect(violations.map(v => `${where}: ${v.id} (${v.impact}) ${v.help}\n  ${v.nodes.slice(0, 5).map(n => n.target.join(' ')).join('\n  ')}`)).toEqual([]);

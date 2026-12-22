@@ -157,10 +157,13 @@ function observations(c) {
 }
 const dateWords = ms => (window.ScamBunkerI18n?.lang?.() === 'bn' ? new Date(ms).toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : K.plainDate(ms));
 function contribute(c) {
+  const had = (c.simpleReasons || []).length;
   c.simpleReasons = (c.simpleReasons || []).filter(r => r.source !== 'phishing-lists');
-  if (typeof SB.addReasons !== 'function') return;
-  // Also called with nothing to add: it redraws the result, which says how many lists a clean link was compared with.
-  try { SB.addReasons(c, groups(c.feeds?.hits || []).map(g => { const r = K.plainReason(g.host, g.hits, g.level); r.vars.date = dateWords(r.listDate); return r; })); } catch { }
+  const add = groups(c.feeds?.hits || []).map(g => { const r = K.plainReason(g.host, g.hits, g.level); r.vars.date = dateWords(r.listDate); return r; });
+  // addReasons redraws the answer, which undoes things like an open tour's highlight, so call it only when the answer
+  // changes: a listed link, a listing that went away, or a link on its own (its text says how many lists were checked).
+  if (!add.length && had === c.simpleReasons.length && !(c.feeds && window.ScamBunkerPlain?.linkOnly?.(c))) return;
+  try { SB.addReasons?.(c, add); } catch { }
 }
 function persist(c) {
   const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);

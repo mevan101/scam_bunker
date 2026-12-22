@@ -246,7 +246,7 @@
   // Run fn with the wording in another language (the bot answers each user in theirs), then switch back.
   function withLang(l, fn) { const I = root.ScamBunkerI18n, prev = I && I.lang(); if (I) I.use(l); try { return fn(); } finally { if (I) I.use(prev); } }
 
-  const api = { I18N, t, tx, lang, has, slug, VERDICTS, WARNING_SIGN, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, withLang };
+  const api = { I18N, t, tx, lang, has, slug, VERDICTS, WARNING_SIGN, toneWord, scheme, why, plainFor, plainLinkFlag, riskWord, riskLabel, weightWord, RANK, short, verdictCopy, plainReasons, plainActions, selfChecks, plainHidden, summaryText, withLang, linkOnly };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.ScamBunkerPlain = api;
 })();

@@ -99,6 +99,21 @@ test('web version: an old published copy is still used, and says so', async ({ p
   await expect(lists(page).locator('[data-feed="phishingdb"]')).toContainText('This website has no newer copy yet');
 });
 
+test('the list check redraws the answer only when it has something new to say', async ({ page }, info) => {
+  await serveLists(page, info.project.name === 'static');
+  await openApp(page, { mode: 'simple' });
+  // Marks the answer on screen, runs the list check again, and says whether that same element is still there.
+  const kept = async text => {
+    await page.fill('#s-text', text); await page.click('#s-go');
+    await page.waitForFunction(t => window.ScamBunker.current?.text === t && window.ScamBunker.current.feeds?.status !== 'run', text);
+    await page.waitForTimeout(300);
+    return page.evaluate(async () => { const el = document.querySelector('#s-result [data-tour=verdict]'); await window.ScamBunkerFeeds.run(window.ScamBunker.current); return el.isConnected; });
+  };
+  expect(await kept('Easy job from home! Pay a small training fee today to start.')).toBe(true);
+  expect(await kept('Hi! The photos from Saturday are here: https://www.example.org/album')).toBe(true);
+  expect(await kept('Hi! The photos from Saturday are here: https://picnic-photos.test/album')).toBe(false);
+});
+
 test('when no list can be downloaded, a clean link does not claim to have been compared with any', async ({ page }, info) => {
   await page.route('https://raw.githubusercontent.com/**', r => r.abort());
   await page.route('**/api/feeds/list', r => r.fulfill({ status: 502, contentType: 'application/json', body: '{"error":"down"}' }));
