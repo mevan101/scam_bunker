@@ -1,6 +1,6 @@
 // Community phishing-domain lists: list definitions, parsers and the local matcher. Shared by public/feeds.js (browser) and
 // server/feeds.js (local app), so both modes give the same answer. Whole lists are downloaded and matched on the user's
-// device; the user's links are never sent to a lookup service. Nothing from these lists is stored in the repo.
+// device; the user's links are never sent to a lookup service. Nothing from these lists is committed to main.
 // Licences (checked 2026-11-30, see docs/LANDSCAPE.md 1.3 and 5):
 //  - Phishing.Database: MIT.
 //  - OpenPhish community feed: personal, non-commercial use only (openphish.com/terms.html); fetched by each user at
@@ -13,11 +13,14 @@
 const DAY = 864e5;
 const FORMAT = 2; // version of the compact list text; bump to discard old caches
 // cors: true = the list's server sends Access-Control-Allow-Origin, checked from a browser on an https origin
-// (2026-11-30), so the static site (GitHub Pages) can download it directly. A list without it is local-app only.
+// (2026-11-30), so the static site (GitHub Pages) can download it directly.
+// hosted: true = no such header (Phishing.Database moved to its own server in 2026), but the licence allows copies, so the
+// Pages build publishes one in lists/ (scripts/fetch-lists.js, refreshed twice a day). A list with neither is local-app only.
 const LISTS = [
   { id: 'phishingdb', name: 'Phishing.Database', what: 'active phishing domains', format: 'domains',
-    url: 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/phishing-domains-ACTIVE.txt',
-    home: 'https://github.com/Phishing-Database/Phishing.Database', license: 'MIT', cors: true, size: '≈4 MB download' },
+    url: 'https://phish.co.za/latest/phishing-domains-ACTIVE.txt', minEntries: 50000,
+    home: 'https://github.com/Phishing-Database/Phishing.Database', license: 'MIT', hosted: true, size: '≈4 MB download',
+    licenseUrl: 'https://raw.githubusercontent.com/Phishing-Database/Phishing.Database/master/LICENSE' },
   { id: 'openphish', name: 'OpenPhish', what: 'community phishing feed', format: 'urls',
     url: 'https://raw.githubusercontent.com/openphish/public_feed/refs/heads/main/feed.txt',
     home: 'https://openphish.com/', terms: 'https://openphish.com/terms.html', license: 'personal, non-commercial use only', cors: true, size: '≈20 KB',
@@ -147,12 +150,14 @@ function plainReason(host, hits, level = 'domain') {
   const oldest = Math.min(...hits.map(x => x.list.fetchedAt)), stale = hits.some(x => x.list.stale);
   const src = `${listWords(names)}, list from ${plainDate(oldest)}${stale ? ', an older copy because we couldn’t get a newer one' : ''}`;
   const pages = [...new Set(hits.map(x => x.matched || host))];
+  // `key` and `vars` give Simple mode the sentence in the visitor's language; `date` is put in words by public/feeds.js.
+  const say = name => ({ key: `feeds.${name}${stale ? '.old' : ''}`, vars: { names: names.join(', '), date: plainDate(oldest), host }, listDate: oldest });
   return level === 'page'
-    ? { weight: 'strong', quote: pages[0], source: 'phishing-lists', level,
+    ? { weight: 'strong', quote: pages[0], source: 'phishing-lists', level, ...say(pages.length > 1 ? 'pages' : 'page'),
       text: pages.length > 1
         ? `${pages.length} pages on ${host} are on a public list of known phishing pages (${pages.join(', ')}; ${src}). Don’t open them or type anything into them. Only those pages are listed, not the rest of ${host}.`
         : `This page is on a public list of known phishing pages (${src}). Don’t open it or type anything into it. Only this page is listed, not the rest of ${host}.` }
-    : { weight: 'strong', quote: host, source: 'phishing-lists', level,
+    : { weight: 'strong', quote: host, source: 'phishing-lists', level, ...say('site'),
       text: `This website is on a public list of known phishing sites (${src}). Don’t open it or type anything into it.` };
 }
 // Repeat-offender indicators to save for a case: a page-only listing that raised the verdict must not make its

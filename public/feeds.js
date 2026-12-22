@@ -15,7 +15,7 @@ const OFF_KEY = 'scambunker.feeds.off', RETRY_MS = 10 * 60e3;
 const SCAMSNIFFER = { id: 'scamsniffer', name: 'ScamSniffer', what: 'crypto scam domains', home: 'https://github.com/scamsniffer/scam-database', license: 'GPL-3.0', cors: true };
 const ALL = [...K.LISTS, SCAMSNIFFER];
 // Lists this page can really check: on the web version, only those whose server lets a browser download them.
-const usable = () => ALL.filter(l => !isStatic() || l.cors);
+const usable = () => ALL.filter(l => !isStatic() || l.cors || l.hosted);
 const offSet = () => new Set(SB.store.get(OFF_KEY, []));
 
 // ---------- cache (IndexedDB, gzip) ----------
@@ -49,6 +49,14 @@ async function download(l) {
     if (!r.ok) { let m = ''; try { m = (await r.json()).error; } catch { } throw new Error(m || `Could not download ${l.name} right now.`); }
     return { text: await r.text(), fetchedAt: Number(r.headers.get('x-feed-fetched-at')) || Date.now(), upstreamStale: r.headers.get('x-feed-stale') === '1' };
   }
+  if (l.hosted) { // the copy published with this site, already in the compact format
+    try {
+      const get = async f => { const r = await fetch(`lists/${l.id}.${f}`, { signal: AbortSignal.timeout(120000) }); if (!r.ok) throw new Error(String(r.status)); return r; };
+      const [meta, gz] = await Promise.all([get('json').then(r => r.json()), get('txt.gz').then(r => r.blob())]);
+      if (meta.v !== K.FORMAT || !meta.fetchedAt) throw new Error('format');
+      return { text: await unpack({ gz }), fetchedAt: meta.fetchedAt, upstreamStale: !K.fresh(meta.fetchedAt) };
+    } catch { throw new Error(`Could not download ${l.name} right now.`); }
+  }
   if (!l.cors) throw new Error(`${l.name} does not let browsers download it directly.`);
   let r;
   try { r = await fetch(l.url, { signal: AbortSignal.timeout(120000), credentials: 'omit', referrerPolicy: 'no-referrer' }); }
@@ -75,7 +83,7 @@ function load(l) {
     try {
       const d = await download(l), index = K.buildIndex(d.text);
       writeCache(l.id, { v: K.FORMAT, fetchedAt: d.fetchedAt, count: index.count, ...(await pack(d.text)) });
-      return keep({ index, fetchedAt: d.fetchedAt, upstreamStale: d.upstreamStale }, d.upstreamStale ? 'The local app could not get a newer copy.' : undefined);
+      return keep({ index, fetchedAt: d.fetchedAt, upstreamStale: d.upstreamStale }, d.upstreamStale ? (isStatic() ? 'This website has no newer copy yet.' : 'The local app could not get a newer copy.') : undefined);
     } catch (e) {
       failedAt.set(l.id, Date.now());
       if (cached) return keep(cached, `${e.message} An older copy was used.`);
@@ -147,10 +155,15 @@ function observations(c) {
     v.headline = 'A link in this case is on a community list of known phishing sites. Treat it as phishing until you have checked it another way.';
   }
 }
+const dateWords = ms => (window.ScamBunkerI18n?.lang?.() === 'bn' ? new Date(ms).toLocaleDateString('bn-BD', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }) : K.plainDate(ms));
 function contribute(c) {
+  const had = (c.simpleReasons || []).length;
   c.simpleReasons = (c.simpleReasons || []).filter(r => r.source !== 'phishing-lists');
-  const f = c.feeds; if (!f || !(f.hits || []).length || typeof SB.addReasons !== 'function') return;
-  try { SB.addReasons(c, groups(f.hits).map(g => K.plainReason(g.host, g.hits, g.level))); } catch { }
+  const add = groups(c.feeds?.hits || []).map(g => { const r = K.plainReason(g.host, g.hits, g.level); r.vars.date = dateWords(r.listDate); return r; });
+  // addReasons redraws the answer, which undoes things like an open tour's highlight, so call it only when the answer
+  // changes: a listed link, a listing that went away, or a link on its own (its text says how many lists were checked).
+  if (!add.length && had === c.simpleReasons.length && !(c.feeds && window.ScamBunkerPlain?.linkOnly?.(c))) return;
+  try { SB.addReasons?.(c, add); } catch { }
 }
 function persist(c) {
   const list = SB.store.get('scambunker.cases', []), row = list.find(x => x.id === c.id);
@@ -212,7 +225,7 @@ function html(c) {
     <p class="muted">The whole lists are downloaded ${viaServer() ? 'by the local app' : 'into this browser'} and kept for a day; the links are checked on this device and never sent to a lookup service. A listing is community-sourced evidence (graded C2): a strong lead, not proof.</p>
     ${body}
     <fieldset class="fd-opts" style="border:0;padding:0;min-width:0;margin:.75rem 0;display:flex;flex-wrap:wrap;gap:.4rem 1.25rem"><legend style="font-weight:600;margin-bottom:.4rem">Lists to use</legend>${usable().map(l => `<label style="display:inline-flex;align-items:center;gap:.4rem"><input type="checkbox" data-feed-toggle="${esc(l.id)}" ${off.has(l.id) ? '' : 'checked'}> ${esc(l.name)}</label>`).join('')}</fieldset>
-    <p class="muted fd-credit">${esc(op.credit)} ${ext(op.terms, 'OpenPhish terms')}. Phishing.Database (MIT), MetaMask eth-phishing-detect (DBAD Public Licence) and ScamSniffer (GPL-3.0) are downloaded at runtime and not redistributed.</p></section>`;
+    <p class="muted fd-credit">${esc(op.credit)} ${ext(op.terms, 'OpenPhish terms')}. Phishing.Database (MIT), MetaMask eth-phishing-detect (DBAD Public Licence) and ScamSniffer (GPL-3.0) are downloaded at runtime${isStatic() ? '; this website serves its own copy of Phishing.Database, unchanged apart from its format' : ' and not redistributed'}.</p></section>`;
 }
 function render(c) {
   if (!linksPanel) return;
@@ -237,6 +250,7 @@ document.addEventListener('sb:case', e => run(e.detail));
 document.addEventListener('sb:case-open', e => run(e.detail));
 document.addEventListener('sb:case-complete', e => { if (e.detail) update(e.detail); });
 document.addEventListener('sb:mode', () => render(SB.current));
+['sb:lang', 'sb:lang-ready'].forEach(ev => document.addEventListener(ev, () => { if (SB.current) contribute(SB.current); })); // the date is written in the page's language
 
 window.ScamBunkerFeeds = { run, check, load, lists: ALL };
 })();

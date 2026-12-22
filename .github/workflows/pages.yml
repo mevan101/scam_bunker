@@ -5,6 +5,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+  schedule: # refreshes the phishing list published with the site (scripts/fetch-lists.js)
+    - cron: '23 1,13 * * *'
 permissions:
   contents: write
 concurrency:
@@ -19,6 +21,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm test
       - run: npm run build:pages
+      # On a schedule a missing list fails the run, so it is noticed; the site already published stays as it is.
+      - run: node scripts/fetch-lists.js ${{ github.event_name == 'schedule' && '--strict' || '' }}
       - name: Publish _site to gh-pages
         run: |
           cd _site

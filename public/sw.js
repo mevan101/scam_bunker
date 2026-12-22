@@ -21,7 +21,7 @@ function cacheable(request) {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return false;
   if (!url.href.startsWith(scopeUrl().href)) return false;
-  return !/\/(api|__dev)(\/|$)/.test(url.pathname);
+  return !/\/(api|__dev|lists)(\/|$)/.test(url.pathname); // lists/: large, and public/feeds.js keeps its own daily copy
 }
 
 const isHtml = (request) => request.mode === 'navigate' || (request.headers.get('accept') || '').includes('text/html');
