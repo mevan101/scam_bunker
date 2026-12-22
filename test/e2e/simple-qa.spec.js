@@ -1,5 +1,14 @@
 // Regressions found by a hands-on QA pass of Simple mode. Invented messages only.
-const { test, expect, openApp, gpsJpeg, INVENTED_PHOTO } = require('./fixtures');
+const { test, expect, openApp, completeCase, gpsJpeg, INVENTED_PHOTO } = require('./fixtures');
+const { AxeBuilder } = require('@axe-core/playwright');
+const axe = async (page, where) => {
+  for (const theme of ['light', 'dark']) {
+    await page.evaluate(t => document.documentElement.setAttribute('data-theme', t), theme);
+    await page.waitForTimeout(250); // let colour transitions finish
+    const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+    expect(violations.map(v => `${where} (${theme}): ${v.id} ${v.nodes.slice(0, 3).map(n => n.target.join(' ')).join(', ')}`)).toEqual([]);
+  }
+};
 
 test.beforeEach(async ({ page }) => { await openApp(page, { mode: 'simple' }); });
 
@@ -71,4 +80,56 @@ test('a link written with Bangla digits keeps its link warnings next to a sender
   await expect(page.locator('#s-result .s-actions li').first()).toBeVisible();
   const acts = (await page.locator('#s-result .s-actions li').allTextContents()).join(' ');
   expect(acts).toMatch(/Don’t open the link|Do not tap the link/);
+});
+
+// ---- Bug-bash issues (#23, #26, #28, #31, #32): invented messages only ----
+test('a detail seen in an earlier check gives one reason, not two with different strengths', async ({ page }) => {
+  await page.fill('#s-text', 'Your parcel is held. Pay 1.99 fee: http://parcel-redelivery.top/pay');
+  await completeCase(page, () => page.click('#s-go'));
+  await page.fill('#s-text', 'http://parcel-redelivery.top/pay');
+  await completeCase(page, () => page.click('#s-go'));
+  await expect(page.locator('#s-result .s-reasons')).toBeVisible();
+  const reasons = (await page.locator('#s-result .s-reasons li').allTextContents()).join('\n');
+  expect(reasons.match(/earlier message|other message you checked/g) || [], reasons).toHaveLength(1);
+  const acts = (await page.locator('#s-result .s-actions li').allTextContents()).join('\n');
+  expect((acts.match(/Do not tap the link|Don’t open the link/g) || []).length, acts).toBe(1);
+  expect((acts.match(/report it to Google|phishing site to Google/g) || []).length, acts).toBeLessThanOrEqual(1);
+});
+
+test('a video with no words is "not known" with advice that fits a video', async ({ page }) => {
+  await page.setInputFiles('#s-fileinput', { name: 'clip.mp4', mimeType: 'video/mp4', buffer: Buffer.alloc(4096, 1) });
+  await page.click('#s-go');
+  await expect(page.locator('#s-result .s-risk-word')).toHaveText('Not known', { timeout: 30_000 });
+  await expect(page.locator('#s-result .s-risk-bars i.on')).toHaveCount(0);
+  await expect(page.locator('#s-result')).toContainText('caption');
+  await expect(page.locator('#s-result')).not.toContainText('add a screenshot');
+  await expect(page.locator('#s-result')).not.toContainText('Reassuring');
+});
+
+test('Simple mode lists recent checks and reopens one with its own text', async ({ page }) => {
+  await expect(page.locator('#s-recent')).toBeHidden();
+  await page.fill('#s-text', 'Congratulations! You won a $1000 gift card. Pay $5 shipping at http://gift-claim.top');
+  await completeCase(page, () => page.click('#s-go'));
+  await page.fill('#s-text', 'Hi Sam, lunch on Thursday?');
+  await completeCase(page, () => page.click('#s-go'));
+  await page.reload();
+  await page.waitForFunction(() => window.ScamBunkerRecent);
+  await expect(page.locator('#s-recent')).toHaveText('Your recent checks (2)');
+  await page.click('#s-recent');
+  await expect(page.locator('#dlg-recent')).toBeVisible();
+  await axe(page, 'recent checks dialog');
+  await page.locator('#dlg-recent [data-recent]').filter({ hasText: 'gift card' }).click();
+  await expect(page.locator('#s-text')).toHaveValue(/gift card/);
+  await expect(page.locator('#s-verdict-h')).toBeFocused();
+  await expect(page.locator('#s-verdict-h')).not.toHaveText(/couldn’t tell/);
+});
+
+test('after a check in Investigator mode, Simple shows that message in the box', async ({ page }) => {
+  await page.fill('#s-text', 'Congratulations! You won a $1000 gift card. Pay $5 shipping at http://gift-claim.top');
+  await completeCase(page, () => page.click('#s-go'));
+  await page.evaluate(() => window.ScamBunker.setMode('investigator'));
+  await page.fill('#text', 'Hi Sam, lunch on Thursday?'); await page.fill('#url', '');
+  await completeCase(page, () => page.click('#go'));
+  await page.evaluate(() => window.ScamBunker.setMode('simple'));
+  await expect(page.locator('#s-text')).toHaveValue('Hi Sam, lunch on Thursday?');
 });
