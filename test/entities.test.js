@@ -43,6 +43,7 @@ const sig = [
   ['hi-mum', 'Hi Mum, this is my new number, my phone broke. Can you send me £400 for a bill?'],
   ['sextortion', 'I have recorded you through your webcam. Send 1500 USD in bitcoin to this wallet'],
   ['gift-card', 'Buy three Apple gift cards and send me the codes'],
+  ['bn-money-for-code', 'আপনার বিকাশে ৫০০০ টাকা বোনাস এসেছে। পেতে পিন নম্বরটি পাঠান।'],
   ['bn-mfs-pin', 'আমি বিকাশ অফিস থেকে বলছি, আপনার একাউন্ট চালু রাখতে পিন নম্বরটি বলুন'],
   ['i18n-pay-to-withdraw', 'Debe depositar 500 USDT para poder retirar sus ganancias'],
   ['i18n-seed-phrase', 'Por favor ingresa tu frase semilla para verificar la cuenta'],

@@ -677,3 +677,13 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 
 /* Long URLs (redirect chains, fetched-page titles) must wrap inside link cards on phones. */
 .linkcard, .linkcard ul, .linkcard li { min-width: 0; overflow-wrap: anywhere; }
+
+/* Simple mode: "Your recent checks" (recent.js) */
+.s-recent-btn { display: inline-flex; align-items: center; min-height: 44px; margin-top: var(--s2); font-size: var(--fs-base); color: var(--on-shell, var(--ink-2)); text-decoration: underline; text-underline-offset: 3px; }
+.s-recent-list { list-style: none; margin: 0; padding: 0; }
+.s-recent .hist .t { display: grid; gap: 2px; }
+.s-recent .hist .t > * { overflow-wrap: anywhere; }
+.s-recent .hist .d { background: var(--muted); }
+.s-recent .hist .d.tone-danger { background: var(--red); }
+.s-recent .hist .d.tone-warn { background: var(--amber); }
+.s-recent footer { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }

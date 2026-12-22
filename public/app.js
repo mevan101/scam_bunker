@@ -80,6 +80,8 @@ How I want you to work:
   }
   $$('[data-sample]').forEach(b => b.addEventListener('click', () => { const s = SAMPLES[b.dataset.sample]; $('#text').value = s.text; $('#url').value = s.url; $('#platform').value = s.platform; investigate(); }));
   $('#go').addEventListener('click', investigate);
+  // Shortcut hint that matches the device: ⌘ on Apple, Ctrl elsewhere, none on touch screens.
+  { const k = $('#go-kbd'); if (k) { if (/Mac|iPhone|iPad/i.test(navigator.userAgentData?.platform || navigator.platform || navigator.userAgent)) k.textContent = '⌘ ↵'; if (matchMedia('(pointer: coarse)').matches) k.hidden = true; } }
   document.addEventListener('keydown', e => { if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') investigate(); });
 
   // ---------- Tabs ----------
@@ -314,7 +316,7 @@ How I want you to work:
     if (f) st.push('Run Google Lens and TinEye on the image. Sort by oldest to find the first appearance.');
     if (f && f.c2pa) st.push('Verify the Content Credentials at contentcredentials.org/verify to see the signed edit history.');
     h.entities.wallets.forEach(w => st.push(`Trace ${w.chain} wallet on a block explorer (${w.addr.slice(0, 8)}…) to see how many victims have paid it.`));
-    h.links.filter(l => l.host).slice(0, 3).forEach(l => st.push(`Check the domain age of ${l.host} (WHOIS / who.is) and look up its archive.org history. Phishing domains are often days old.`));
+    h.links.filter(l => l.host && !NOT_IDENTIFYING.test(l.host.replace(/^www\./, ''))).slice(0, 3).forEach(l => st.push(`Check the domain age of ${l.host} (WHOIS / who.is) and look up its archive.org history. Phishing domains are often days old.`));
     h.entities.handles.slice(0, 3).forEach(x => st.push(`Search ${x} across platforms, for example with WhatsMyName. Look for clones and account-creation dates.`));
     h.entities.phones.slice(0, 2).forEach(p => st.push(`Search the phone number ${p} together with "scam" and check carrier lookups for VoIP.`));
     if (h.verdict === 'Misleading / manipulated') st.push('Search the core claim on fact-checkers such as Snopes, AFP Fact Check, Reuters Fact Check and Full Fact.');
@@ -500,7 +502,7 @@ How I want you to work:
     const v = V(c);
     return [`SCAM BUNKER CASE REPORT · ${new Date(c.at).toLocaleString()}`, `Verdict: ${v.verdict} (${v.category}) · risk ${v.risk}/100${v.estimative ? '' : ` · signal strength ${v.confidence}%`}`, v.estimative && `Assessment: ${v.estimative}`, c.platform && `Platform: ${c.platform}`, c.url && `URL: ${c.url}`, '', v.headline, '', 'DEDUCTION', v.deduction, '', 'EVIDENCE', ...(v.observations || []).map(o => `- [${o.weight}${o.grade ? ' · ' + o.grade : ''}] ${o.fact} → ${o.inference}`),
       v.image_dating && `\nIMAGE DATING: ${v.image_dating.earliest || 'unknown'}, ${v.image_dating.basis}`, v.ai_involvement && `AI INVOLVEMENT: ${v.ai_involvement.assessment}, ${v.ai_involvement.basis}`,
-      (v.hidden_info || []).length && '\nHIDDEN INFO\n' + v.hidden_info.map(x => '- ' + x).join('\n'), ...(c.provenance?.reportLines || []), ...(window.ScamBunkerTimeline?.caseReportLines(c) || []), ...(c.grading?.reportLines || []), '\nNEXT STEPS', ...(v.next_steps || []).map(x => '- ' + x), '\nADVICE', v.advice].filter(x => x !== null && x !== undefined && x !== false).join('\n');
+      (v.hidden_info || []).length > 0 && '\nHIDDEN INFO\n' + v.hidden_info.map(x => '- ' + x).join('\n'), ...(c.provenance?.reportLines || []), ...(window.ScamBunkerTimeline?.caseReportLines(c) || []), ...(c.grading?.reportLines || []), '\nNEXT STEPS', ...(v.next_steps || []).map(x => '- ' + x), '\nADVICE', v.advice].filter(x => x !== null && x !== undefined && x !== false).join('\n');
   }
   $('#btn-copy').addEventListener('click', async () => { try { await navigator.clipboard.writeText(summaryText(current)); toast('Summary copied'); } catch { toast('Clipboard blocked'); } });
   $('#btn-export').addEventListener('click', () => {
