@@ -536,8 +536,8 @@ ${s?.notes ? `<section><h2>Investigator notes</h2><p style="white-space:pre-wrap
     old?.remove();
     if (!html || box.hidden && simple) return;
     const t = document.createElement('template'); t.innerHTML = html.trim(); const el = t.content.firstChild; el.dataset.html = html;
-    // Simple mode: in the evidence column, after the reasons.
-    const host = simple ? (box.querySelector('.s-main') || box) : box;
+    // Simple mode: with the other things to check yourself, or after the reasons when there are none.
+    const host = simple ? (box.querySelector('[data-self-checks]') || box.querySelector('.s-main') || box) : box;
     host.insertBefore(el, null);
     if (hadFocus) ($('[data-os-age]', el) || $('h3, b', el))?.focus?.();
   }

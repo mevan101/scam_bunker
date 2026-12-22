@@ -577,8 +577,6 @@
   "share.failed": "We couldn’t open what you shared. Paste it here, or add the screenshot with the button.",
   "share.expired": "That share has expired. Share it again, or paste it here.",
   "share.one-picture": "Only the first picture is checked. Share the others one at a time.",
-  "result.evidence": "What we spotted in it",
-  "result.evidenceLede": "The marked words are what the numbered reasons below are about.",
   "result.moreSteps": "Show {n} more steps",
   "cover.title": "What you can check",
   "cover.message": "A message",
@@ -731,5 +729,6 @@
   "sender.act.pin": "Never share your {name} PIN or OTP with anyone. If you are worried, call {name} yourself on {phone}.",
   "sender.act.noCall": "Do not call back or reply to this number. Block it and report it to your mobile operator.",
   "sender.act.bank": "Call your bank on the number printed on your card or its official website, not a number from the message.",
-  "sender.act.email": "Do not reply to this address or send it money, documents or codes."
+  "sender.act.email": "Do not reply to this address or send it money, documents or codes.",
+  "result.more": "More options"
 }

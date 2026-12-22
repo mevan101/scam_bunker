@@ -10,7 +10,7 @@ When two pieces of work compete, the one that helps that person more goes first.
 
 ## Where we stand
 
-Measured on messages the rules were never tuned on (the TEST halves in `test/bench/`), 22 December 2026, `main` at dec220d.
+Measured on messages the rules were never tuned on (the TEST halves in `test/bench/`), 22 December 2026, `main` at dec220d, before #65 and #66 were merged.
 
 | Measure | Today | Target | Why it matters |
 |---|---|---|---|
@@ -28,7 +28,7 @@ Each one ships on its own, with before and after numbers. An iteration is done w
 
 ### 1. Catch more Bangla scams
 
-- Tiny on-device wording model that backs up the rules. In [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.
+- Tiny on-device wording model that backs up the rules. Merged in [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.
 - "Tell me your PIN" counts as a likely scam in Bangla, as it does in English. Also in #65.
 - Run the Colab notebook once and compare the bigger model with today's engine.
 
@@ -36,7 +36,7 @@ Each one ships on its own, with before and after numbers. An iteration is done w
 
 ### 2. Everything in Bangla
 
-- "Already paid" panel, specific reasons for every rule, feedback row, sender warnings. In [#66](https://github.com/mevan101/scam_bunker/pull/66).
+- "Already paid" panel, specific reasons for every rule, feedback row, sender warnings. Merged in [#66](https://github.com/mevan101/scam_bunker/pull/66).
 - Still to do: raw email header warnings, the feedback export window, AI progress and error messages.
 - A native speaker reads every Bangla sentence once.
 
@@ -52,11 +52,12 @@ Each one ships on its own, with before and after numbers. An iteration is done w
 
 ### 4. A shorter result page
 
-On a phone, a result is about 3,700 pixels tall, more than four screens. The answer and the first steps are on top, which is right, but the rest competes for attention.
+Measured on a 390 by 844 phone with an invented parcel scam and an invented PIN scam in Bangla. Before: about 3,900 pixels each, 4.6 screens. Now: about 2,460 and 2,830, or 2.9 and 3.4 screens.
 
-- Merge "What we spotted" and "Why we think so", which repeat the same quotes.
-- Show "Already paid or shared a code?" once per result, not twice on the page.
-- Fold AI, sharing and investigation options into one "More" section.
+- Done: the marked message and its reasons are one section, and marked quotes are not printed twice.
+- Done: "Already paid or shared a code?" appears once.
+- Done: "Check it yourself", "More options" and the on-device AI offer fold to one line each on a phone.
+- Still to do: decide from iteration 3 what else can go. The rest is the answer, steps, reasons and the message box, so do not cut it on a guess.
 
 **Finish line:** two and a half screens or fewer, with the usability tasks from iteration 3 still passing.
 

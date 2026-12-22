@@ -335,15 +335,16 @@
     </section>`;
   }
 
-  // Simple mode: the result is re-rendered by simple.js, so the widget is re-inserted after the verdict card each time.
+  // Simple mode: the result is re-rendered by simple.js, so the widget is put back each time. It comes last, once the person
+  // has read the evidence; a result lowered by an earlier answer says so right under the verdict.
   const simpleResult = $('#s-result');
   const placeSimple = () => {
     const card = simpleResult?.querySelector('.s-verdict'); if (!card || !SB.current) return;
-    const next = card.nextElementSibling;
-    if (next?.matches('[data-fb-root]') && next.dataset.case === SB.current.id) return;
-    if (next?.matches('[data-fb-root]')) next.remove();
-    card.insertAdjacentHTML('afterend', widget(SB.current, 'simple'));
-    card.nextElementSibling.dataset.case = SB.current.id;
+    const old = simpleResult.querySelector('[data-fb-root]');
+    if (old?.dataset.case === SB.current.id) return;
+    old?.remove();
+    (SB.current.feedbackAdjust ? card : simpleResult.lastElementChild).insertAdjacentHTML('afterend', widget(SB.current, 'simple'));
+    simpleResult.querySelector('[data-fb-root]').dataset.case = SB.current.id;
   };
   if (simpleResult) new MutationObserver(placeSimple).observe(simpleResult, { childList: true });
 
