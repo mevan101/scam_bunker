@@ -153,7 +153,7 @@ document.documentElement.dataset.mode = 'simple';
       </label>
     </div>
 
-    <button class="primary" id="go"><span data-i18n="inv.go">Open investigation</span><kbd>⌘ ↵</kbd></button>
+    <button class="primary" id="go"><span data-i18n="inv.go">Open investigation</span><kbd id="go-kbd" aria-hidden="true">Ctrl ↵</kbd></button>
 
     <div class="samples">
       <span data-i18n="inv.samples">Samples</span>
@@ -253,7 +253,7 @@ document.documentElement.dataset.mode = 'simple';
 <dialog data-i18n-region="en" id="dlg-persona" class="drawer">
   <form method="dialog">
     <header role="none"><h3>Investigator profile</h3><button class="x" value="close" aria-label="Close">×</button></header>
-    <p class="muted">Every agent reads this before it starts. Paste in your Sherlock Holmes bot's instructions from Qbot, along with what you investigate, the patterns you care about, your region and your methods. The lead investigator will work the way you describe.</p>
+    <p class="muted">Every agent reads this before it starts. Describe what you investigate, the patterns you care about, your region and your methods. The lead investigator will work the way you describe.</p>
     <textarea id="persona" rows="16" aria-label="Investigator profile instructions"></textarea>
     <footer role="none"><button class="ghost" type="button" id="persona-reset">Restore default</button><button class="primary sm" value="save" id="persona-save">Save profile</button></footer>
   </form>
@@ -361,5 +361,6 @@ document.documentElement.dataset.mode = 'simple';
 <script src="intake-contact.js"></script>
 <script src="intake-media.js"></script>
 <script src="relevance.js"></script>
+<script src="recent.js"></script>
 </body>
 </html>
