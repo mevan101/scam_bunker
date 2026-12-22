@@ -27,5 +27,16 @@ for (const [input, want] of [
   [{ text: '', url: 'https://m.youtube.com/watch?v=1' }, 'YouTube'],
   [{ text: '', url: 'https://web.telegram.org/k/' }, 'Telegram'],
 ]) { const got = analyze(input).platform; if (got !== want) bad(`platform for ${JSON.stringify(input)}: ${got}, want ${want}`); }
+// Brand named in the text but the link goes somewhere else (invented domains).
+const brand = t => analyze({ text: t }).hits.some(h => h.id === 'brand-link');
+for (const [t, want] of [
+  ['Sonali Bank: your account is locked. Verify at sonali-update.org today', true],
+  ['HSBC alert: reset your login at https://hsbcbd-reset.com/x', true],
+  ['Banglalink offer! Claim 50GB at bl-offerverify24.org', true],
+  ['Grameenphone: your bill is ready at https://www.grameenphone.com/bill', false],
+  ['Robi: recharge at https://www.robi.com.bd/offers', false],
+  ['সতর্কতা: sonali-update.org একটি ভুয়া সাইট, Sonali Bank এমন লিঙ্ক পাঠায় না', false],
+  ['My friend Robi said robinhood.com is down again', false],
+]) if (brand(t) !== want) bad(`brand-link for "${t}": got ${!want}, want ${want}`);
 console.log(`${fail ? '✗' : '✓'} ${RULES.length} rules, ${Object.values(CASES).reduce((a, c) => a + c.pos.length + c.neg.length, 0)} phrases`);
 process.exit(fail ? 1 : 0);

@@ -18,14 +18,17 @@ const FACTCHECK = /existing fact-checks/;
 const REASSURING = 'We didn’t find known scam patterns';
 
 // ---- Item 1 ----
-const parcel = check('Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.');
+// A single moderate rule (parcel-lure) with no fee demand: the engine stays calm, Simple mode must still warn.
+const parcel = check('Your package could not be delivered. The address is incomplete, please update it.');
 assert.strictEqual(parcel.v.verdict, 'No strong red flags', 'parcel: engine verdict unchanged');
+const parcelFee = check('Your parcel is on hold. Scan the QR code to pay the 1.99 redelivery fee.');
+assert.strictEqual(parcelFee.v.verdict, 'Suspicious', 'a held parcel plus a fee is judged suspicious by the engine itself');
 assert(parcel.reasons.some(r => r.weight === 'moderate'), 'parcel: has a moderate reason');
 assert.strictEqual(parcel.vc.title, 'We found a warning sign, but not enough to call it a scam', 'parcel: warning title');
 assert.strictEqual(parcel.vc.sub, 'Check it through a channel you trust before you pay, click or reply.', 'parcel: warning sub-line');
 assert.strictEqual(parcel.vc.tone, 'warn'); assert.strictEqual(parcel.vc.toneWord, 'Warning');
 assert(['Medium', 'High', 'Very high'].includes(parcel.vc.riskWord), `parcel: risk at least Medium (${parcel.vc.riskWord})`);
-console.log('✓ item 1: parcel-QR text → warning title, risk', parcel.vc.riskWord);
+console.log('✓ item 1: undelivered-parcel text → warning title, risk', parcel.vc.riskWord);
 
 const weakOnly = check('Type AMEN if you believe, and share this with everyone you love today.');
 assert.strictEqual(weakOnly.v.verdict, 'No strong red flags', 'weak-only: engine verdict unchanged');
