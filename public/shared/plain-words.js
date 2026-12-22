@@ -29,7 +29,11 @@
   function plainFor(x) {
     const id = String(x.id || ''), keys = [id, id.replace(/^(bn|i18n)-/, ''), ALIAS[id]].filter(Boolean).map(k => `plain.${k}`);
     const cat = `why.${slug(x.category)}`;
-    if (lang() !== 'en') { const k = keys.find(k => has(k)) || (has(cat) ? cat : null); if (k) return t(k); }
+    if (lang() !== 'en') {
+      const k = keys.find(k => has(k)); if (k) return t(k);
+      if (lang() === 'bn' && x.plainBn) return x.plainBn; // the rule's own sentence is more use than the general one for its category
+      if (has(cat)) return t(cat);
+    }
     if (x.plain) return x.plain;
     const k = keys.find(k => has(k, 'en')) || (x.category && has(cat, 'en') ? cat : null);
     return k ? t(k) : `${x.label}.`;

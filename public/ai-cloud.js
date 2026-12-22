@@ -201,7 +201,7 @@
   document.addEventListener('sb:ai-change', () => { refresh(); });
 
   // Simple result footer (public/simple.js calls ScamBunker.aiFooter).
-  SB.aiFooter = () => `${teamLabel ? `<button type="button" class="ghost s-btn" data-ai-team="simple">${esc(`Ask ${teamLabel} about this`)}</button>` : ''}<button type="button" class="ghost s-btn" data-ai-settings>AI settings</button>`;
+  SB.aiFooter = () => `${teamLabel ? `<button type="button" class="ghost s-btn" data-ai-team="simple">${esc(`Ask ${teamLabel} about this`)}</button>` : ''}<button type="button" class="ghost s-btn" data-ai-settings>${esc(root.ScamBunkerI18n ? root.ScamBunkerI18n.tx('ai.settings', 'AI settings') : 'AI settings')}</button>`;
 
   // Investigator: AI settings in the tools bar, agent team in the report bar.
   const nav = $('.inv-bar .actions');

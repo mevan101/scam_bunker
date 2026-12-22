@@ -186,7 +186,8 @@
   // ----- UI: one card under the Simple result -----
   const SB = root.ScamBunker;
   if (!SB) return;
-  const esc = SB.esc;
+  const esc = SB.esc, tx = (k, en, vars) => (root.ScamBunkerI18n ? root.ScamBunkerI18n.tx(k, en, vars) : en);
+  ['sb:lang', 'sb:lang-ready'].forEach(ev => document.addEventListener(ev, () => paint()));
   let current = null;
 
   function card() {
@@ -217,8 +218,8 @@
       <div class="ail-row"><button type="button" class="ghost s-btn" data-ail="stop-${kind}">Stop download</button></div>`;
   }
   function offerHtml(spec, label, extra) {
-    return `<p class="ail-privacy">Runs on this device, nothing is uploaded.</p>
-      <p class="ail-meta">One-time download of ${spec.mb} MB from Hugging Face, kept in this browser for next time. Model: <a href="${esc(spec.page)}" target="_blank" rel="noopener noreferrer">${esc(spec.name)}<span class="sr-only"> (opens in a new tab)</span></a> (${esc(spec.license)}).${extra ? ' ' + extra : ''}</p>
+    return `<p class="ail-privacy">${esc(tx('ail.privacy', 'Runs on this device, nothing is uploaded.'))}</p>
+      <p class="ail-meta">${esc(tx('ail.meta', `One-time download of ${spec.mb} MB from Hugging Face, kept in this browser for next time.`, { mb: spec.mb }))} ${esc(tx('ail.model', 'Model:'))} <a href="${esc(spec.page)}" target="_blank" rel="noopener noreferrer">${esc(spec.name)}<span class="sr-only">${esc(tx('paid.ui.newTab', ' (opens in a new tab)'))}</span></a> (${esc(spec.license)}).${extra ? ' ' + extra : ''}</p>
       <div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-${spec.kind}">${esc(label)}</button></div>`;
   }
   function classifierHtml() {
@@ -226,7 +227,7 @@
     if (!supported) return '<p class="ail-meta">This browser cannot run the on-device AI model (it needs Web Workers and WebAssembly).</p>';
     if (s === 'loading') return loadingHtml('classifier'); // a download in progress can always be stopped, even from a link-only check
     if (current && !String(current.text || '').trim()) return '<p class="ail-meta">The deeper check reads message text. This check has no text to read.</p>';
-    if (s === 'off' || (s === 'ready' && !current.aiLocalAsked && !r)) return `<p class="s-sec-lede">A small AI model can read the message on your device as an extra check. It never decides the result on its own.</p>${s === 'ready' ? `<div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-classifier">Deeper check (runs on this device)</button></div>` : offerHtml(CLASSIFIER, `Deeper check (downloads ${CLASSIFIER.mb} MB once, runs on this device)`)}`;
+    if (s === 'off' || (s === 'ready' && !current.aiLocalAsked && !r)) return `<p class="s-sec-lede">${esc(tx('ail.lede', 'A small AI model can read the message on your device as an extra check. It never decides the result on its own.'))}</p>${s === 'ready' ? `<div class="ail-row"><button type="button" class="primary s-btn" data-ail="on-classifier">${esc(tx('ail.go', 'Deeper check (runs on this device)'))}</button></div>` : offerHtml(CLASSIFIER, tx('ail.goDownload', `Deeper check (downloads ${CLASSIFIER.mb} MB once, runs on this device)`, { mb: CLASSIFIER.mb }))}`;
     if (s === 'loading' || (s === 'ready' && !r && !current.aiLocalError)) return s === 'loading' ? loadingHtml('classifier') : '<p class="ail-meta" role="status">The AI model is reading the message…</p>';
     if (s === 'error') return `<p class="ail-meta" role="alert">The model could not be loaded: ${esc(state.error.classifier || 'network error')}. The rule-based check above is complete without it.</p><div class="ail-row"><button type="button" class="ghost s-btn" data-ail="on-classifier">Try again</button></div>`;
     if (!r) return current && current.aiLocalError ? `<p class="ail-meta" role="alert">The AI model could not read this message: ${esc(current.aiLocalError)}.</p>` : '<p class="ail-meta">On-device AI is on. It will read the next message you check.</p>';
@@ -252,7 +253,7 @@
     el.hidden = !current;
     if (!current) return;
     const anyOn = state.classifier === 'ready' || state.explainer === 'ready';
-    el.innerHTML = `<h3 id="ail-h">On-device AI check</h3>${classifierHtml()}${explainerHtml()}
+    el.innerHTML = `<h3 id="ail-h">${esc(tx('ail.h', 'On-device AI check'))}</h3>${classifierHtml()}${explainerHtml()}
       ${anyOn ? '<div class="ail-row"><button type="button" class="link" data-ail="off">Stop using on-device AI</button></div>' : ''}`;
   }
 

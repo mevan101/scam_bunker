@@ -317,19 +317,20 @@
   const store = makeStore(root.localStorage);
   const fmtDate = iso => { try { return new Date(iso + 'T12:00:00').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }); } catch { return iso; } };
 
+  const tx = (k, en, vars) => (root.ScamBunkerI18n ? root.ScamBunkerI18n.tx(k, en, vars) : en);
   function noteFor(c, e) {
-    if (!e) return 'Your answer is saved only on this device. Nothing is sent.';
-    const saved = 'Thanks. Saved on this device only; nothing was sent.';
-    if (e.answer === 'safe' && isFlagged(e.verdict) && demote({ verdict: e.verdict, risk: e.risk }) && !c.forensics && !c.video) return `${saved} If you check a message exactly like this again, we’ll lower the warning one step, on this device only.`;
+    if (!e) return tx('fb.local', 'Your answer is saved only on this device. Nothing is sent.');
+    const saved = tx('fb.saved', 'Thanks. Saved on this device only; nothing was sent.');
+    if (e.answer === 'safe' && isFlagged(e.verdict) && demote({ verdict: e.verdict, risk: e.risk }) && !c.forensics && !c.video) return `${saved} ${tx('fb.lower', 'If you check a message exactly like this again, we’ll lower the warning one step, on this device only.')}`;
     return saved;
   }
   function widget(c, where) {
     const e = c && store.get(c.id), id = `fb-h-${where}`, adj = c?.feedbackAdjust;
     return `<section class="fb fb-${where}" data-fb-root aria-labelledby="${id}">
-      <h3 class="fb-h" id="${id}">Was this right?</h3>
-      <div class="fb-opts" role="group" aria-labelledby="${id}">${Object.entries(ANSWERS).map(([k, label]) => `<button type="button" class="ghost fb-btn" data-fb="${k}" aria-pressed="${e?.answer === k}">${esc(label)}</button>`).join('')}</div>
+      <h3 class="fb-h" id="${id}">${esc(tx('fb.q', 'Was this right?'))}</h3>
+      <div class="fb-opts" role="group" aria-labelledby="${id}">${Object.entries(ANSWERS).map(([k, label]) => `<button type="button" class="ghost fb-btn" data-fb="${k}" aria-pressed="${e?.answer === k}">${esc(tx('fb.' + k, label))}</button>`).join('')}</div>
       <p class="fb-note" role="status">${esc(noteFor(c, e))}</p>
-      ${e && e.answer !== 'right' ? `<p class="fb-more"><button type="button" class="link fb-link" data-fb-export>Help improve Scam Bunker</button> <span class="fb-quiet">You choose what to share. Nothing is sent.</span></p>` : ''}
+      ${e && e.answer !== 'right' ? `<p class="fb-more"><button type="button" class="link fb-link" data-fb-export>${esc(tx('fb.help', 'Help improve Scam Bunker'))}</button> <span class="fb-quiet">${esc(tx('fb.helpNote', 'You choose what to share. Nothing is sent.'))}</span></p>` : ''}
       ${adj ? `<p class="fb-adjust" role="note"><b>Lowered one step by your earlier answer.</b> On ${esc(fmtDate(adj.at))} you said a message exactly like this was safe, so this shows ${adj.to === adj.original.verdict ? `a ${esc(String(adj.toRisk))}/100 risk instead of ${esc(String(Math.round(+adj.original.risk || 0)))}/100` : `“${esc(adj.to)}” instead of “${esc(adj.original.verdict)}”`}. This only applies on this device. <button type="button" class="link fb-link" data-fb-undo>Undo</button></p>` : ''}
     </section>`;
   }
@@ -354,6 +355,7 @@
     if (old) old.outerHTML = `<div id="fb-inv">${html}</div>`; else verdictEl.insertAdjacentHTML('beforeend', `<div id="fb-inv">${html}</div>`);
   };
   const refresh = () => { placeInv(); const w = simpleResult?.querySelector('[data-fb-root]'); if (w) { w.remove(); placeSimple(); } renderLog(); };
+  ['sb:lang', 'sb:lang-ready'].forEach(ev => document.addEventListener(ev, () => { if (SB.current) refresh(); }));
   const refreshKeepFocus = (sel) => { const inSimple = !!document.activeElement?.closest('.fb-simple'); refresh(); const scope = inSimple ? simpleResult : $('#fb-inv'); scope?.querySelector(sel)?.focus(); };
 
   function rerender(c) { SB.renderAll(); SB.addReasons?.(c, []); }
