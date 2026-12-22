@@ -47,7 +47,12 @@
     const changed = m !== mode; mode = html.dataset.mode = m;
     try { localStorage.setItem('scambunker.mode', m); } catch { }
     $$('[data-mode-set]').forEach(b => b.setAttribute('aria-pressed', b.dataset.modeSet === m));
-    if (m === 'simple' && SB.current) render(SB.current);
+    if (m === 'simple' && SB.current) {
+      // The box must show the message the answer belongs to (a case opened or re-run in Investigator mode).
+      const box = $('#s-text'), cur = SB.current, txt = cur.text || cur.url || '';
+      if (box && txt && box.value !== txt) box.value = txt;
+      render(SB.current);
+    }
     if (changed && !silent) document.dispatchEvent(new CustomEvent('sb:mode', { detail: { mode: m } }));
   }
   $$('[data-mode-set]').forEach(b => b.addEventListener('click', () => setMode(b.dataset.modeSet)));
