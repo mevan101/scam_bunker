@@ -6,7 +6,7 @@ const strings = require('./strings');
 const fallbackReporting = require('./reporting');
 
 const ROOT = path.join(__dirname, '..', '..');
-const FILES = ['public/i18n.js', 'public/scam.js', 'public/shared/plain-words.js'];
+const FILES = ['public/i18n.js', 'public/shared/wording-model.js', 'public/shared/wording-model.data.js', 'public/scam.js', 'public/shared/plain-words.js'];
 const LOCALES = ['en', 'bn'];
 const MAX_CHARS = 4096; // Telegram's own message limit
 const MAX_REPLY = 4000;
@@ -14,7 +14,7 @@ const SCAMMY = ['Scam', 'Likely scam', 'Suspicious'];
 const URL_ONLY = /^(https?:\/\/\S+|(www\.)?[a-z0-9-]+(\.[a-z0-9-]+)+(\/\S*)?)$/i; // same as the web intake's link adapter (public/simple.js)
 
 function load(root = ROOT) {
-  const ctx = { window: {}, URL, console: { log() { }, warn() { }, error() { } } };
+  const ctx = { window: {}, URL, Buffer, console: { log() { }, warn() { }, error() { } } };
   vm.createContext(ctx);
   for (const f of FILES) {
     vm.runInContext(fs.readFileSync(path.join(root, f), 'utf8'), ctx, { filename: f });

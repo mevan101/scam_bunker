@@ -94,7 +94,7 @@ test('a bare link is checked as a link; a forwarded "/start…" message is check
   assert.doesNotMatch(engine.check({ text: 'https://[2001:db8::1]', languageCode: 'en' }).reply, /malformed|not a valid/i, 'an IPv6 host keeps its closing bracket');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top]', languageCode: 'en' }).reply, /^No known pattern/, 'a stray bracket after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top/x?ref=facebook.com', languageCode: 'en' }).reply, /Facebook/, 'the platform comes from the host, not the query');
-  const weak = engine.check({ text: 'Congratulations! You won a prize.', languageCode: 'en' }).reply;
+  const weak = engine.check({ text: 'Congratulations, you won a prize in the school art contest!', languageCode: 'en' }).reply;
   assert.match(weak, /We found a warning sign/, 'a rule hit under the warning line is not called "no warning signs"');
   assert.doesNotMatch(weak, /weak/i, 'nor called weak: the hit itself can be strong');
   assert.doesNotMatch(weak, /None of the scam/);

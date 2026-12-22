@@ -7,7 +7,9 @@ const NOT_FLAGGED = ['No strong red flags', 'Insufficient evidence'], STRONG = [
 
 function loadRules(file) {
   file ||= path.join(__dirname, '../../public/scam.js');
-  const ctx = { window: {}, URL }; vm.createContext(ctx);
+  const ctx = { window: {}, URL, Buffer }; vm.createContext(ctx);
+  // The wording model ships with the rules in the browser and the bot, so the benchmark scores them together (WORDING=0: rules only).
+  if (process.env.WORDING !== '0') for (const f of ['wording-model.js', 'wording-model.data.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '../../public/shared', f), 'utf8'), ctx, { filename: f });
   vm.runInContext(fs.readFileSync(file, 'utf8'), ctx, { filename: file });
   return ctx.window.DeduceHeuristics;
 }
