@@ -35,7 +35,7 @@
 
   // Plain title for a saved verdict, in the current language, from the same copy Simple mode uses.
   function title(x) {
-    try { const vc = window.ScamBunkerSimple?.verdictCopy?.({ verdict: x.verdict, risk: x.risk || 0, category: x.local?.category || '' }); if (vc?.title) return { title: vc.title, tone: vc.tone }; } catch { }
+    try { const vc = window.ScamBunkerSimple?.verdictCopy?.({ verdict: x.verdict, risk: x.risk || 0, category: x.local?.category || '' }, x.heuristics ? x : { text: x.text, url: x.url, heuristics: { hits: [], links: [], entities: {} } }); if (vc?.title) return { title: vc.title, tone: vc.tone }; } catch { }
     return { title: x.verdict || '', tone: 'info' };
   }
   const when = at => { try { return new Date(at).toLocaleString(window.ScamBunkerI18n?.lang?.() === 'bn' ? 'bn-BD' : undefined, { dateStyle: 'medium', timeStyle: 'short' }); } catch { return ''; } };

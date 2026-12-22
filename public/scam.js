@@ -633,9 +633,9 @@
     return evmChecksum(a);
   }
 
-  const SHORTENERS = /^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|buff\.ly|rebrand\.ly|cutt\.ly|shorturl\.at|rb\.gy|t\.ly|tiny\.cc|s\.id|lnkd\.in|linktr\.ee|bio\.link|beacons\.ai|wa\.me|t\.me)$/i;
+  const SHORTENERS = /^(bit\.ly|tinyurl\.com|t\.co|goo\.gl|ow\.ly|is\.gd|buff\.ly|rebrand\.ly|cutt\.ly|shorturl\.at|rb\.gy|t\.ly|tiny\.cc|bit\.do|s\.id|lnkd\.in|linktr\.ee|bio\.link|beacons\.ai|wa\.me|t\.me)$/i;
   const RISKY_TLD = /\.(zip|mov|xyz|top|click|link|work|support|help|live|icu|cyou|buzz|rest|shop|loan|win|bid|cam|monster|quest|sbs|cfd|lat|online|site|info|ru|tk|ml|ga|cf|gq|pics|pw|bar|beauty|hair|mom|skin|autos|fun|space|website|vip|bond)$/i;
-  const FREE_HOST = /(^|\.)(web\.app|firebaseapp\.com|weebly(site)?\.com|square\.site|wixsite\.com|wix\.com|repl\.co|replit\.(app|dev)|godaddysites\.com|blogspot\.[a-z.]+|ipfs\.[a-z.]+|dweb\.link|fleek\.co|fleek\.cool|pinata\.cloud|webwave\.dev|duckdns\.org|myhuaweicloud\.com|usrfiles\.com|pantheonsite\.io|netlify\.app|vercel\.app|pages\.dev|workers\.dev|glitch\.me|herokuapp\.com|000webhostapp\.com|webflow\.io|framer\.(app|website)|ngrok(-free)?\.(io|app)|trycloudflare\.com|azurewebsites\.net|r2\.dev|web\.core\.windows\.net|storage\.googleapis\.com|firebasestorage\.googleapis\.com|appspot\.com|mystrikingly\.com|strikingly\.com|carrd\.co|jimdosite\.com|yolasite\.com|webnode\.[a-z.]+|tilda\.ws|wordpress\.com|altervista\.org|servebbs\.org|ddns\.net|hopto\.org|zapto\.org|no-ip\.[a-z]+|ukit\.me|sites\.google\.com|forms\.gle|form\.jotform\.com|surge\.sh|github\.io|gitbook\.io|codesandbox\.io|wcomhost\.com|mobirisesite\.com|site123\.me|ucoz\.[a-z]+|regruhosting\.ru|atwebpages\.com|byethost\d*\.com|epizy\.com|rf\.gd|lovable\.app|bolt\.host)$/i;
+  const FREE_HOST = /(^|\.)(web\.app|firebaseapp\.com|weebly(site)?\.com|square\.site|wixsite\.com|wix\.com|repl\.co|replit\.(app|dev)|godaddysites\.com|blogspot\.[a-z.]+|ipfs\.[a-z.]+|dweb\.link|fleek\.co|fleek\.cool|pinata\.cloud|webwave\.dev|duckdns\.org|myhuaweicloud\.com|usrfiles\.com|pantheonsite\.io|netlify\.app|vercel\.app|pages\.dev|workers\.dev|glitch\.me|herokuapp\.com|000webhostapp\.com|webflow\.io|framer\.(app|website)|ngrok(-free)?\.(io|app)|trycloudflare\.com|azurewebsites\.net|r2\.dev|web\.core\.windows\.net|storage\.googleapis\.com|firebasestorage\.googleapis\.com|appspot\.com|mystrikingly\.com|strikingly\.com|carrd\.co|jimdosite\.com|yolasite\.com|webnode\.[a-z.]+|tilda\.ws|wordpress\.com|altervista\.org|servebbs\.org|ddns\.net|hopto\.org|zapto\.org|no-ip\.[a-z]+|ukit\.me|sites\.google\.com|forms\.gle|form\.jotform\.com|surge\.sh|github\.io|s3([.-][a-z0-9-]+)*\.amazonaws\.com|oss-[a-z0-9-]+\.aliyuncs\.com|xsph\.ru|nip\.io|sslip\.io|amplifyapp\.com|start\.page|tribelio\.page|gitbook\.io|codesandbox\.io|wcomhost\.com|mobirisesite\.com|site123\.me|ucoz\.[a-z]+|regruhosting\.ru|atwebpages\.com|byethost\d*\.com|epizy\.com|rf\.gd|lovable\.app|bolt\.host)$/i;
   const PHISH_PATH = /(log-?in|sign-?in|sign\.php|logon|verif(y|ication)|validat|confirm|secure|update|webscr|auth|wallet|recover|unlock|password|billing|account|banking|webmail|suspend|restore)/i;
   const PHISH_HOST_WORD = /(secure|verif|login|signin|logon|update|account|support|helpdesk|webmail|wallet|recover|restore|reset|confirm|billing|banking|validat|unlock|refund|claim|bonus|reward)/i;
   const BRANDS = ['paypal', 'amazon', 'apple', 'microsoft', 'facebook', 'instagram', 'whatsapp', 'netflix', 'google', 'coinbase', 'binance', 'metamask', 'linkedin', 'twitter', 'chase', 'wellsfargo', 'bankofamerica', 'dhl', 'fedex', 'usps', 'irs', 'meta', 'tiktok', 'telegram', 'outlook', 'office365', 'icloud', 'trustwallet', 'kraken', 'revolut', 'wise', 'bkash', 'nagad', 'dutchbangla', 'sonalibank', 'bracbank', 'citybank', 'yahoo', 'adobe', 'dropbox', 'docusign', 'onedrive', 'sharepoint', 'wetransfer', 'roblox', 'discord', 'gmail', 'hotmail', 'walmart', 'santander', 'bancolombia', 'banquepostale', 'laposte', 'swisscom', 'postnl', 'royalmail', 'auspost', 'correos', 'sparkasse', 'rakuten', 'mercari', 'paytm', 'phonepe', 'flipkart', 'westpac', 'commbank', 'barclays', 'natwest', 'lloyds', 'verizon', 'xfinity'];
@@ -739,52 +739,86 @@
     };
   }
 
+  // Real addresses of organisations in BRANDS whose site name is not simply "brand.tld", plus their own service domains.
+  const OFFICIAL = new Set(('dutchbanglabank.com thecitybank.com citybankplc.com bracbank.com sonalibank.com.bd nagad.com.bd bkash.com microsoftonline.com '
+    + 'office365.com office.com live.com microsoftstore.com googleapis.com googleusercontent.com googleblog.com googlesource.com amazonaws.com '
+    + 'media-amazon.com ssl-images-amazon.com facebookmail.com metacareers.com paypalobjects.com paypal-community.com dhlparcel.nl dhlparcel.co.uk '
+    + 'netflixtechblog.com adobelogin.com dropboxusercontent.com discordapp.com linkedinlearning.com chasepaymentech.com barclaycard.co.uk '
+    + 'lloydsbank.com lloydsbankinggroup.com applecard.apple irs.gov usps.com').split(' '));
+  // Names that are also ordinary words or word parts (fIRStbank, purCHASE, METAfilter, pineAPPLE) count only as a whole
+  // part of the address, alone or joined to a word a fake page would use (applesupport, irs-refund).
+  const WORD_BRANDS = new Set(['wise', 'chase', 'meta', 'irs', 'apple', 'discord', 'outlook', 'laposte', 'correos', 'adobe']);
+  const JOINED = '(for|business|id|pay|payment|support|help|helpdesk|login|signin|secure|security|verify|verification|bank|banking|refund|online|account|accounts|tax|gov|card|update|service|services|wallet|cloud|store|team|alert|mail)';
+  const brandIn = (name, b) => WORD_BRANDS.has(b) ? name.split(/[.-]/).some(w => new RegExp(`^${JOINED}*${b}${JOINED}*\\d*$`).test(w)) : name.includes(b);
+  // Words about accounts, banks and security in the languages these pages are written in. Only used where a real
+  // organisation would not be: on free hosting and in the name of a short link.
+  const AUTHORITY = /(bank|banc[oa]|banque|acces+o|seguridad|seguranca|sicurezza|securite|sicherheit|verific|suspen[sc]|bloqueo|cliente|clienti|fatura|factura|cuenta|compte|konto|anmeld|connexion|poczta|poste|posta|appeal|restrict|violation|copyright|onlineaccess|webmail|zimbra|roundcube|parcel|customs|refund|kyc|emergencia)/i;
+
   function analyzeUrl(raw) {
     const out = { url: raw, flags: [], risk: 0 };
     let u; try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch { out.flags.push('Malformed URL'); out.risk = 20; return out; }
+    const found = [], add = (risk, flag, tells = risk) => { found.push([tells, flag]); out.risk += risk; };
     const host = u.hostname.toLowerCase(); out.host = host;
-    const parts = host.split('.'); const sld = parts.length > 2 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(com|co|org|net|gov|ac|edu|ne|or|go|gob|gouv)$/.test(parts[parts.length - 2]) ? 3 : 2;
+    const parts = host.split('.'); const sld = parts.length > 2 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(com|co|org|net|gov|ac|edu|ne|or|go|gob|gouv|police)$/.test(parts[parts.length - 2]) ? 3 : 2;
     const reg = parts.slice(-sld).join('.'); const label = parts.length >= sld ? parts[parts.length - sld] : host; const sub = parts.slice(0, -sld).join('.');
-    if (/^\d+\.\d+\.\d+\.\d+$/.test(host)) { out.flags.push('Raw IP address instead of a domain'); out.risk += 35; }
-    if (host.startsWith('xn--') || host.includes('.xn--')) { out.flags.push('Punycode domain — may use lookalike Unicode letters'); out.risk += 35; }
-    if (SHORTENERS.test(host)) { out.flags.push('URL shortener / redirector hides the real destination'); out.risk += 15; }
-    if (RISKY_TLD.test(host)) { out.flags.push(`High-abuse top-level domain (.${parts[parts.length - 1]})`); out.risk += 15; }
-    if (u.protocol === 'http:') { out.flags.push('Not encrypted (http)'); out.risk += 8; }
-    if (u.username || raw.includes('@') && /https?:\/\/[^/]*@/.test(raw)) { out.flags.push('Contains "@" trick — the real host is after the @'); out.risk += 35; }
-    if (parts.length >= 4) { out.flags.push(`Deep subdomain chain (${parts.length} levels) — e.g. paypal.com.secure-login.xyz`); out.risk += 12; }
-    if ((host.match(/-/g) || []).length >= 2) { out.flags.push('Several hyphens in domain — common in throwaway phishing domains'); out.risk += 10; }
+    const isIp = /^\d+\.\d+\.\d+\.\d+$/.test(host), risky = RISKY_TLD.test(host);
+    // paypal.com and paypal.de are PayPal; paypal.top is anybody's, because the throwaway endings are open to everyone.
+    // Company pages on GitHub (facebook.github.io) belong to the company's own account.
+    const ownBrand = OFFICIAL.has(reg) || BRANDS.some(b => host === b + '.github.io') || (!risky && BRANDS.some(b => reg.startsWith(b + '.')));
+    const free = FREE_HOST.test(host) || (/(^|\.)ipfs\b/.test(host)) || /^\/ipfs\//i.test(u.pathname), short = SHORTENERS.test(host);
+    const official = ownBrand && (!free || /\.github\.io$/.test(host));
+    const path = (() => { try { return decodeURIComponent(u.pathname); } catch { return u.pathname; } })();
+    if (isIp) add(35, 'Raw IP address instead of a domain');
+    if (host.startsWith('xn--') || host.includes('.xn--')) add(35, 'Punycode domain — may use lookalike Unicode letters');
+    if (short) add(15, 'URL shortener / redirector hides the real destination');
+    if (risky) add(15, `High-abuse top-level domain (.${parts[parts.length - 1]})`);
+    if (u.protocol === 'http:') add(8, 'Not encrypted (http)');
+    if (u.username || raw.includes('@') && /https?:\/\/[^/?#]*@/.test(raw)) add(35, 'Contains "@" trick — the real host is after the @');
+    // Levels in front of the site's own name. "www" and endings such as .com.bd or .gov.uk are not extra levels.
+    if (!isIp && !official && !/\.(gov|ac|edu|police)\.[a-z]{2}$/.test(host) && sub.split('.').filter(x => x && x !== 'www').length >= 2) add(12, `Deep subdomain chain (${parts.length} levels) — e.g. paypal.com.secure-login.xyz`);
+    if ((host.match(/-/g) || []).length >= 2) add(10, 'Several hyphens in domain — common in throwaway phishing domains');
     const norm = LEET(label.replace(/-/g, ''));
-    for (const b of BRANDS) {
-      const official = reg.startsWith(b + '.') || reg === b + '.com';
-      if (official) break;
-      if (host.includes(b) && !official) { out.flags.push(`Uses brand name "${b}" but is not ${b}'s domain`); out.risk += 30; break; }
-      if (norm !== label && norm.includes(b)) { out.flags.push(`Look-alike spelling of "${b}" (character substitution)`); out.risk += 35; break; }
-      if (label.length >= 4 && lev(label, b) === 1) { out.flags.push(`One letter away from "${b}" — typosquat`); out.risk += 35; break; }
+    let brandy = false;
+    if (!ownBrand) for (const b of BRANDS) {
+      if (brandIn(host, b)) { add(30, `Uses brand name "${b}" but is not ${b}'s domain`); brandy = true; break; }
+      if (norm !== label && brandIn(norm, b)) { add(35, `Look-alike spelling of "${b}" (character substitution)`); brandy = true; break; }
+      if (b.length >= 5 && !WORD_BRANDS.has(b) && b !== 'gmail' && label.length >= 4 && lev(label, b) === 1) { add(35, `One letter away from "${b}" — typosquat`); brandy = true; break; }
     }
-    const free = FREE_HOST.test(host) || (/(^|\.)ipfs\b/.test(host)) || /^\/ipfs\//i.test(u.pathname);
-    if (free) { out.flags.push('Free website-builder or file-hosting address: anyone can make one in minutes, and throwaway phishing pages use them'); out.risk += 25; }
+    if (free) add(25, 'Free website-builder or file-hosting address: anyone can make one in minutes, and throwaway phishing pages use them', 14); // true of many honest sites too, so a more specific reason is shown first
     const ownName = free ? sub : label;
-    const gib = n => n.split(/[.-]/).some(w => w.length >= 6 && (/[a-z]\d|\d[a-z]/.test(w) && (w.match(/\d/g) || []).length >= 2 || /[bcdfghjklmnpqrstvwxz]{5,}/.test(w) || (w.match(/[aeiou]/g) || []).length / w.length < 0.2));
-    if (ownName && gib(ownName)) { out.flags.push('Random-looking letters and numbers in the site name: typical of throwaway phishing addresses'); out.risk += free ? 20 : 12; }
-    if (/(^|[./])(bafy[a-z2-7]{20,}|Qm[1-9A-HJ-NP-Za-km-z]{40,})/.test(host + u.pathname)) { out.flags.push('IPFS content link: a page nobody can take down, popular for phishing kits'); out.risk += 20; }
-    if (ownName && PHISH_HOST_WORD.test(ownName) && !BRANDS.some(b => reg.startsWith(b + '.'))) { out.flags.push('Security / login words in the site name (e.g. secure-verify-account): real companies use their own name'); out.risk += 20; }
-    if (free && BRANDS.some(b => ownName.includes(b))) { out.flags.push('A brand name on a free hosting address: the real company does not host its login there'); out.risk += 20; }
-    const ownBrand = BRANDS.some(b => reg.startsWith(b + '.'));
-    if (!ownBrand && PHISH_PATH.test(u.pathname)) { out.flags.push('Login / verification page in the link path'); out.risk += /\.(php|aspx?|html?)$|\/wp-(content|includes|admin)\//i.test(u.pathname) ? 20 : 12; }
-    if (!out.flags.some(f => f.includes('brand')) && BRANDS.some(b => b.length >= 5 && u.pathname.toLowerCase().includes(b))) { out.flags.push('A brand name in the path of an unrelated site'); out.risk += 15; }
-    if ((host.replace(/\.[a-z]+$/, '').match(/\d/g) || []).length >= 5) { out.flags.push('Many digits in the site name: typical of auto-generated throwaway domains'); out.risk += 12; }
-    if (host.length > 40) { out.flags.push('Very long site name'); out.risk += 10; }
-    const brandy = out.flags.some(f => /brand name|Look-alike|typosquat/.test(f));
-    const brandSub = BRANDS.find(b => new RegExp('(^|\\.)' + b + '\\.(com|net|org|co)\\.').test(host) && !reg.startsWith(b + '.'));
-    if (brandSub) { out.flags.push(`"${brandSub}.com" used as the start of a different address: the real site is ${reg}`); out.risk += 20; }
-    if ((brandy || brandSub) && (PHISH_PATH.test(u.pathname) || PHISH_HOST_WORD.test(sub + '.' + label))) { out.flags.push('A brand look-alike combined with a login or verification page'); out.risk += 30; }
-    if (/login|signin|verify|secure|account|update|wallet|claim|bonus|airdrop|support/i.test(u.pathname + host) && out.risk > 0) { out.flags.push('Credential/claim keywords in the link'); out.risk += 8; }
+    // Free hosting hands out names like bt-106694 and uukqknjyepeoiu, so the test is looser there. "css", "js" and the like
+    // are taken out first: tailwindcss is not a random word.
+    const gib = n => n.split(/[.-]/).map(w => w.replace(/css|html|xml|sql|php|npm/g, '')).some(w => free && (/^\d{5,}$/.test(w) || w.length >= 6 && (/[bcdfghjklmnpqrstvwxz]{5,}/.test(w) || (w.match(/[aeiouy]/g) || []).length / w.length < 0.2)) || w.length >= 6 && (/[a-z]\d|\d[a-z]/.test(w) && (w.match(/\d/g) || []).length >= 2 || /[bcdfghjklmnpqrstvwxz]{6,}/.test(w) || w.length >= 7 && (w.match(/[aeiouy]/g) || []).length / w.length < 0.15));
+    if (!official && ownName && gib(ownName)) add(free ? 20 : 12, 'Random-looking letters and numbers in the site name: typical of throwaway phishing addresses');
+    if (/(^|[./])(bafy[a-z2-7]{20,}|Qm[1-9A-HJ-NP-Za-km-z]{40,})/.test(host + u.pathname)) add(20, 'IPFS content link: a page nobody can take down, popular for phishing kits');
+    const hostWord = !official && ownName && PHISH_HOST_WORD.test(ownName);
+    if (hostWord) add(20, 'Security / login words in the site name (e.g. secure-verify-account): real companies use their own name');
+    const pagePath = u.pathname.toLowerCase().replace(/[/_]/g, '.');
+    if (free && !official && (ownName && BRANDS.some(b => brandIn(ownName, b)) || !/github\.io$/.test(host) && BRANDS.some(b => b.length >= 5 && !reg.startsWith(b) && brandIn(pagePath, b)))) add(20, 'A brand name on a free hosting address: the real company does not host its login there');
+    else if (free && !official && !hostWord && AUTHORITY.test(ownName + path)) add(20, 'Bank, account or security words on a free hosting address: a real bank or agency uses its own website');
+    // t.me and wa.me are chats, where a company name alone is normal ("t.me/telegram"); a company name plus "support" is not.
+    const chat = /^(t|wa)\.me$/.test(host), slugBrand = BRANDS.some(b => b.length >= 5 && brandIn(path.toLowerCase().replace(/[/_]/g, '.'), b));
+    if (short && (chat ? slugBrand && PHISH_HOST_WORD.test(path) : slugBrand || AUTHORITY.test(path) || PHISH_HOST_WORD.test(path))) add(30, 'A short link named after a bank, account or company: anyone can choose that name');
+    // Attackers who break into an ordinary site hide their pages in WordPress's own folders, where no visitor is ever sent.
+    if (/\/wp-(admin|includes)\/(?!(css|js|images|network|user|maint|admin-ajax\.php)(\/|$))[^/]+\/[^/]+/i.test(path) || /\/wp-admin\/(network|js|css|user)\/[^/]+\/./i.test(path) || /\/wp-(includes|content\/(themes|plugins|uploads))\/.+\.(php|html?)$/i.test(path)) add(45, 'A page hidden in a website’s system folders: usually a hacked site');
+    if (!official && /[^\s/=&?#@]+@[a-z0-9-]+\.[a-z.]{2,}/i.test(decodeURIComponentSafe(u.pathname + u.search + u.hash))) add(20, 'Someone’s email address is already in the link: fake sign-in pages use this to look personal');
+    const pageLike = /\.(php|aspx?|html?)$|\/wp-(content|includes|admin)\//i.test(u.pathname);
+    if (!official && PHISH_PATH.test(u.pathname)) add(pageLike ? 20 : 12, 'Login / verification page in the link path');
+    if (!ownBrand && !brandy && !short && !free && BRANDS.some(b => b.length >= 5 && brandIn(u.pathname.toLowerCase().replace(/\//g, '.'), b))) add(15, 'A brand name in the path of an unrelated site');
+    if (!official && !isIp && (host.replace(/\.[a-z]+$/, '').match(/\d/g) || []).length >= 5) add(12, 'Many digits in the site name: typical of auto-generated throwaway domains');
+    if (!official && host.length > 40) add(10, 'Very long site name');
+    const brandSub = !official && BRANDS.find(b => new RegExp('(^|\\.)' + b + '\\.(com|net|org|co)\\.').test(host));
+    if (brandSub) add(20, `"${brandSub}.com" used as the start of a different address: the real site is ${reg}`);
+    if ((brandy || brandSub) && (PHISH_PATH.test(u.pathname) || PHISH_HOST_WORD.test(sub + '.' + label))) add(30, 'A brand look-alike combined with a login or verification page');
+    if (!official && /login|signin|verify|secure|account|update|wallet|claim|bonus|airdrop|support/i.test(u.pathname + host) && out.risk > 0) add(8, 'Credential/claim keywords in the link');
+    out.flags = found.sort((x, y) => y[0] - x[0]).map(x => x[1]); // most telling first: Simple mode shows the first one
     const track = [...u.searchParams.keys()].filter(k => /^(utm_|fbclid|gclid|igsh|si$|ref|aff|clickid|sub\d?)/i.test(k));
     if (track.length) out.tracking = track;
     out.risk = Math.min(100, out.risk);
     out.platform = PLATFORMS.find(([re]) => re.test(host))?.[1] || null;
     return out;
   }
+  function decodeURIComponentSafe(x) { try { return decodeURIComponent(x); } catch { return x; } }
 
   function coordination(text) {
     const signals = [];

@@ -90,7 +90,7 @@ test('a bare link is checked as a link; a forwarded "/start…" message is check
   const web = engine.check({ text: '', links: ['https://paypa1-login.top'], languageCode: 'en' }).reply;
   assert.strictEqual(bare.split('\n')[0], web.split('\n')[0], 'same verdict as the website link intake');
   assert.ok(!/^No known pattern/.test(bare), 'the .top link is flagged');
-  assert.match(engine.check({ text: 'https://www.google.com.', languageCode: 'en' }).reply, /^No known pattern/, 'a full stop after a link is not part of it');
+  assert.match(engine.check({ text: 'https://www.google.com.', languageCode: 'en' }).reply, /^Not sure/, 'a full stop after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://[2001:db8::1]', languageCode: 'en' }).reply, /malformed|not a valid/i, 'an IPv6 host keeps its closing bracket');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top]', languageCode: 'en' }).reply, /^No known pattern/, 'a stray bracket after a link is not part of it');
   assert.doesNotMatch(engine.check({ text: 'https://paypal-login-verify.top/x?ref=facebook.com', languageCode: 'en' }).reply, /Facebook/, 'the platform comes from the host, not the query');

@@ -57,3 +57,11 @@ test('a wide screen has room, so nothing starts folded', async ({ page }) => {
   await openApp(page, { mode: 'simple' }); await check(page, SCAM);
   for (const k of ['self', 'more']) expect(await fold(page, k).evaluate(d => d.open), k).toBe(true);
 });
+
+test('a clean link on its own says we only saw the address, not that the risk is low', async ({ page }) => {
+  await openApp(page, { mode: 'simple' }); await check(page, 'https://www.example.org/');
+  await expect(page.locator('#s-verdict-h')).toHaveText('We can’t tell from the address alone');
+  await expect(page.locator('.s-risk-word')).toHaveText('Not known');
+  await expect(page.locator('#s-result .s-reasons li.w-ok')).toHaveCount(0);
+  await expect(fold(page, 'self').locator('.s-tool').first()).toBeVisible();
+});

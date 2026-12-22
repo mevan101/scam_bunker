@@ -47,6 +47,10 @@
     [/Punycode/, 'punycode'], [/"@" trick/, 'at'], [/Raw IP address/, 'ip'], [/Deep subdomain chain/, 'subdomain'],
     [/High-abuse top-level domain \(([^)]+)\)/, 'tld'], [/shortener/i, 'shortener'], [/Several hyphens/, 'hyphens'],
     [/Credential\/claim keywords/, 'keywords'], [/Not encrypted/, 'http'],
+    [/brand name on a free hosting/, 'freeBrand'], [/words on a free hosting/, 'freeWords'], [/Free website-builder/, 'free'], [/Random-looking/, 'random'],
+    [/IPFS content/, 'ipfs'], [/Security \/ login words/, 'hostWords'], [/short link named after/, 'shortName'], [/system folders/, 'hacked'],
+    [/email address is already/, 'email'], [/Login \/ verification page/, 'loginPath'], [/brand name in the path/, 'brandPath'], [/Many digits/, 'digits'],
+    [/Very long site name/, 'long'], [/"([^"]+)\.com" used as the start/, 'brandStart'], [/look-alike combined/, 'brandLogin'], [/Malformed/, 'malformed'],
   ];
   const plainLinkFlag = flag => { for (const [re, k] of LINK_FLAGS) { const m = String(flag || '').match(re); if (m) return t(`link.${k}`, { x: m[1] || '' }); } return flag ? `${flag}.` : ''; };
 
@@ -76,11 +80,15 @@
   const WARNING_SIGN = { tone: 'warn', title: 'We found a warning sign, but not enough to call it a scam', sub: 'Check it through a channel you trust before you pay, click or reply.', risk: 25 };
   // 'image' or 'video' when a file was checked with no words pasted next to it, so the advice fits what the person gave us.
   const mediaOnly = c => !c || String(c.text || '').trim() || c.url ? '' : c.video ? 'video' : c.forensics ? 'image' : '';
+  // Only a link was given (typed, or read from a QR code), so all we could judge is the address, never the page behind it.
+  // About one phishing address in five has nothing wrong with it, so a clean one must not read as "low risk".
+  const linkOnly = c => !!c && !!(c.url || c.heuristics?.links?.length) && !/[\p{L}\p{N}]/u.test((c.heuristics?.entities?.urls || []).reduce((s, u) => s.replace(u, ' '), String(c.text || '')).replace(/https?:\/\/\S*/gi, ' '));
   function verdictCopy(v, c) {
     if (VERDICTS[v.verdict]?.tone === 'none' && c && plainReasons(c).some(r => ALARMING.includes(r.weight))) {
       const risk = Math.max(+v.risk || 0, WARNING_SIGN.risk), rw = riskWord(risk);
       return { tone: WARNING_SIGN.tone, toneWord: toneWord(WARNING_SIGN.tone), title: t('verdict.warning-sign'), sub: t('sub.warningSign'), risk, riskWord: rw, riskLabel: riskLabel(rw) };
     }
+    if (VERDICTS[v.verdict]?.tone === 'none' && linkOnly(c)) return { tone: 'info', toneWord: toneWord('info'), title: t('verdict.link-only'), sub: t('sub.linkOnly'), risk: +v.risk || 0, riskWord: 'Unknown', riskLabel: t('risk.unknown') };
     const base = VERDICTS[v.verdict] || { tone: 'info', title: v.verdict || t('verdict.checked') };
     const sch = scheme(v.category) || scheme(c?.heuristics?.category);
     const sub = {
@@ -123,7 +131,7 @@
       else if (f.exif && !Object.keys(f.exif).length) out.push({ weight: 'info', quote: '', text: t('reason.stripped'), source: 'image' });
     }
     (c.simpleReasons || []).forEach(r => out.push({ weight: r.weight || 'moderate', quote: r.quote || '', text: r.key ? tx(r.key, r.text, r.vars) : r.text, source: r.source || 'module' }));
-    if (!out.length) out.push(mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
+    if (!out.length) out.push(linkOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.link'), source: 'links' } : mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
     // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.
