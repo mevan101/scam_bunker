@@ -60,7 +60,8 @@ if (require.main === module) (async () => {
     const now = loadRules(); process.env.WORDING = '0'; const rules = loadRules(), context = new Set(rules.RULES.filter(r => r.context).map(r => r.id));
     const warns = v => !QUIET.includes(v.verdict);
     const mark = r => { const a = rules.analyze({ text: r.text, url: r.url }); return { ...r, rules: warns(a), now: warns(now.analyze({ text: r.text, url: r.url })), sign: a.hits.some(h => !context.has(h.id)) || a.links.some(l => l.risk >= 10) }; };
-    const test = { ...d.test, genuine: require('../fixtures/genuine-notifications.js').map(text => ({ label: 0, text })), invented: ds.invented().filter(x => x.text).map(x => ({ label: x.label, text: x.text, url: x.url })) };
+    const blind = require('./corpus/blind.js'); // scored only, never trained on
+    const test = { ...d.test, blind: [...blind.scams.map(text => ({ label: 1, text })), ...blind.genuine.map(text => ({ label: 0, text }))], genuine: require('../fixtures/genuine-notifications.js').map(text => ({ label: 0, text })), invented: ds.invented().filter(x => x.text).map(x => ({ label: x.label, text: x.text, url: x.url })) };
     fs.writeFileSync(process.argv[ex + 1], JSON.stringify({ train: d.train, validation: d.validation, test: Object.fromEntries(Object.entries(test).map(([k, v]) => [k, v.map(mark)])) }));
     return console.log(`wrote ${process.argv[ex + 1]}`);
   }

@@ -58,6 +58,6 @@ Takes a few seconds on a laptop, with no GPU. `--check` retrains and fails if th
 
 [`notebooks/train-scam-model.ipynb`](../notebooks/train-scam-model.ipynb) fine-tunes a multilingual transformer on the same training messages and compares it with today's engine on the same test messages. It prints **Worth shipping: YES** only if it catches at least 3 points more scams with no extra false alarm on any set.
 
-[Open it in Colab](https://colab.research.google.com/github/mevan101/scam_bunker/blob/main/notebooks/train-scam-model.ipynb), then Runtime > Run all.
+[Open it in Colab](https://colab.research.google.com/github/mevan101/scam_bunker/blob/main/notebooks/train-scam-model.ipynb), then Runtime > Run all. It stops at the first step that fails and downloads a log. The results include the blind set (`npm run bench:blind`), which the model never trains on.
 
 Cost limits: it refuses any GPU except a T4, stops training after 25 minutes, and switches the machine off within 45 minutes. It uses only compute units already in the account. It never buys any, and Google's [Colab FAQ](https://research.google.com/colaboratory/faq.html) says an account with no units left goes back to the free tier.
