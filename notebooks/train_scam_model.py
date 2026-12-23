@@ -10,7 +10,9 @@ ap = argparse.ArgumentParser()
 ap.add_argument('--data', required=True)
 ap.add_argument('--out', default='scam-model')
 ap.add_argument('--base', default='microsoft/Multilingual-MiniLM-L12-H384')
-ap.add_argument('--tokenizer', default=None, help='defaults to --base')
+# The base model uses XLM-RoBERTa's vocabulary but ships it only as a SentencePiece file. Converting that needs a protobuf newer than
+# Colab's and crashed there. This is the same vocabulary (12,695 of 12,695 messages split identically) in a ready-to-load file.
+ap.add_argument('--tokenizer', default='FacebookAI/xlm-roberta-base')
 ap.add_argument('--epochs', type=int, default=5)
 ap.add_argument('--batch', type=int, default=32)
 ap.add_argument('--minutes', type=float, default=25, help='hard stop for training')
@@ -39,8 +41,8 @@ cut = lambda rows: rows[:a.limit] if a.limit else rows
 if a.limit:
     random.shuffle(data['train'])
 train, val, test = cut(data['train']), cut(data['validation']), {k: cut(v) for k, v in data['test'].items()}
-tok = AutoTokenizer.from_pretrained(a.tokenizer or a.base)
-model = AutoModelForSequenceClassification.from_pretrained(a.base, num_labels=2, id2label={0: 'ok', 1: 'scam'}, label2id={'ok': 0, 'scam': 1}).to(dev)
+tok = AutoTokenizer.from_pretrained(a.tokenizer)
+model = AutoModelForSequenceClassification.from_pretrained(a.base, num_labels=2, id2label={0: 'ok', 1: 'scam'}, label2id={'ok': 0, 'scam': 1}, dtype=torch.float32).to(dev)
 
 def batch(texts):
     return tok(texts, truncation=True, max_length=192, padding=True, return_tensors='pt').to(dev)
