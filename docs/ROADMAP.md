@@ -17,6 +17,7 @@ Measured on messages the rules were never tuned on (the TEST halves in `test/ben
 | Bangla / Banglish scams that get a warning | 68.4% | 85% | Our main audience |
 | English SMS spam that gets a warning | 58.1% | 70% | The most common format |
 | Phishing links that get a warning (address signs plus the largest public list) | 38.8% (33.2% from the address alone) | see iteration 5 | A link is often all people have |
+| **Scams worded in a way the rules have never seen** (`npm run bench:blind`) | **6 of 20** | 14 of 20 | The most honest number here, and the worst |
 | Real sites wrongly called suspicious, out of 127 real pages | 0 (10 before this fix, one of them a Bangladeshi bank) | 0 | A false accusation against a real bank |
 | Harmless Bangla messages wrongly flagged | 1 in 427 | at most 3 in 427 | False alarms make people stop trusting it |
 | Invented genuine bank and code notices wrongly flagged | 0 of 28 | 0 | The worst mistake to make |
@@ -34,6 +35,8 @@ Each one ships on its own, with before and after numbers. An iteration is done w
 - Run the Colab notebook once and compare the bigger model with today's engine.
 
 **Finish line:** 85% on Bangla with at most 3 false alarms in 427, or a written reason why the bigger model is not worth its download.
+
+**What the December 2026 audit found.** Writing more rules does not fix this. We invented 50 scams, 27 of which were caught. After writing 14 rules for the other 23, 49 of the 50 were. Then we wrote 20 more scams the rules had not seen: 6 caught before the new rules, 6 after. A rule knows its own wording and little else. So the next gain has to come from a model that understands meaning, which is what the Colab run is for. `test/bench/corpus/blind.js` is the test it has to beat, and nobody may tune on it. Twenty messages is a small sample, so read it as "about a third", not as 30.0%.
 
 ### 2. Everything in Bangla
 
@@ -91,6 +94,19 @@ Most scams arrive as screenshots, and in an earlier check about 1 in 6 real Bang
 - Run the Telegram bot for a small group first.
 
 **Finish line:** 10 regular users outside the project and 20 locally reported scam patterns.
+
+### 8. Safe and fast on a cheap phone
+
+From the December 2026 audit. Load times are for an emulated mid-range phone on a slow connection.
+
+- Done: a pasted run of digits can no longer freeze the page or the Telegram bot. 5,000 digits took 14 seconds, and 20,000 did not finish. `test/freeze.test.js` guards it.
+- Done: pressing "Check it" before the page has finished loading keeps the message. It used to reload the page and lose it.
+- Done: no match shows risk "Not known", not "Low", because of the blind score above.
+- Done: a content policy blocks injected scripts, the local app refuses to be framed, and a photo's location goes to a map service only when someone follows the link.
+- Done: the first paint went from about 2.9 to 1.1 seconds, and the first answer from about 340 to 190 ms on a laptop.
+- Still to do: the page downloads about 540 KB of compressed scripts, most of them for Investigator mode, so it takes 4 to 5 seconds until it can answer on that phone. Load Investigator code only when someone opens it.
+
+**Finish line:** an answer within 3 seconds of opening the page on that phone.
 
 ## Not now
 

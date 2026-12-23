@@ -2,12 +2,20 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net/npm/ 'wasm-unsafe-eval' 'sha256-p+NrJJamuu3oCDV+8QISu+4jAxnejjjjcTBWUxtRnt8=' 'sha256-+kXRPIW4U8oiO+K5R2EDr5JlGXNz/V4vcaUEmKSDOOs=' 'sha256-cQ/YjXxJLd8dLcNL8JTLavHqI0m6i/7fnerGVWXNce4='; worker-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' https: data: blob:; media-src 'self' https: data: blob:; connect-src 'self' https: http://localhost:* http://127.0.0.1:* data: blob:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'self'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title data-i18n="meta.title">Scam Bunker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet">
 <script>try { var t = localStorage.getItem('scambunker.theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch (e) { }
+// A press on "Check it" or an example before the scripts have loaded is remembered and done when they are ready. Without this
+// the browser submitted the form itself, which reloaded the page and lost the message.
+(function (d) { var ready = false, wait = null;
+  d.addEventListener('click', function (e) { var b = !ready && e.target.closest && e.target.closest('#s-go, #simple [data-sample]'); if (!b) return; e.preventDefault(); e.stopImmediatePropagation(); if (wait) wait.removeAttribute('aria-busy'); wait = b; b.setAttribute('aria-busy', 'true'); }, true);
+  d.addEventListener('submit', function (e) { if (!ready) { e.preventDefault(); e.stopImmediatePropagation(); wait = d.getElementById('s-go'); } }, true);
+  d.addEventListener('DOMContentLoaded', function () { ready = true; if (wait) { wait.removeAttribute('aria-busy'); wait.click(); } });
+})(document);
 document.documentElement.dataset.mode = 'simple';
 (function (h) { var l = ''; try { l = localStorage.getItem('scambunker.lang') || ''; } catch (e) { } if (l !== 'en' && l !== 'bn') l = /^bn\b/i.test((navigator.languages && navigator.languages[0]) || navigator.language || '') ? 'bn' : 'en'; h.lang = l; if (l !== 'en') { h.dataset.i18nLoading = ''; setTimeout(function () { delete h.dataset.i18nLoading; }, 2500); } })(document.documentElement); try { if (localStorage.getItem('scambunker.mode') === 'investigator') document.documentElement.dataset.mode = 'investigator'; } catch (e) { }</script>
 <meta name="description" data-i18n-attr="content:meta.description" content="Check a suspicious message, link, number, screenshot, photo or video for free. A plain answer, the evidence, and what to do next. Private: checked on your device.">
@@ -321,54 +329,54 @@ document.documentElement.dataset.mode = 'simple';
   }).observe(list, { subtree: true, attributeFilter: ['aria-selected'] });
 })();
 </script>
-<script src="i18n.js"></script>
-<script src="forensics.js"></script>
-<script src="c2pa.js"></script>
-<script src="shared/wording-model.js"></script>
-<script src="shared/wording-model.data.js"></script>
-<script src="scam.js"></script>
-<script src="link-view.js"></script>
-<script src="shared/prompt.js"></script>
-<script src="app.js"></script>
-<script src="shared/osint-core.js"></script>
-<script src="shared/provenance-core.js"></script>
-<script src="shared/direct.js"></script>
-<script src="handoff.js"></script>
-<script src="shared/plain-words.js"></script>
-<script src="simple.js"></script>
-<script src="verdict-combine.js"></script>
-<script src="shared/ai-prompt.js"></script>
-<script src="ai.js"></script>
-<script src="ai-cloud.js"></script>
-<script src="feedback.js"></script>
-<script src="dossier.js"></script>
-<script src="osint.js"></script>
-<script src="provenance.js"></script>
-<script src="grading.js"></script>
-<script src="custody.js"></script>
-<script src="similar.js"></script>
-<script src="ai-local.js"></script>
-<script src="shared/claims.js"></script>
-<script src="factcheck.js"></script>
-<script src="factcheck-bd.js"></script>
-<script src="shared/corroborate-core.js"></script>
-<script src="shared/report-routes.js"></script>
-<script src="corroborate.js"></script>
-<script src="shared/feeds-core.js"></script>
-<script src="feeds.js"></script>
-<script src="video.js"></script>
-<script src="events-core.js"></script>
-<script src="events.js"></script>
-<script src="pwa.js"></script>
-<script src="share-target.js"></script>
-<script src="timeline.js"></script>
-<script src="graph.js"></script>
-<script src="tour.js"></script>
-<script src="intake-contact.js"></script>
-<script src="intake-media.js"></script>
-<script src="report-local.js"></script>
-<script src="already-paid.js"></script>
-<script src="relevance.js"></script>
-<script src="recent.js"></script>
+<script defer src="i18n.js"></script>
+<script defer src="forensics.js"></script>
+<script defer src="c2pa.js"></script>
+<script defer src="shared/wording-model.js"></script>
+<script defer src="shared/wording-model.data.js"></script>
+<script defer src="scam.js"></script>
+<script defer src="link-view.js"></script>
+<script defer src="shared/prompt.js"></script>
+<script defer src="app.js"></script>
+<script defer src="shared/osint-core.js"></script>
+<script defer src="shared/provenance-core.js"></script>
+<script defer src="shared/direct.js"></script>
+<script defer src="handoff.js"></script>
+<script defer src="shared/plain-words.js"></script>
+<script defer src="simple.js"></script>
+<script defer src="verdict-combine.js"></script>
+<script defer src="shared/ai-prompt.js"></script>
+<script defer src="ai.js"></script>
+<script defer src="ai-cloud.js"></script>
+<script defer src="feedback.js"></script>
+<script defer src="dossier.js"></script>
+<script defer src="osint.js"></script>
+<script defer src="provenance.js"></script>
+<script defer src="grading.js"></script>
+<script defer src="custody.js"></script>
+<script defer src="similar.js"></script>
+<script defer src="ai-local.js"></script>
+<script defer src="shared/claims.js"></script>
+<script defer src="factcheck.js"></script>
+<script defer src="factcheck-bd.js"></script>
+<script defer src="shared/corroborate-core.js"></script>
+<script defer src="shared/report-routes.js"></script>
+<script defer src="corroborate.js"></script>
+<script defer src="shared/feeds-core.js"></script>
+<script defer src="feeds.js"></script>
+<script defer src="video.js"></script>
+<script defer src="events-core.js"></script>
+<script defer src="events.js"></script>
+<script defer src="pwa.js"></script>
+<script defer src="share-target.js"></script>
+<script defer src="timeline.js"></script>
+<script defer src="graph.js"></script>
+<script defer src="tour.js"></script>
+<script defer src="intake-contact.js"></script>
+<script defer src="intake-media.js"></script>
+<script defer src="report-local.js"></script>
+<script defer src="already-paid.js"></script>
+<script defer src="relevance.js"></script>
+<script defer src="recent.js"></script>
 </body>
 </html>

@@ -125,7 +125,7 @@ const png = () => new File([Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 1, 2, 3])],
 
   await test('index.html loads share-target.js after simple.js', () => {
     const html = fs.readFileSync(path.join(PUB, 'index.html'), 'utf8');
-    const a = html.indexOf('<script src="simple.js"'), b = html.indexOf('<script src="share-target.js"');
+    const a = html.indexOf('<script defer src="simple.js"'), b = html.indexOf('<script defer src="share-target.js"');
     assert.ok(a > 0 && b > a);
   });
 

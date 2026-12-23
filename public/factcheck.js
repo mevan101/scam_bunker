@@ -16,7 +16,7 @@
 
   // What the agents receive (compact, no UI state)
   function forAgents(fc) {
-    return { available: !!fc.available, claims: (fc.claims || []).map(c => ({ text: c.text, error: c.error, matches: (c.matches || []).slice(0, 3).map(m => ({ text: m.text, reviews: m.reviews.slice(0, 2) })) })) };
+    return { available: !!fc.available, claims: (fc.claims || []).map(c => ({ text: c.text, error: c.error, matches: (c.matches || []).slice(0, 3).map(m => ({ text: m.text, reviews: (m.reviews || []).slice(0, 2) })) })) };
   }
   function observations(c) {
     const v = c.final || c.local; if (!v) return;

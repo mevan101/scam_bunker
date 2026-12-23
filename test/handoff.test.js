@@ -84,7 +84,7 @@ assert(!/window\.open\([^)]*claude/.test(appJs + simple), 'nothing else opens cl
 assert(/\[data-handoff\]'\)\) handoff\(\)/.test(appJs) && /ScamBunkerHandoff\.confirm/.test(appJs), 'every [data-handoff] click goes through confirm()');
 assert((appJs.match(/data-handoff/g) || []).length >= 2 && /data-handoff>\$\{esc\(t\('result\.handoff'\)\)\}</.test(simple) && JSON.parse(read('public/locales/en.json'))['result.handoff'] === 'Get an AI second opinion (opens claude.ai)' && /data-handoff/.test(index), 'Simple and Investigator buttons are [data-handoff]');
 assert(/wasSent\(c\) \? t\(SB\.isStatic\(\) \? 'foot\.browser\.sent' : 'foot\.device\.sent'\)/.test(simple) && ['foot.browser.sent', 'foot.device.sent'].every(k => / You sent this case to claude\.ai\.$/.test(JSON.parse(read('public/locales/en.json'))[k])), 'Simple footer changes after a handoff');
-assert(/<script src="handoff\.js"><\/script>/.test(index), 'handoff.js is loaded');
+assert(/<script defer src="handoff\.js"><\/script>/.test(index), 'handoff.js is loaded');
 console.log('✓ every handoff button uses the consent dialog; navigation only on Send');
 
 // Coordinator repros: a phone glued to text by a hyphen is still removed; a labelled reference without a dialing prefix stays.

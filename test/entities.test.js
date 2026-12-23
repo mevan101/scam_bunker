@@ -63,6 +63,7 @@ const sig = [
   ['marketplace-code', 'Before I buy I need to make sure you are real. I will send you a code, tell me what it says'],
   ['rw-share-code', 'Dear customer, your bKash account will be blocked today. Share the 6 digit OTP code with our agent'],
   ['rw-job-fee', 'Pay the training fee of 500 Tk to get the job'],
+  ['bn-caller-pin', 'bkash theke bolchi, apnar account block, pin number ta dite hobe'],
   ['rw-share-pin', 'Your bKash account is blocked. Send your PIN to 01700000000 to unblock it.'],
   ['rw-fee-release', 'Dear winner, send 50 USD to unlock your prize.'],
   ['rw-money-parcel', 'I am Captain James, a UN peacekeeper. I have a box of 2 million USD for you. The courier needs 300 USDT for delivery.'],
