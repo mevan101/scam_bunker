@@ -200,7 +200,7 @@ async function main() {
   });
   await test('static build ships the shared modules before the feature modules', () => {
     const html = fs.readFileSync(path.join(__dirname, '..', 'public', 'index.html'), 'utf8');
-    const i = n => html.indexOf(`<script src="${n}"></script>`);
+    const i = n => html.indexOf(`<script defer src="${n}"></script>`);
     for (const n of ['shared/osint-core.js', 'shared/provenance-core.js', 'shared/direct.js']) { assert(i(n) > i('app.js'), n); assert(i(n) < i('osint.js') && i(n) < i('provenance.js'), n); }
   });
   console.log(`\n${pass} passed, ${fail} failed`);

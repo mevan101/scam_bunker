@@ -25,6 +25,9 @@
   const BN_SCAM_WARNING = /প্রতারণা|প্রতারক|ভুয়া|\b(protarona|protarok|bhua)\b/i; // not সতর্ক ("alert"): scams use it
   const EN_SCAM_WARNING = /\b(beware|scams?|scammers?|fraudsters?|be careful|watch out|(do not|don'?t|never) (call|reply|click|pay|send|text))\b/i;
   const any = (...res) => ({ test: s => res.some(r => r.test(s)) });
+  // Numbers in rules are written as open-ended runs ([\d,.]*). On a message that is one long run of digits each of them is
+  // tried from every digit, which froze the page for minutes. No real amount or number needs more than 30 characters.
+  function boundDigits(re) { return new RegExp(re.source.replace(/(\[[^\]]*(?:\\d|০-৯)[^\]]*\]|\\d)(?:([*+])|\{(\d+),\})/g, (m, set, sign, min) => `${set}{${sign === '*' ? 0 : sign ? 1 : min},30}`), re.flags); }
   const RULES = [
     // ----- Phishing -----
     ['Phishing', 22, new RegExp(NEG + String.raw`\b(verify|confirm|update|unlock|restore)\b[^.!?\n]{0,15}\b(your|ur)\b[^.!?\n]{0,25}\b(account|password|identity|login|payment|card|details)\b`, 'i'), 'Asks you to verify/confirm account or payment details', { id: 'verify-details', plain: 'It asks you to confirm your account or payment details. Real companies do not ask for these in a message.', advice: 'dont_click', ask: true }],
@@ -37,6 +40,18 @@
     ['Phishing', 18, /\b(package|parcel|shipment|delivery)\b[^.!?\n]{0,40}\b(could not be delivered|undeliverable|is on hold|held at (our|the) (depot|warehouse)|address (is )?(incomplete|incorrect|invalid)|redelivery fee)\b/i, 'Undeliverable-parcel / redelivery-fee lure', { id: 'parcel-lure', plain: 'It says a parcel could not be delivered and asks you to act. Couriers do not ask for fees through text links.', advice: 'dont_click' }],
     // A parcel that is "held" or "undelivered" plus a small fee to release it: the classic delivery-fee text, with or without a link.
     ['Delivery / customs fee', 30, /\b(your|ur)\s+(package|parcel|shipment|delivery|courier)\b[^.!?\n]{0,60}\b(is (being )?held|on hold|could not be delivered|couldn'?t be delivered|undeliverable|delivery (attempt )?failed|failed delivery|awaiting payment|is pending|suspended)\b[^]{0,120}?(\bpay\b(?:[^.!?\n]|\.(?=\d)){0,30}(\bfee\b|[£$€]\s?\d|\d+(\.\d{1,2})?\s?(usd|gbp|eur|tk|taka|inr|rs)\b)|\b(redelivery|release|delivery|handling|shipping) (fee|charge)s?\b[^.!?\n]{0,40}\b(is |are )?(required|due|needed|of [£$€]?\d))/i, 'A held or undelivered parcel that needs a small fee to release', { id: 'parcel-fee', replaces: ['parcel-lure'], plain: 'It says a parcel is held or could not be delivered and asks for a small fee. Delivery firms do not ask for fees by text; check the tracking number on the official site.', advice: 'verify_official_channel', unless: EN_SCAM_WARNING, unlessScope: 'message' }],
+    // ----- A known lure together with its demand: the lure alone stays below a warning, the pair does not -----
+    ['Phishing', 30, /\b(unpaid|outstanding|overdue)\s+(toll|parking|traffic|road|congestion)\s+(balance|fee|charge|fine|invoice|bill)s?\b[^]{0,120}?(\b(pay|settle)( it| this)? (now|here|today|immediately|online at|at (https?|www))\b|\b(lose|suspen\w+|revo\w+)\b[^.!?\n]{0,25}\b(licen[cs]e|registration)\b|https?:\/\/)/i, 'Unpaid toll or parking charge with a demand to pay at once', { id: 'toll-pay-now', replaces: ['toll-smishing'], plain: 'It says you owe a small toll or fine and must pay straight away. Check with the toll or parking operator on its own website.', advice: 'dont_click', unless: EN_SCAM_WARNING }],
+    ['Phishing', 12, /\b(package|parcel|shipment|delivery|order)\b[^.!?\n]{0,50}\b(due to|because of|owing to)\b[^.!?\n]{0,20}\b(incomplete|incorrect|wrong|invalid|missing|unclear)\b[^.!?\n]{0,20}\b(address|house number|postcode|zip ?code|details)\b/i, 'Parcel stopped by an "incomplete address"', { id: 'parcel-address', plain: 'It blames an incomplete address for a missed parcel. Fake courier texts use this to collect your details.', advice: 'dont_click', unless: EN_SCAM_WARNING }],
+    ['Advance-fee', 30, /\bpay\b[^.!?\n]{0,30}\b(fee|charge|tax|deposit|amount)\b[^.!?\n]{0,15}\b(to|and we will|so we can)\s+(unlock|unfreeze|re-?activate|restore|reopen)\b[^.!?\n]{0,20}\b(account|funds|wallet|card|money|winnings|withdrawals?)\b/i, 'Pay a fee to unlock an account or money', { id: 'fee-to-unlock', plain: 'It wants a payment before it unlocks your account or money. Real banks and apps do not work like that.', advice: 'dont_pay', unless: EN_SCAM_WARNING }],
+    ['Phishing', 30, /\bwallet (validation|verification|synchroni[sz]ation|rectification)\b[^.!?\n]{0,15}\b(required|needed|pending|within \d+)\b|\b(validate|synchroni[sz]e|rectify) (your )?wallet (now|today|immediately|within)\b|\bwallet\b[^.!?\n]{0,30}\b(will be|is|has been) (suspended|restricted|blocked|deactivated|disabled)\b[^]{0,60}?\b(validat\w+|verif\w+|synchroni[sz]\w+|sync|re-?connect\w*)\b/i, 'Wallet "validation required" with a deadline', { id: 'wallet-validation', replaces: ['wallet-drainer'], plain: 'It says your crypto wallet must be "validated". Wallets never need that; the page is built to empty them.', advice: 'dont_click', unless: EN_SCAM_WARNING }],
+    ['Payment rails', 30, /\b(withdraw|take out|get|bring)\b[^.!?\n]{0,25}\b(cash|money|savings)\b[^.!?\n]{0,50}\b(go to|use|find|to|into|in|at)\b[^.!?\n]{0,25}\b(bitcoin|btc|crypto(currency)?)\s+(atm|kiosk|machine)\b|\bqr code\b[^.!?\n]{0,30}\b(kiosk|bitcoin atm|crypto atm)\b[^.!?\n]{0,30}\bdeposit\b/i, 'Take out cash and feed it into a crypto ATM', { id: 'cash-to-kiosk', replaces: ['crypto-kiosk'], plain: 'It tells you to take out cash and put it into a crypto machine. No bank, police force or company asks for that, and the money cannot be recovered.', advice: 'dont_pay', unless: /\b(beware|scam|never|can (i|you|we)|how (do|can)|do(es)? (it|they|the))\b/i }],
+    ['Tech support', 30, /\b(rustdesk|ultraviewer|screenconnect|quick ?assist|quicksupport|supremo|airdroid|ammyy|anydesk|teamviewer)\b[^]{0,60}?\b(tell|send|give|read|share)( me| us)?( out)? (the |your )?((\d+|six|nine|ten)[- ]digit )?(code|id|number|password|(\d+|six|nine|ten) digits|digits)\b/i, 'Install a remote-access app and hand over its code', { id: 'remote-code', plain: 'It wants the code from a remote-access app. With that code a stranger controls your screen and can open your bank app.', advice: 'dont_install', unless: /\b(never|don'?t|do not|beware|scam)\b/i }],
+    ['Job / recruitment', 30, /\b(product boosting|app optimi[sz]ation|data optimi[sz]ation|order grabbing|combination (task|order)s?|\d+ (simple |easy )?tasks? (per|a|each) (set|day)|(rate|review|like) (\d+ )?(hotels?|products?|apps?|videos?|restaurants?))\b[^]{0,80}?\b(commissions?|salary|usdt|paid daily|daily pay|earn)\b/i, 'Task work paid by commission per set', { id: 'task-commission', plain: 'It offers commission for simple online tasks. These jobs pay a little at first, then ask you to deposit money and keep it.', advice: 'dont_pay', unless: EN_SCAM_WARNING }],
+    ['Authority impersonation', 30, /\b(sim|numbers?|lines?|connections?|phones?|mobile|accounts?|electricity|services?)\b[^.!?\n]{0,25}\b(will be|is being|is about to be|are being)\s+(de-?activated|disconnected|blocked|suspended|cut off|terminated)\b[^]{0,80}?\b(press|dial) (\d|one|two|zero|nine)\b/i, 'Automated call: your line will be cut off, press a key', { id: 'cutoff-press-key', plain: 'It threatens to cut you off unless you press a key. That connects you to the scammer; phone companies and agencies do not do this.', advice: 'hang_up', unless: EN_SCAM_WARNING }],
+    ['Recovery scam', 30, /\b(recover|retrieve|get back|trace)\b[^.!?\n]{0,30}\b(crypto|bitcoin|usdt|funds|money|account)\b[^]{0,60}?\b(pay|fee|deposit|\d+ ?%)[^.!?\n]{0,20}\b(up ?front|in advance|first|before (i|we) (start|begin))\b|\b(funds?|crypto|asset|money|account) recovery\b[^]{0,60}?\b(registration|processing|activation|small|upfront) (\w+ )?fee\b/i, 'Offers to recover lost money for a payment up front', { id: 'recovery-upfront', plain: 'It offers to get lost money back if you pay first. This is a second scam aimed at people who were already cheated.', advice: 'no_recovery_fees', unless: EN_SCAM_WARNING }],
+    ['Impersonation', 34, /\b(move|transfer|shift|send)\b[^.!?\n]{0,30}\b(money|funds|savings|balance|everything)\b[^.!?\n]{0,30}\b(safe|secure|protected|holding|government) (bank )?account\b/i, 'Asks you to move money to a "safe account"', { id: 'safe-account', plain: 'It tells you to move your money to a "safe account". No bank or police force ever asks that; the account belongs to the scammer.', advice: 'contact_bank', unless: /\b(never|won'?t|will not|do not|don'?t|beware|scam\w*|fraud\w*)\b/i }],
+    ['Family-emergency impersonation', 30, /\b(mum|mom|mama|dad|papa|grandma|grandpa|auntie?|uncle|son|daughter)\b[^]{0,60}?(\b(friend'?s|colleague'?s|someone'?s|new|temporary|different|borrowed) (phone|number|mobile|sim)\b|\b(lost|dropped|broke) my phone\b|\bphone (is |got )?(broken?|smashed|stolen)\b)[^]{0,100}?\b(need|send|transfer|lend|pay)\b[^.!?\n]{0,30}(\d{2,}|\b(money|cash|bill|rent)\b)/i, 'A "relative" on a new number who needs money', { id: 'relative-new-number', plain: 'It claims to be family on a new or borrowed phone and needs money. Call them on the number you already have.', advice: 'verify_person', unless: EN_SCAM_WARNING }],
     // ----- Investment / crypto -----
     ['Investment / crypto', 24, /\b(guaranteed (returns?|profits?|income|payouts?)|risk[- ]free (investment|returns?|profits?|trading)|double your (money|bitcoin|crypto|investment)|passive income|daily (profit|returns?)|\d{1,4}% (daily |weekly |monthly )?(returns?|profit|roi))\b/i, 'Promises guaranteed or outsized returns', { id: 'guaranteed-returns', plain: 'It promises guaranteed or very high returns. Real investments can lose money and never guarantee profit.', advice: 'dont_pay' }],
     ['Investment / crypto', 16, /\b(10|100|1000)x (returns?|gains?|profits?|your (money|investment|crypto))\b/i, 'Promises a 10x / 100x multiple', { id: 'multiplier-returns', plain: 'It promises to multiply your money 10 or 100 times. Real investments do not work like that.', advice: 'dont_pay' }],
@@ -120,7 +135,9 @@
 
   // ----- Bangla (Bengali script) + Banglish pack: bKash / Nagad / Rocket fraud, fake jobs & visas, prizes, OTP -----
   // Bengali letters are not \w, so \b is used only around Latin (Banglish) words. Sources are NFC-normalised like the input.
-  const bn = (src, flags = 'iu') => new RegExp(src.normalize('NFC'), flags);
+  // "ফি" (fee) is also the middle of "অফিস" (office) and the start of "ফিরে" (back), so on its own it must be a whole word.
+  const FEE_WORD = String.raw`(?<![\u0980-\u09FF])ফি(?:টা|টি|ও|র|স)?(?![\u0980-\u09FF])`;
+  const bn = (src, flags = 'iu') => boundDigits(new RegExp(src.normalize('NFC').replace(/(?<=[|(])ফি(?=[|)])/g, () => FEE_WORD), flags));
   const MFS = String.raw`(বিকাশ|নগদ|রকেট|\bb-?kash\b|\bbikash\b|\bnagad\b|\brocket\b)`;
   const BN_ASK = String.raw`(দিন|দেন|বলুন|বলেন|পাঠান|লিখুন|\bdin\b|\bden\b|\bdao\b|\bbolen\b|\bbolun\b|\bbolo\b|\bpathan\b)`;
   const BN_NEVER = bn(String.raw`(কাউকে|কখনো|দিবেন না|দেবেন না|বলবেন না|শেয়ার করবেন না|\bkauke\b|\bkokhono\b|\bdiben na\b|\bbolben na\b|\bshare korben na\b|\bnever\b|\bdo not share\b|\bdon'?t share\b)`);
@@ -222,7 +239,16 @@
     ['Authority impersonation', 30, bn(String.raw`(\bdigital(ly)? arrest(ed)?\b|डिजिटल अरेस्ट|ডিজিটাল অ্যারেস্ট|ডিজিটাল গ্রেফতার|\bunder (online|virtual) (arrest|custody)\b)`), '"Digital arrest" or a video-call investigation', { id: 'digital-arrest-term', signature: true, lang: 'bn', advice: 'hang_up', unless: bn(String.raw`(\bno such\b|\bnever\b|\breport\b|\bscams?\b|\bwarn(s|ing)?\b|\bfake\b|\bnot (a )?real\b|প্রতারণা|কোনো আইন নেই|ভুয়া)`), 
       plain: 'There is no such thing as a \'digital arrest\'. Anyone who uses these words to you is a scammer. Hang up; in India call 1930.',
       plainBn: '\'ডিজিটাল অ্যারেস্ট\' বলে কিছু নেই। কেউ এই কথা বললে সে প্রতারক। ফোন কেটে দিন।' }],
-    ['Authority impersonation', 30, bn(String.raw`(\bparcel\b|\bpackage\b|\bcourier\b|\bfedex\b|\bdhl\b|পার্সেল|কুরিয়ার)[^]{0,120}?(\bdrugs\b|\bmdma\b|\bnarcotics\b|\bfake passports?\b|\bseized\b|\bconfiscated\b|\billegal items\b|মাদক|জাল পাসপোর্ট|জব্দ)[^]{0,120}?(\bin your name\b|\byour (aadhaar|cnic|nid|id)\b|আপনার নামে|আপনার এনআইডি)`), 'Parcel in your name "contains drugs" and is handed to police', { id: 'courier-contraband', lang: 'bn', advice: 'hang_up', 
+    ['Family-emergency impersonation', 32, bn(String.raw`(ছেলে|মেয়ে|ভাই|বোন|স্বামী|স্ত্রী|আত্মীয়|\bchele\b|\bcheleke\b|\bmeye\b|\bbhai\b|\bson\b|\bdaughter\b|\bbrother\b)[^]{0,40}?(থানায়|পুলিশ|আটক|গ্রেফতার|গ্রেপ্তার|\bthanay?\b|\bpolice\b|\bdetained\b|\barrested\b)[^]{0,60}?(ছাড়াতে|ছেড়ে দিতে|মীমাংসা|জামিন|মামলা না|\bcharate\b|\brelease\b|\bsettle\b|\bbail\b)[^]{0,50}?(টাকা|\btaka\b|\btk\b|\bmoney\b|[\d০-৯]{4,})`), 'A relative "held by police" and money to release them', { id: 'bn-relative-detained', lang: 'bn', advice: 'verify_person', unless: BN_WARNING,
+      plain: 'It says a relative is held by the police and money will release them. Call your relative first; police do not take bail by phone.',
+      plainBn: 'আত্মীয় থানায় আটক, টাকা দিলে ছাড়া হবে বলা হচ্ছে। আগে আত্মীয়কে ফোন করুন; পুলিশ ফোনে টাকা নিয়ে কাউকে ছাড়ে না।' }],
+    ['Phishing', 32, bn(String.raw`(\b(bkash|bikash|nagad|rocket|bank|office)\b|বিকাশ|নগদ|রকেট|ব্যাংক)[^]{0,60}?(\b(theke|thake) (bolchi|bolsi|bolteci|boltesi|call)\b|থেকে (বলছি|বলতেছি|কল))[^]{0,120}?(\b(pin|otp|code)\b|পিন|ওটিপি|কোড)[^.!?\n।]{0,25}?(\b(dite hobe|din|den|bolen|bolun|lagbe|diben|janan)\b|দিতে হবে|দিন|দেন|বলুন|বলেন|লাগবে|জানান)`), 'A caller "from bKash / the bank" who wants your PIN or code', { id: 'bn-caller-pin', lang: 'bn', advice: 'dont_share_code', signature: true, unless: BN_WARNING,
+      plain: 'Someone says they are from bKash, Nagad or a bank and wants your PIN or code. Real staff never ask for it.',
+      plainBn: 'বিকাশ, নগদ বা ব্যাংকের লোক সেজে পিন বা কোড চাওয়া হচ্ছে। আসল কর্মকর্তা কখনো এটা চান না।' }],
+    ['Family-emergency impersonation', 30, bn(String.raw`(\bbipod(e|er)?\b|\bhospital[e ]|\baccident\b|বিপদে|হাসপাতালে|এক্সিডেন্ট|দুর্ঘটনা)[^]{0,80}?[\d০-৯][\d০-৯,.]*\s*(tk|taka|k\b|টাকা)[^]{0,30}?((\bbkash\b|\bbikash\b|\bnagad\b|\brocket\b|বিকাশ|নগদ|রকেট)\s*(korun|koren|koro|kore din|kore den|করুন|করেন|করো|করে দিন|করে দেন)|\bpathan\b|\bpathao\b|\bpathiye den\b|পাঠান|পাঠাও|পাঠিয়ে দিন)`), 'Sudden emergency and a request to send mobile money', { id: 'bn-emergency-send', lang: 'bn', advice: 'verify_person', unless: BN_WARNING,
+      plain: 'It says someone is in trouble and needs mobile money right now. Call the person on the number you already have before sending anything.',
+      plainBn: 'বিপদে পড়ার কথা বলে এখনই মোবাইলে টাকা চাওয়া হচ্ছে। টাকা পাঠানোর আগে আপনার কাছে আগে থেকে থাকা নম্বরে ওই মানুষটিকে কল করুন।' }],
+    ['Authority impersonation', 30, bn(String.raw`(\bparcel\b|\bpackage\b|\bcourier\b|\bfedex\b|\bdhl\b|পার্সেল|কুরিয়ার)[^]{0,120}?(\bdrugs\b|\bmdma\b|\bnarcotics\b|\bfake passports?\b|\bseized\b|\bconfiscated\b|\billegal items\b|মাদক|জাল পাসপোর্ট|জব্দ)[^]{0,120}?(\bin your name\b|\byour (aadhaar|cnic|nid|id)\b|আপনার নামে|আপনার এনআইডি)|(\bparcel\b|\bpackage\b|\bcourier\b|পার্সেল|কুরিয়ার)[^.!?\n]{0,30}?(\b(in|under) your name\b|আপনার নামে)[^]{0,60}?(\bdrugs\b|\bmdma\b|\bnarcotics\b|\bfake passports?\b|\billegal items\b|মাদক|জাল পাসপোর্ট)|\b(drugs|narcotics|illegal (medicines?|items|goods|substances?)|fake passports?)\b[^.!?\n]{0,40}\b(parcel|package|shipment)\b[^.!?\n]{0,30}\b(in|under|with) your name\b`), 'Parcel in your name "contains drugs" and is handed to police', { id: 'courier-contraband', lang: 'bn', advice: 'hang_up', 
       plain: 'A \'courier\' or \'customs\' caller says a parcel in your name contains drugs or fake passports, then passes you to fake police. This is how a digital-arrest scam starts.',
       plainBn: 'আপনার নামের পার্সেলে মাদক বা জাল পাসপোর্ট পাওয়া গেছে বলে ভয় দেখানো হচ্ছে, পরে ভুয়া পুলিশের কাছে কল দেওয়া হয়। এটি ডিজিটাল অ্যারেস্ট প্রতারণার শুরু।' }],
     ['Malware / APK', 30, bn(String.raw`\b[\w.-]{2,40}\.apk\b|(\b(download|install|open|ডাউনলোড|ইনস্টল)\b[^]{0,40}?\b(apk|app file)\b)|(\bapk\b[^]{0,40}?(\binstall\b|\bdownload\b|ডাউনলোড|ইনস্টল|খুলুন))`), 'Asks you to install an app file (APK) from outside the app store', { id: 'apk-install', signature: true, lang: 'bn', advice: 'dont_install', unless: bn(String.raw`(\bnever\b|\bdon'?t\b|\bdo not\b|কখনো|করবেন না|\balpine\b|\bgradle\b|\bandroid studio\b|\bplay console\b|\bdebug\b|\badb\b|\bf-?droid\b)`), 
@@ -718,7 +744,7 @@
   const BN_DIGITS = s => s.replace(/[০-৯]/g, c => String(c.charCodeAt(0) - 0x09E6));
   function extractEntities(input) {
     const text = BN_DIGITS(input);
-    const urls = [...new Set((text.match(/\b((?:https?:\/\/|www\.)[^\s<>"')]+|(?<![@\w.-])(?:[a-z0-9-]+\.)+(?:com|net|org|io|co|me|ly|xyz|top|link|app|site|online|info|ru|shop|live|click|bd|in|pk|uk|us|cc|tk|ml|ga|cf|gq|vip|buzz|icu|cyou|sbs|cfd|store|website|digital|support|services|eu)(?:\.(?:bd|uk|in|pk|au))?(?![\w@-]|\.[a-z0-9])(?:\/[^\s<>"')]*)?)/gi) || []).map(u => u.replace(/[.,;:!?]+$/, '')))];
+    const urls = [...new Set((text.match(/\b((?:https?:\/\/|www\.)[^\s<>"')]+|(?<![@\w.-])(?:[a-z0-9-]{1,63}\.){1,20}(?:com|net|org|io|co|me|ly|xyz|top|link|app|site|online|info|ru|shop|live|click|bd|in|pk|uk|us|cc|tk|ml|ga|cf|gq|vip|buzz|icu|cyou|sbs|cfd|store|website|digital|support|services|eu)(?:\.(?:bd|uk|in|pk|au))?(?![\w@-]|\.[a-z0-9])(?:\/[^\s<>"')]*)?)/gi) || []).map(u => u.replace(/[.,;:!?]+$/, '')))];
     const phoneDetails = [];
     for (const m of text.matchAll(/(?<![\w+.:/-])\+?\(?\d[\d\s().-]{6,}\d(?![\w-]|\.\d)/g)) {
       const p = normalizePhone(m[0], text.slice(Math.max(0, m.index - 25), m.index));
@@ -727,14 +753,14 @@
     const { wallets, rejected, shared } = extractWallets(text);
     return {
       urls,
-      emails: [...new Set(text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/g) || [])],
+      emails: [...new Set(text.match(/(?<![\w.+-])[\w.+-]{1,64}@[\w-]{1,63}\.[\w.-]{1,190}/g) || [])],
       phones: phoneDetails.map(p => p.e164 || p.raw),
       phoneDetails,
       handles: [...new Set(text.match(/(?<![\w.])@[A-Za-z0-9_.]{3,30}/g) || [])], // weak indicator only: never a "confirmed" repeat-offender link
       wallets,
       rejectedWallets: rejected,
       sharedWallets: shared,
-      money: [...new Set(text.match(/(?:[$€£₹¥৳]\s?\d[\d,.]*\s?(?:k|m|million|billion)?|\d[\d,.]*\s?(?:usd|usdt|eur|gbp|btc|eth|dollars|euros|tk|taka|টাকা)(?![a-z]))/gi) || [])],
+      money: [...new Set(text.match(/(?:[$€£₹¥৳]\s?\d[\d,.]{0,30}\s?(?:k|m|million|billion)?|(?<![\d,.])\d[\d,.]{0,30}\s?(?:usd|usdt|eur|gbp|btc|eth|dollars|euros|tk|taka|টাকা)(?![a-z]))/gi) || [])],
       hashtags: [...new Set(text.match(/#[\p{L}\d_]{2,40}/gu) || [])],
     };
   }
@@ -758,6 +784,7 @@
     const out = { url: raw, flags: [], risk: 0 };
     let u; try { u = new URL(/^https?:/i.test(raw) ? raw : 'https://' + raw); } catch { out.flags.push('Malformed URL'); out.risk = 20; return out; }
     const found = [], add = (risk, flag, tells = risk) => { found.push([tells, flag]); out.risk += risk; };
+    if (u.hostname.length > 253 || raw.length > 4096) { out.flags.push('Malformed URL'); out.risk = 20; out.host = u.hostname.slice(0, 253).toLowerCase(); return out; } // no real address is this long, and checking it takes seconds
     const host = u.hostname.toLowerCase(); out.host = host;
     const parts = host.split('.'); const sld = parts.length > 2 && /^[a-z]{2}$/.test(parts[parts.length - 1]) && /^(com|co|org|net|gov|ac|edu|ne|or|go|gob|gouv|police)$/.test(parts[parts.length - 2]) ? 3 : 2;
     const reg = parts.slice(-sld).join('.'); const label = parts.length >= sld ? parts[parts.length - sld] : host; const sub = parts.slice(0, -sld).join('.');
@@ -837,6 +864,8 @@
   // A payment or credential ask anywhere in the message (used for the signature-rule floor).
   const ASK = /\b(send|transfer|wire|pay|lend|deposit)\b[^.!?\n]{0,40}(\b(money|cash|funds|bill|invoice|fee|payment|rent)\b|\d[\d,.]*\s?k?\s?(usd|usdt|usdc|gbp|eur|inr|bdt|tk|taka|rs|rupees?|dollars?|pounds?|euros?|bucks)\b)|\b(pay|wire|lend)\b( me| us| it)?\b[^.!?\n]{0,10}\b(now|asap|today|urgently)\b|\b(bank details|account number|sort code|card number|cvv|password|pin)\b|[$€£₹৳]\s?\d|\b(taka|tk)\b[^.!?\n]{0,30}\b(pathao|pathan|pathaba|pathabe|din|den|dao|lagbe)\b|(টাকা|৳)[^।.!?\n]{0,30}(পাঠা|দাও|দিন|দেন|লাগবে)|\b(transferencia|transferência|virement|pix|kirim (uang|dana))\b|पैसे भेज|(أرسل|حوّل|حول)[^.!?\n]{0,10}(المال|مبلغ)/iu;
   const NON_SCHEME = ['Spam / premium-rate', 'Pressure', 'Payment rails', 'Off-platform move', 'Manipulation / misinformation', 'Engagement bait', 'Impersonation'];
+  RULES.forEach(r => { r[2] = boundDigits(r[2]); for (const k of ['unless', 'unlessMessage']) if (r[4]?.[k] instanceof RegExp) r[4][k] = boundDigits(r[4][k]); });
+
   const CONTEXT_IDS = new Set(RULES.filter(r => r[4]?.context).map(r => r[4].id));
   const SIGNATURE_FLOOR = 55;
   // Fewer words than this, with no link, number, email, wallet or handle, is too little to judge (docs/COMPETITORS.md §4 item 2).
@@ -1010,6 +1039,15 @@
     const report = keys.some(k => ADVICE[k].report) && REPORTING[country] ? REPORTING[country] : null;
     return { reasons, actions, report };
   }
+
+  // The first check on a phone used to take seconds because the browser compiles every pattern on first use. Do that in
+  // spare moments after the page has loaded, a few rules at a time.
+  function warmUp() {
+    const samples = ['Your account 1,000 pay now https://example.com/a', 'আপনার একাউন্ট ১০০০ টাকা bkash']; let i = 0;
+    const step = idle => { do { for (const s of samples) { RULES[i][2].lastIndex = 0; RULES[i][2].test(s); } } while (++i < RULES.length && idle.timeRemaining() > 4); if (i < RULES.length) window.requestIdleCallback(step); };
+    window.requestIdleCallback(step);
+  }
+  if (typeof window.requestIdleCallback === 'function' && window.addEventListener) window.addEventListener('load', warmUp, { once: true });
 
   const RULE_INDEX = RULES.map(([category, weight, re, label, o = {}]) => ({ id: o.id, category, weight, label, plain: o.plain, plainBn: o.plainBn, advice: o.advice, signature: !!o.signature, ask: !!o.ask, context: !!o.context, lang: o.lang || 'en', test: s => { const t = String(s).normalize('NFC'); return !!ruleMatch(re, o, t) && !(o.unlessMessage && o.unlessMessage.test(t)); } }));
   window.DeduceHeuristics = { analyze, analyzeUrl, SHORT_INPUT_WORDS, wordCount, PLATFORM_PLAYBOOK, RULES: RULE_INDEX, ADVICE, REPORTING, adviceFor, normalizePhone, walletCheck, eip55 };

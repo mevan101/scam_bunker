@@ -47,7 +47,9 @@ assert.strictEqual(benign.vc.toneWord, 'No known pattern');
 assert.strictEqual(benign.vc.sub, 'That doesn’t mean it’s safe. Scams change fast — if it asks for money, a code, or urgency, verify through a channel you trust.');
 for (const verdict of ['No strong red flags', 'Likely legitimate']) assert.strictEqual(S.verdictCopy({ verdict, risk: 0 }, benign.c).tone, 'none', verdict);
 assert(!/Looks OK|No warning signs found/.test(fs.readFileSync(path.join(ROOT, 'public/locales/en.json'), 'utf8')), 'no reassuring wording left in en.json');
-console.log('✓ no-match result: neutral tone, “doesn’t mean it’s safe” sub-line');
+assert.strictEqual(benign.vc.riskWord, 'Unknown', 'no match is not a measured low risk');
+assert(!benign.reasons.some(r => r.weight === 'ok'), 'and its reason is not filed under Reassuring');
+console.log('✓ no-match result: risk not known, neutral tone, “doesn’t mean it’s safe” sub-line');
 
 // verdictCopy + plainReasons together never pair the reassuring title with a moderate/strong/proof reason.
 const ALARM = ['moderate', 'strong', 'proof', 'weak'];

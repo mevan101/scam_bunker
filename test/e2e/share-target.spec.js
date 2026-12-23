@@ -87,7 +87,8 @@ test('a form posted by another site, even with no referrer, only fills the box',
   await asInstalledApp(page);
   await installed(page);
   const net = netLog(page.context());
-  const otherSite = baseURL.replace('127.0.0.1', 'localhost') + 'guide.html'; // another origin, same test server
+  const otherSite = baseURL.replace('127.0.0.1', 'localhost') + 'other-site.html'; // another origin, and a page without our content policy
+  await page.route(otherSite, r => r.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Another site</title>' }));
   for (const noReferrer of [false, true]) {
     await page.goto(otherSite);
     await postShare(page, { action: baseURL + 'share-target/', text: SECRET, noReferrer });

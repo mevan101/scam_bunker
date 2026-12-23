@@ -110,6 +110,8 @@
     }[base.tone];
     // "Not sure" has no honest risk level: show "Not known" with no bars lit, not a reassuring "Low".
     if (base.tone === 'info') return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub: mediaOnly(c) === 'video' && v.category !== 'Picture could not be read' ? t('sub.video') : sub, risk: +v.risk || 0, riskWord: 'Unknown', riskLabel: t('risk.unknown') };
+    // No match is not a measured low risk: most scams worded in a way the rules have not seen match nothing (docs/ROADMAP.md).
+    if (base.tone === 'none') return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: 'Unknown', riskLabel: t('risk.unknown') };
     const rw = riskWord(v.risk);
     return { tone: base.tone, toneWord: toneWord(base.tone), title: base.title, sub, risk: +v.risk || 0, riskWord: rw, riskLabel: riskLabel(rw) };
   }
@@ -136,7 +138,7 @@
       else if (f.exif && !Object.keys(f.exif).length) out.push({ weight: 'info', quote: '', text: t('reason.stripped'), source: 'image' });
     }
     (c.simpleReasons || []).forEach(r => out.push({ weight: r.weight || 'moderate', quote: r.quote || '', text: r.key ? tx(r.key, r.text, r.vars) : r.text, source: r.source || 'module' }));
-    if (!out.length) out.push(linkOnly(c) ? { weight: 'info', quote: '', text: linkChecked(c), source: 'links' } : mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'ok', quote: '', text: t('reason.none'), source: 'rules' });
+    if (!out.length) out.push(linkOnly(c) ? { weight: 'info', quote: '', text: linkChecked(c), source: 'links' } : mediaOnly(c) ? { weight: 'info', quote: '', text: t('reason.none.media'), source: 'rules' } : { weight: 'info', quote: '', text: t('reason.none'), source: 'rules' });
     // One reason per distinct finding: the same sentence about the same quote (e.g. a link flag that also fired as a rule) shows once.
     const uniq = [], keys = new Set();
     // Two rules can share one translated sentence (common in Bangla): show it once, with the strongest quote.

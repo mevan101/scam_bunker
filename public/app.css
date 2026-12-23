@@ -334,7 +334,6 @@ textarea:focus, input:focus, select:focus { border-color: var(--focus); box-shad
 .meter { height: 6px; border-radius: 1px; background: var(--subtle-2); overflow: hidden; margin-top: var(--s2); }
 .meter > i { display: block; height: 100%; background: var(--v, var(--accent)); transition: width .6s; }
 .prompt { font: var(--fs-md)/1.6 var(--mono); background: var(--subtle); border: 1px solid var(--line); border-radius: var(--radius); padding: var(--s3); white-space: pre-wrap; max-height: 220px; overflow: auto; color: var(--ink-2); }
-.map { display: block; width: 100%; height: 220px; border: 1px solid var(--line); border-radius: var(--radius); margin-top: var(--s3); background: var(--subtle); }
 .rev { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: var(--s2); }
 .rev a { display: block; padding: 10px var(--s3); border: 1px solid var(--line); border-radius: var(--radius); text-decoration: none; color: var(--ink); background: var(--surface); transition: border-color .12s, background-color .12s; }
 .rev a:hover { border-color: var(--accent); background: var(--accent-soft); }

@@ -21,7 +21,7 @@ for (const [name, input, expect] of CASES) {
   const v = { verdict: h.verdict, category: h.category, risk: h.score };
   const vc = S.verdictCopy(v, c), reasons = S.plainReasons(c), acts = S.plainActions(c, v), checks = S.selfChecks(c, v);
   assert(expect.test(vc.title), `${name}: verdict sentence "${vc.title}"`);
-  assert(['Low', 'Medium', 'High', 'Very high'].includes(vc.riskWord), `${name}: risk word`);
+  assert(['Unknown', 'Medium', 'High', 'Very high'].includes(vc.riskWord), `${name}: risk word`);
   assert(reasons.length >= 1 && reasons.length <= 5, `${name}: 1-5 reasons (${reasons.length})`);
   for (const r of reasons) {
     assert(r.text && !JARGON.test(r.text), `${name}: plain reason "${r.text}"`);

@@ -198,3 +198,6 @@ html:has(#s-result:not([hidden])) .s-result { margin-top: 24px; }
   .topbar .theme-toggle button { width: 26px; height: 36px; }
   .topbar .brand { flex: 0 1 auto; }
 }
+
+/* Pressed before the page finished loading: see the first script in index.html */
+#simple [aria-busy="true"] { opacity: .65; cursor: progress; }

@@ -4,6 +4,7 @@
   "description": "Open-source investigation lab: date images, detect AI generation, expose hidden metadata, and classify scams and disinformation with a team of AI agents.",
   "main": "server.js",
   "scripts": {
+    "bench:blind": "node test/bench/blind.js",
     "start": "node --env-file-if-exists=.env server.js",
     "dev": "node scripts/dev.js",
     "build:pages": "node scripts/build-pages.js",

@@ -40,7 +40,7 @@ t('every link is https, and every route says what it is for', () => {
 t('one source for both modes: Investigator reads the shared routes', () => {
   assert.strictEqual(C.ROUTES, require('../public/shared/report-routes.js').ROUTES);
   assert.ok(!/cid\.gov\.bd|16247/.test(read('public/corroborate.js')), 'route data still duplicated in corroborate.js');
-  const html = read('public/index.html'), at = s => html.indexOf(`<script src="${s}"></script>`);
+  const html = read('public/index.html'), at = s => html.indexOf(`<script defer src="${s}"></script>`);
   assert.ok(at('shared/report-routes.js') > 0 && at('shared/report-routes.js') < at('corroborate.js') && at('shared/report-routes.js') < at('report-local.js'));
   assert.ok(at('simple.js') < at('report-local.js') && at('report-local.js') < at('already-paid.js'));
 });

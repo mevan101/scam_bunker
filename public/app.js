@@ -46,6 +46,7 @@ How I want you to work:
   let imageFile = null, current = null;
 
   // ---------- Init ----------
+  const modulesLoaded = new Promise(r => document.readyState === 'complete' ? r() : document.addEventListener('DOMContentLoaded', () => r(), { once: true }));
   async function init() {
     $('#pill-local').classList.add('on');
     // Static hosting (GitHub Pages, any file server): no /api, so every server feature steps aside and the
@@ -56,6 +57,7 @@ How I want you to work:
       server = { ...(await r.json()), online: true, static: false };
     } catch { server = { ...server, online: false, static: true }; }
     document.documentElement.toggleAttribute('data-static', server.static);
+    await modulesLoaded; // the reply can beat the later modules, which would then never hear sb:ready
     document.dispatchEvent(new CustomEvent('sb:ready', { detail: { static: server.static } }));
     updateAgentPill();
     $('#pill-web').classList.toggle('on', !!server.online);
@@ -487,7 +489,7 @@ How I want you to work:
       ${f.ai.signals.length || f.ai.weak.length ? `<section><h3>AI signals</h3><div class="obs">${f.ai.signals.map(s => `<div class="ob"><div><p>${esc(s.label)}</p></div><div></div><span class="w ${s.strength}">${s.strength}</span></div>`).join('')}${f.ai.weak.map(s => `<div class="ob"><div><p>${esc(s)}</p></div><div></div><span class="w weak">weak</span></div>`).join('')}</div></section>` : ''}
       ${f.prompt ? `<section><h3>Embedded generation prompt</h3><div class="prompt">${esc(f.prompt)}</div></section>` : ''}
       ${f.platformMarks.length ? `<section><h3>Where it has been</h3><ul class="list">${f.platformMarks.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
-      ${f.hidden.length ? `<section><h3>Hidden information exposed</h3><ul class="list red">${f.hidden.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${gps ? `<iframe class="map" loading="lazy" title="GPS location" src="https://www.openstreetmap.org/export/embed.html?bbox=${gps.lon - .01},${gps.lat - .006},${gps.lon + .01},${gps.lat + .006}&marker=${gps.lat},${gps.lon}"></iframe>` : ''}</section>` : ''}
+      ${f.hidden.length ? `<section><h3>Hidden information exposed</h3><ul class="list red">${f.hidden.map(x => `<li>${esc(x)}</li>`).join('')}</ul>${gps ? `<p><a href="https://www.openstreetmap.org/?mlat=${+gps.lat}&mlon=${+gps.lon}#map=15/${+gps.lat}/${+gps.lon}" target="_blank" rel="noopener noreferrer">Show this place on OpenStreetMap ↗<span class="sr-only"> (opens in a new tab)</span></a> <span class="muted">This sends the photo’s location to openstreetmap.org.</span></p>` : ''}</section>` : ''}
       ${f.notes.length ? `<section><h3>Anomalies</h3><ul class="list red">${f.notes.map(x => `<li>${esc(x)}</li>`).join('')}</ul></section>` : ''}
       <section><h3>All extracted metadata</h3><div class="kv">${rows.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join('')}</div></section>
       <section><h3>Reverse image search</h3>${c.imagePreview ? '' : '<p class="muted">Upload the original image to these services yourself.</p>'}<div class="rev">${(f.reverse || []).map(r => `<a href="${r.url}" target="_blank" rel="noopener"><b>${r.name} ↗</b><span>${esc(r.how)}</span></a>`).join('')}</div></section>`;

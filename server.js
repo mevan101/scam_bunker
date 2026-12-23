@@ -63,9 +63,12 @@ const { AGENTS, LEAD_BRIEF, caseFileText: sharedCaseFileText, buildHandoffPrompt
 
 
 // ---------- Helpers ----------
+// The page's own content policy is a <meta> tag in index.html, so the web version has it too; framing can only be refused here.
+const SECURITY_HEADERS = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Content-Security-Policy': "frame-ancestors 'none'" };
+const FIRECRAWL_TIMEOUT_MS = 30000;
 function send(res, code, body, type = 'application/json', extraHeaders = {}) {
   if (res.writableEnded || res.destroyed) return;
-  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...extraHeaders });
+  res.writeHead(code, { 'Content-Type': type, 'Cache-Control': 'no-store', ...SECURITY_HEADERS, ...extraHeaders });
   res.end(typeof body === 'string' ? body : JSON.stringify(body));
 }
 function readBody(req, limit = 12 * 1024 * 1024) {
@@ -193,7 +196,7 @@ async function handleAgent(req, res) {
 async function handleLead(req, res) {
   if (provider.kind === 'none') return send(res, 400, { error: 'No AI provider configured' });
   const body = await readBody(req);
-  const reports = (body.reports || []).map(r => `=== ${r.name} ===\n${r.report}`).join('\n\n');
+  const reports = (Array.isArray(body.reports) ? body.reports : []).map(r => `=== ${r?.name} ===\n${r?.report}`).join('\n\n');
   const raw = await llm({
     lead: true, system: LEAD_BRIEF, maxTokens: 2500, timeoutMs: serverAi.AGENT_TIMEOUT_MS(), signal: reqSignal(req, res),
     content: [{ type: 'text', text: `CASE FILE\n\n${caseFileText(body.case || {})}\n\nSPECIALIST REPORTS\n\n${reports}` }],
@@ -218,10 +221,10 @@ async function handleFetch(req, res) {
   if (FIRECRAWL_KEY) {
     const r = await fetch('https://api.firecrawl.dev/v2/scrape', {
       method: 'POST', headers: { Authorization: `Bearer ${FIRECRAWL_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url, formats: ['markdown', 'links'], onlyMainContent: true }),
-    });
-    const j = await r.json();
-    if (r.ok && j.data) return send(res, 200, { via: 'firecrawl', title: j.data.metadata?.title, markdown: (j.data.markdown || '').slice(0, 20000), metadata: j.data.metadata, links: (j.data.links || []).slice(0, 80) });
+      body: JSON.stringify({ url, formats: ['markdown', 'links'], onlyMainContent: true }), signal: AbortSignal.timeout(FIRECRAWL_TIMEOUT_MS),
+    }).catch(() => null);
+    const j = r && await r.json().catch(() => null);
+    if (r?.ok && j?.data) return send(res, 200, { via: 'firecrawl', title: j.data.metadata?.title, markdown: (j.data.markdown || '').slice(0, 20000), metadata: j.data.metadata, links: (j.data.links || []).slice(0, 80) });
   }
   // Plain fetch fallback. guardedRequest checks the address each socket connects to on every redirect hop (the chain
   // stays visible), caps the body and times out.
@@ -240,9 +243,9 @@ async function handleSearch(req, res) {
   const { query } = await readBody(req);
   const r = await fetch('https://api.firecrawl.dev/v2/search', {
     method: 'POST', headers: { Authorization: `Bearer ${FIRECRAWL_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ query: String(query).slice(0, 300), limit: 6 }),
-  });
-  const j = await r.json();
+    body: JSON.stringify({ query: String(query).slice(0, 300), limit: 6 }), signal: AbortSignal.timeout(FIRECRAWL_TIMEOUT_MS),
+  }).catch(() => { throw httpError(504, 'The web search did not answer in time.', 'timeout'); });
+  const j = await r.json().catch(() => null);
   const web = j?.data?.web || j?.data || [];
   send(res, 200, { results: (Array.isArray(web) ? web : []).map(w => ({ title: w.title, url: w.url, description: w.description })) });
 }
@@ -314,8 +317,8 @@ const server = http.createServer(async (req, res) => {
     fs.readFile(p, (err, data) => {
       if (err) return send(res, 404, 'not found', 'text/plain');
       const type = MIME[path.extname(p)] || 'application/octet-stream';
-      res.writeHead(200, { 'Content-Type': type, ...(DEV ? { 'Cache-Control': 'no-store' } : {}) });
-      res.end(DEV && type.startsWith('text/html') ? data.toString().replace('</body>', DEV_SNIPPET + '</body>') : data);
+      res.writeHead(200, { 'Content-Type': type, ...SECURITY_HEADERS, ...(DEV ? { 'Cache-Control': 'no-store' } : {}) });
+      res.end(DEV && type.startsWith('text/html') ? data.toString().replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace('</body>', DEV_SNIPPET + '</body>') : data);
     });
   } catch (e) {
     if (res.writableEnded || res.destroyed) return;

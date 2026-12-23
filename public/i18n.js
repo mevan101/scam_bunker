@@ -74,9 +74,11 @@
   }
 
   cur = detect(store, navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]);
+  // Settles once every script on the page has run, however late the words arrive (asking readyState later can miss the moment).
+  const pageReady = new Promise(r => document.readyState === 'complete' ? r() : document.addEventListener('DOMContentLoaded', () => r(), { once: true }));
   const ready = Promise.all([fetchDict('en'), cur === 'en' ? null : fetchDict(cur)]).then(() => {
     const go = () => { finish(); document.dispatchEvent(new CustomEvent('sb:lang-ready', { detail: { lang: cur } })); };
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', go); else go();
+    pageReady.then(go);
   });
   document.addEventListener('click', e => { const b = e.target.closest('[data-lang-set]'); if (b) setLang(b.dataset.langSet); });
   Object.assign(api, { apply, setLang, ready });

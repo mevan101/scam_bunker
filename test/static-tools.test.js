@@ -111,7 +111,7 @@ async function t(name, fn) { try { await fn(); results.push(['✓', name]); } ca
     assert.deepStrictEqual(plain(B.weatherResult(B.parseWeatherInput(WX[2]), om, false)), golden.weather[2]);
   });
   await t('index.html loads each shared module before the module that uses it', () => {
-    const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8'), at = s => html.indexOf(`<script src="${s}"></script>`);
+    const html = fs.readFileSync(path.join(root, 'public', 'index.html'), 'utf8'), at = s => html.indexOf(`<script defer src="${s}"></script>`);
     assert.ok(at('shared/claims.js') > 0 && at('shared/claims.js') < at('factcheck.js'));
     assert.ok(at('shared/corroborate-core.js') > 0 && at('shared/corroborate-core.js') < at('corroborate.js'));
   });

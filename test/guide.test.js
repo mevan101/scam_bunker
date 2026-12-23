@@ -47,7 +47,7 @@ t('index: Take the tour and Guide in the top bar, tour script and stylesheet loa
   assert.match(index, /href="guide.html"[^>]*>Guide<\/a>/);
   for (const k of ['input', 'examples', 'mode']) assert.match(index, new RegExp(`data-tour="${k}"`));
   assert.match(fs.readFileSync(path.join(PUB, 'tour.js'), 'utf8'), /addEventListener\('sb:tour'/);
-  assert.match(index, /<script src="tour.js"><\/script>/);
+  assert.match(index, /<script defer src="tour.js"><\/script>/);
   assert.match(index, /<link rel="stylesheet" href="guide.css">/);
 });
 t('guide: one h1, lang set, unique ids, in-page anchors resolve', () => {

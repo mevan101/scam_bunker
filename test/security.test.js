@@ -30,12 +30,23 @@ function req(port, { method = 'GET', path: p = '/api/status', headers = {}, body
   return new Promise((resolve, reject) => {
     const r = http.request({ host: '127.0.0.1', port, method, path: p, headers, setHost: !('Host' in headers) }, res => {
       let data = ''; res.on('data', c => { data += c; if (res.headers['content-type'] === 'text/event-stream') res.destroy(); });
-      const end = () => { let json = null; try { json = JSON.parse(data); } catch { /* not JSON */ } resolve({ status: res.statusCode, type: res.headers['content-type'], json }); };
+      const end = () => { let json = null; try { json = JSON.parse(data); } catch { /* not JSON */ } resolve({ status: res.statusCode, type: res.headers['content-type'], headers: res.headers, json }); };
       res.on('end', end); res.on('close', end);
     });
     r.on('error', reject); r.end(body);
   });
 }
+
+test('every answer refuses framing, sniffing and referrers', async () => {
+  const app = await startApp();
+  try {
+    for (const p of ['/', '/scam.js', '/api/status', '/nope']) {
+      const { headers: h } = await req(app.port, { path: p });
+      assert.equal(h['x-content-type-options'], 'nosniff', p); assert.equal(h['x-frame-options'], 'DENY', p);
+      assert.equal(h['referrer-policy'], 'no-referrer', p); assert.match(h['content-security-policy'] || '', /frame-ancestors 'none'/, p);
+    }
+  } finally { app.stop(); }
+});
 
 test('local API: foreign Host, foreign Origin and non-JSON POSTs are refused before routing', async () => {
   const app = await startApp();

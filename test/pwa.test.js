@@ -168,7 +168,7 @@ function swScope(src, { origin = 'https://example.test', scope = '/scam_bunker/'
     assert.match(fs.readFileSync(path.join(PUB, 'share-target.js'), 'utf8'), /link\.rel = 'manifest'; link\.href = 'manifest\.webmanifest';/);
     assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: light\)">/);
     assert.match(html, /<meta name="theme-color" content="#[0-9a-f]{6}" media="\(prefers-color-scheme: dark\)">/);
-    assert.match(html, /<script src="pwa\.js"><\/script>/);
+    assert.match(html, /<script defer src="pwa\.js"><\/script>/);
   });
 
   // pwa.js under vm with a stubbed browser
