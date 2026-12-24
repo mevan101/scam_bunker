@@ -624,7 +624,7 @@ html[data-simple-state="checking"] .s-result { opacity: .45; }
 .s-paid h2:focus { outline: none; }
 .s-paid-lede { margin: var(--s3) 0 0; font-size: 16px; color: var(--ink-2); line-height: 1.5; }
 .s-paid-rails { margin: var(--s4) 0 0; padding: 0; border: 0; }
-.s-paid-rails legend { padding: 0; font-weight: 600; margin-bottom: var(--s2); }
+.s-paid-rails legend { padding: 0; margin-left: 0; font-weight: 600; margin-bottom: var(--s2); }
 .s-paid-rails label { display: flex; align-items: center; gap: var(--s2); min-height: 44px; font-size: 15px; cursor: pointer; }
 .s-paid-rails input { width: 18px; height: 18px; flex: none; accent-color: var(--accent); }
 .s-paid-sub { margin: var(--s4) 0 var(--s2); font-size: 18px; }
@@ -716,3 +716,23 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 .s-recent .hist .d.tone-danger { background: var(--red); }
 .s-recent .hist .d.tone-warn { background: var(--amber); }
 .s-recent footer { display: flex; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+
+/* Simple mode: "Visa, job abroad or admission?" (visa-check.js). The dialog shares the .s-paid styles. */
+.s-visa .s-paid-rails label { align-items: flex-start; padding: 10px 0; line-height: 1.45; }
+.s-visa .s-paid-rails input { margin-top: 2px; }
+.s-visa-place { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); margin: var(--s4) 0 0; }
+.s-visa-place label { font-weight: 600; }
+.s-visa-place select { min-height: 44px; max-width: 100%; }
+.s-visa-out { margin-top: var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--line-2); border-left: 6px solid var(--muted); border-radius: 8px; }
+.s-visa-out.is-stop { border-left-color: var(--red); }
+.s-visa-out.is-check { border-left-color: var(--amber); }
+.s-visa-out h3 { margin: 0 0 4px; font-size: 18px; }
+.s-visa-out p, .s-visa-facts p { margin: 0; line-height: 1.5; }
+.s-visa-facts, .s-visa-look { list-style: none; margin: 0; padding: 0; }
+.s-visa-facts li, .s-visa-look li { padding: 10px 0; border-top: 1px solid var(--line); }
+.s-visa-facts li:first-child, .s-visa-look li:first-child { border-top: 0; }
+.s-visa-facts .s-visa-src { margin-top: 4px; font-size: var(--fs-md); color: var(--muted); }
+.s-visa-look a { display: inline-block; padding: 4px 0; font-weight: 600; overflow-wrap: anywhere; }
+.s-visa-look span:not(.sr-only) { display: block; font-size: var(--fs-md); line-height: 1.45; color: var(--muted); }
+.s-visa-type, .s-visa-help { margin: var(--s2) 0 0; line-height: 1.5; }
+.s-visa-help { margin-top: var(--s4); }

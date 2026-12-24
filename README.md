@@ -114,6 +114,7 @@ public/forensics.js   image container parsers (JPEG/PNG/WebP/HEIC), EXIF/XMP/IPT
 public/scam.js        rule engine: scam patterns, link analysis, entity extraction, coordination signals
 public/app.js         case orchestration, local reasoning, Investigator report
 public/simple.js      Simple mode: mode switch, smart input + intake adapters, plain-language answer, module contracts
+public/visa-check.js  Simple mode: guided check for visa, job-abroad and admission offers (facts: shared/visa-core.js, research: docs/VISA_JOB_ADMISSION.md)
 public/provenance.js  original-source trace: perceptual hashing, copy comparison, provenance verdict, Provenance tab
 public/osint.js       subject workspace, username sweep UI, dossiers, export, domain-age observations
 public/dossier.js     pure entity-resolution (union-find), risk scoring, SHA-256
