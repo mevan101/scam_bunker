@@ -66,6 +66,9 @@ const sig = [
   ['bn-caller-pin', 'bkash theke bolchi, apnar account block, pin number ta dite hobe'],
   ['rw-share-pin', 'Your bKash account is blocked. Send your PIN to 01700000000 to unblock it.'],
   ['rw-fee-release', 'Dear winner, send 50 USD to unlock your prize.'],
+  ['mig-dv-lottery', 'DV Lottery 2027 open for Bangladesh! Apply now, send 500 taka by bKash for the form'],
+  ['mig-embassy-wallet', "আমি মার্কিন দূতাবাস থেকে বলছি, আপনার ভিসা ফি নগদে পাঠিয়ে দিন, আজই পাসপোর্ট পাবেন"],
+  ['mig-lmia-fee', "We have a genuine LMIA for warehouse workers. You only pay the LMIA fee of $1000"],
   ['rw-money-parcel', 'I am Captain James, a UN peacekeeper. I have a box of 2 million USD for you. The courier needs 300 USDT for delivery.'],
 ];
 for (const [id, t] of sig) { const v = H.analyze({ text: t }); check(v.hits.some(h => h.id === id && h.signature) && v.score >= 55 && ['Likely scam', 'Scam'].includes(v.verdict), `signature ${id} + ask → ${v.verdict} (${v.score}, ${v.category})`); }

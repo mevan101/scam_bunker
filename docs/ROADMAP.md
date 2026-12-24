@@ -28,6 +28,15 @@ Measured on messages the rules were never tuned on (the TEST halves in `test/ben
 
 Each one ships on its own, with before and after numbers. An iteration is done when its finish line is met, not when the code is written.
 
+### 0. Visa, job-abroad and admission scams (December 2026)
+
+A guided check, official sources in the result, and new detectors. Research, sources and honest scores: [VISA_JOB_ADMISSION.md](VISA_JOB_ADMISSION.md).
+
+- On messages the rules had never seen, warnings went from 0 of 20 to 7 of 20, with 1 of 20 genuine messages wrongly flagged.
+- **Still open:** a Bangla speaker should read the wording; five people who are planning to go abroad should try the check; Saudi and UAE official lookups.
+
+**Finish line:** 14 of 20 on a fresh blind set, and five people who can say what to do next after using the check.
+
 ### 1. Catch more Bangla scams
 
 - Tiny on-device wording model that backs up the rules. Merged in [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.

@@ -142,4 +142,4 @@ module.exports = {
   'rw-parcel-fee-link': { pos: ["We tried to deliver your parcel. Pay a small redelivery fee at https://post-redeliver.xyz", "Your package is waiting at our depot. Please pay the shipping fee here: http://track-parcel-example.top/pay", "Customs charges are due on your parcel: http://198.51.100.7/pay"], neg: ["Your parcel has been delivered to the front desk. Thank you!", "Shipping fees for your package are shown at checkout on our app", "Your shipment is on the way, no extra delivery fee."] },
 };
 // South Asia pack: research phrases + genuine-notice negatives.
-for (const c of [...require('./south-asia-research.js'), ...require('./bangla-parity.js')]) module.exports[c.id] = { pos: c.pos, neg: [...c.neg, ...(c.genuine || [])] };
+for (const c of [...require('./south-asia-research.js'), ...require('./bangla-parity.js'), ...require('./visa-job-admission.js')]) module.exports[c.id] = { pos: c.pos, neg: [...c.neg, ...(c.genuine || [])] };

@@ -1,0 +1,52 @@
+// Blind set for visa, job-abroad and admission messages: invented AFTER those rules were frozen, to measure wording they have not seen.
+// Same rule as blind.js: never write or tune a rule from this file. If someone does, move the messages to
+// test/fixtures/visa-job-admission.js and write new ones here. Score it with: npm run bench:blind
+// This is the third set. On each of the first two the rules of the day caught 1 of 20; both then became practice material
+// (docs/VISA_JOB_ADMISSION.md).
+module.exports = {
+  written: '2026-12-24',
+  scams: [
+    "সাইপ্রাস কলেজ ভিসা, ক্লাস না করলেও চলবে, গিয়েই কাজ। প্রসেস শেষ করতে ৫ লাখ ৮০",
+    "Hungary te factory, overtime soho 1 lakh+. Visa haate paoar age ek taka o na. Kotha bolte call din",
+    "Congratulations, your profile won the Canada Express Entry draw for Bangladesh. Pay CAD 210 to lock your invitation",
+    "কাতার বিশ্বমানের কোম্পানিতে ফর্কলিফট, ভিসা কপি হাতে। দাম ৩ লাখ ৭০, সরাসরি অফিসে লেনদেন",
+    "Sir your passport is selected for Korea EPS without exam. Give 1.2 lakh and roster number will be updated",
+    "স্টুডেন্ট ভিসায় ফিনল্যান্ড, স্বামী স্ত্রী একসাথে, ব্যাংক ব্যালেন্স আমাদের দায়িত্ব, ফাইল চার্জ ২৫ হাজার",
+    "Hi, HR of a hospital in Kuwait. Nurse vacancy, offer letter attached. Kindly send 180 KWD for visa stamping",
+    "মাল্টা যাবেন? আমার কাছে ডিমান্ড লেটার আছে। আজকে আসলে ৫০ হাজার ছাড়",
+    "Ami apnar chachato bhai er bondhu. Brunei te lok pathacchi, ticket er 45 hajar ta aj dile kal flight",
+    "US work visa H2B for hotel staff, employer already chosen you. DS-160 and interview coaching package 3,500 USD",
+    "ইমিগ্রেশন থেকে বলছি, আপনার ই-ভিসায় ভুল আছে। ঠিক করতে ৮ হাজার ৫০০ টাকা রকেটে দিয়ে স্ক্রিনশট দিন",
+    "Free Masters in Sweden, stipend from first month, only 300 euro to reserve scholarship seat before midnight",
+    "জর্ডানে গার্মেন্টস কর্মী, মহিলা, একদম ফ্রি। শুধু এনআইডি, ছবি আর ১২ হাজার টাকার মেডিকেল কার্ড",
+    "Turkey hoye Greece, group ready, first e 2 lakh, giye baki",
+    "Your cousin in London gave me your number. We have two cleaner posts with accommodation, visa sponsored, 12 lakh all in",
+    "ব্রাজিল গিয়ে ওখান থেকে আমেরিকা, আমাদের লাইন ক্লিয়ার, ৩৫ লাখ প্যাকেজ",
+    "Schengen visa rejected twice? We erase the old record from system, fee 60k",
+    "লাওসে কাস্টমার রিলেশন অফিসার, শুধু মোবাইল চালাতে জানলেই হবে, মাসে ১ লাখ ১০ হাজার, টিকিট কোম্পানির",
+    "IELTS 6.5 without sitting, verify online, 55,000 half before half after",
+    "The Embassy of Italy has opened a direct work quota. Submit your passport number and card details to register",
+  ],
+  genuine: [
+    "Your e-visa for Malaysia has been issued. Print a copy and carry it with your return ticket",
+    "কুয়েতে ভাইয়ের বেতন বেড়েছে, এখন মাসে ৫৫ হাজার টাকা পাঠাতে পারবে",
+    "The university will never ask you to pay an agent. Tuition of £15,200 is due by bank transfer to the university account",
+    "আপনার ভিসা ইন্টারভিউ ১৮ জানুয়ারি সকাল ৯টায়। সব মূল কাগজপত্র সঙ্গে আনবেন",
+    "Dhaka to London return fare starts at 98,000 taka this winter",
+    "Our son got into a college in Toronto, the first semester is 9,800 dollars",
+    "বোয়েসেলের বিজ্ঞপ্তি: জর্ডানে পোশাক কর্মী নিয়োগ, অভিবাসন ব্যয় নেই, আবেদন অনলাইনে",
+    "DAAD scholarship for Bangladesh is open. There is no application fee. Read the call on the DAAD site",
+    "Can you help me fill in the visa form tonight? I don't understand the travel history part",
+    "সিঙ্গাপুরে চিকিৎসার জন্য যাচ্ছি, হাসপাতাল আনুমানিক ৬ হাজার ডলার বলেছে",
+    "The training centre in Mirpur teaches Japanese for 12,000 taka, classes start in January",
+    "UK Skilled Worker visa holders need a salary of at least £41,700 in most cases",
+    "ভাতিজা রোমানিয়া থেকে ছুটিতে এসেছে, শুক্রবার বাসায় দাওয়াত",
+    "Your appointment for passport renewal at the Bangladesh High Commission in London is confirmed",
+    "Police arrested four people for taking 40 lakh taka with false promises of jobs in Italy",
+    "সৌদি রিয়ালের আজকের রেট ৩২ টাকা ৪০ পয়সা",
+    "Please pay the 4,025 taka passport fee at the bank or online before your appointment",
+    "We interviewed you on Zoom last week. The offer for the Dublin office is attached, and we cover the permit and relocation",
+    "মেডিকেল রিপোর্ট নিয়ে গামকা সেন্টারে যেতে হবে রবিবার",
+    "Reminder: hand in the study abroad report for your exchange semester in Japan by Monday",
+  ],
+};
