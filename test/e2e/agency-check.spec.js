@@ -1,6 +1,8 @@
 // "Check an agency" and licence numbers in messages. The list is replaced by an invented one.
 const { test, expect, openApp } = require('./fixtures');
 const LIST = `window.ScamBunkerAgencyList = { date: '${new Date().toISOString().slice(0, 10)}', rows: '9001AEXAMPLE BLUEBIRD OVERSEAS LTD.\\n9002SM/S. Placeholder Trade International\\n9003AAl Specimen Overseas\\n9004EAl-Specimen Overseas' };`;
+// The web version's offline worker would answer with the real list, past the invented one.
+test.use({ serviceWorkers: 'block' });
 let asked;
 test.beforeEach(async ({ page }) => {
   asked = 0; await page.route('**/shared/agency-list.js', r => { asked++; return r.fulfill({ contentType: 'text/javascript', body: LIST }); });
