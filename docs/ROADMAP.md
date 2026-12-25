@@ -48,6 +48,11 @@ Reads PDF, Word and saved emails on the device, checks the email's signature, an
 
 **Finish line:** 30 real letters checked, no genuine one told to stop, and 7 of 10 fakes given a clear warning.
 
+### 0c. Agencies (December 2026)
+
+- **Done:** look up a recruiting agency in a dated copy of the government list, and compare the licence number in a message with the name it belongs to.
+- **Next:** ratings from verified customers. Design, law and open decisions: [AGENCIES.md](AGENCIES.md). It needs a server, a moderator and a lawyer's review before anyone can post.
+
 ### 1. Catch more Bangla scams
 
 - Tiny on-device wording model that backs up the rules. Merged in [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.
