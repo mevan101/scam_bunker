@@ -805,5 +805,5 @@
   // The shell may add registerIntake while it starts up, so try now and again on sb:ready.
   register(); watchForm(); watchSimpleFile();
   document.addEventListener('sb:ready', () => setTimeout(register, 0), { once: true });
-  API.adapters = ADAPTERS; API.process = process; API.mode = mode;
+  API.adapters = ADAPTERS; API.process = process; API.domainAgeFor = domainAgeFor; API.mode = mode;
 })();

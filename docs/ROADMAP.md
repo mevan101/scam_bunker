@@ -37,6 +37,14 @@ A guided check, official sources in the result, and new detectors. Research, sou
 
 **Finish line:** 14 of 20 on a fresh blind set, and five people who can say what to do next after using the check.
 
+### 0b. Offer letters and emails (December 2026)
+
+Reads PDF, Word and saved emails on the device, checks the email's signature, and lists what does not match. What it does and honest scores: [OFFER_LETTERS.md](OFFER_LETTERS.md).
+
+- **Next:** test on real letters (details covered, kept out of the repository), then look organisations up in official registers. Payments come after that, and only if the results are worth paying for.
+
+**Finish line:** 30 real letters checked, no genuine one told to stop, and 7 of 10 fakes given a clear warning.
+
 ### 1. Catch more Bangla scams
 
 - Tiny on-device wording model that backs up the rules. Merged in [#65](https://github.com/mevan101/scam_bunker/pull/65): Bangla 78.7%, English SMS 61.7%.
