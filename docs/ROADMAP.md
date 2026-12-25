@@ -43,6 +43,8 @@ Reads PDF, Word and saved emails on the device, checks the email's signature, an
 
 - **Next:** test on real letters (details covered, kept out of the repository), then look organisations up in official registers. Payments come after that, and only if the results are worth paying for.
 
+- **Done:** the reader's own details are replaced with made-up ones before a letter is shown or saved, with a box to remove anything missed.
+
 **Finish line:** 30 real letters checked, no genuine one told to stop, and 7 of 10 fakes given a clear warning.
 
 ### 1. Catch more Bangla scams

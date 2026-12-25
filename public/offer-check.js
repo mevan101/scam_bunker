@@ -5,7 +5,7 @@
 // age of the organisation's website.
 (function () {
   'use strict';
-  const O = window.ScamBunkerOffer, D = window.ScamBunkerDoc, E = window.ScamBunkerEml, SB = window.ScamBunker;
+  const P = window.ScamBunkerPii, O = window.ScamBunkerOffer, D = window.ScamBunkerDoc, E = window.ScamBunkerEml, SB = window.ScamBunker;
   if (!O || !D || !E || !SB) return;
   const esc = SB.esc, $ = s => document.querySelector(s);
   const STR = {
@@ -25,6 +25,8 @@
     sigPass: 'The signature is valid: this email really came through {domain}, and it was not changed. That does not prove the offer is real. An account can be hacked, and anyone can buy a website name.', sigFree: 'The signature is valid: this email really came from a {domain} account. Anyone can open one, so it says nothing about the organisation.',
     sigOther: 'The email is signed by {domain}, not by the address it says it is from. Mailing services do this too, so it settles nothing.', sigFail: 'The signature does not match. The email may have been changed or faked, but saving or forwarding an email can also break it.', sigNokey: 'The signing key is no longer published, so the signature cannot be checked. That is normal for older emails.', sigUnsupported: 'This kind of signature cannot be checked here.', sigError: 'The lookup did not work. Check your internet connection and try again.',
     age: 'Check how old {domain} is', ageNote: 'This sends only the website name to a public registration lookup.', ageOut: '{domain} was registered on {date}.', ageNew: '{domain} was registered on {date}, less than six months ago. An established employer or university would normally have an older one.', ageNone: 'Could not find when {domain} was registered. Many .bd names are not in the public lookup.', wait: 'Checking…',
+    more: 'Did we miss a personal detail? Type it to remove it from this result and from your saved copy', moreDo: 'Remove', moreDone: 'Removed.', moreNone: 'We did not find that in this result.',
+    hid: 'Personal details replaced with made-up ones such as John Doe: {n}. We can miss some, so check before you share.',
     read: 'Read on this device: {what}.', words: '{n} words', scanned: 'The letter is a scanned picture, so its text was read from the picture. Some words may be wrong.', partly: 'Some of the text in this file could not be read. A screenshot of the letter may work better.', pictures: 'The file also has pictures whose text was not read.',
     eLocked: 'This PDF needs a password, so we can’t read it. Open it, take a screenshot of the letter, and add that.', eDoc: 'We can’t read this older Word format. Save it as PDF or .docx, or add a screenshot.', eMsg: 'We can’t read Outlook .msg files. In Outlook on the web, download the email as .eml, or copy its text here.', eBig: 'This file is too big to read here. Add a screenshot of the letter instead.', eEmpty: 'We couldn’t find any text in this file. Add a screenshot of the letter instead.', eBad: 'We couldn’t read this file. Add a screenshot of the letter, or paste its text.',
   };
@@ -78,6 +80,7 @@
     const f = input.file, notes = [], p = { doc: null, mail: null, text: '', body: '', chosen: !!f && chosen.has(keyOf(f)) && !/\.eml$/i.test(f.name) }; pending = null;
     try {
       if (f && isImage(f)) { p.text = await ocr(f); p.image = true; }
+      else if (!f && !rawEmail(input.text)) p.text = input.text;
       else {
         const u8 = f ? new Uint8Array(await f.arrayBuffer()) : new TextEncoder().encode(input.text);
         if (u8.length > D.MAX.file) throw Object.assign(new Error('too big'), { code: 'too-big' });
@@ -86,19 +89,23 @@
           const main = docs.find(d => O.isLetter(d.doc.text)) || docs[0]; p.doc = main ? main.doc : null; p.body = mail.text; p.text = main ? main.doc.text : mail.text;
           const subject = (mail.headers.find(h => /^subject$/i.test(h[0])) || [])[1] || '';
           p.all = [window.ScamBunkerContact.decodeWords(subject), mail.text, ...docs.map(d => d.doc.text)].filter(Boolean).join('\n\n');
-          window.ScamBunkerContact.fromFile(mail.head + '\n\n' + mail.text);
         } else { p.doc = await readDoc(u8, f.name, notes); p.text = p.doc.text; }
       }
     } catch (e) { console.debug('offer-check: could not read the file', e); return { text: f ? '' : undefined, attachments: [], error: L(ERR[e.code] || 'eBad') }; }
     // Passport and ID numbers are hidden here, before the text is shown, saved in the history or given to anything else.
-    ['text', 'body', 'all'].forEach(k => { if (p[k]) p[k] = O.maskIds(p[k]).slice(0, 20000); });
+    const to = p.mail ? receiver(p.mail) : []; let hid = 0;
+    ['text', 'body', 'all'].forEach(k => { if (p[k]) { const r = P.standIn(p[k].slice(0, 20000), { to }); p[k] = r.text; if (k === 'all' || !p.all) hid = r.total; } });
+    // The sender check gets the header lines without the reader's own address, which also appears in "Received: … for <…>".
+    if (p.mail) { let head = p.mail.head.replace(/^(?:to|cc|bcc|delivered-to|x-original-to|envelope-to|x-forwarded-(?:to|for))[ \t]*:.*(?:\r?\n[ \t].*)*\r?\n?/gim, ''); for (const t of to) head = P.hide(head, t.address); window.ScamBunkerContact.fromFile(head + '\n\n' + p.body); }
     const all = p.all || p.text; if (!all.trim()) { if (window.ScamBunkerContact) window.ScamBunkerContact.fromFile(null); return { text: '', attachments: [], error: L('eEmpty') }; }
+    if (hid) notes.push(L('hid', { n: hid }));
     p.all = all; p.notes = notes.slice(); pending = p; notes.unshift(L('read', { what: L('words', { n: words(all) }) }));
     // A photo still goes through the picture checks. Pasted text is replaced by what was read from it.
     if (!f) input.text = '';
     return { text: all, attachments: p.image ? [f] : [], notes };
   }
-  SB.registerIntake({ id: 'offer-file', label: 'Letter or email file', detect: i => i.file ? (isDoc(i.file) || (isImage(i.file) && chosen.has(keyOf(i.file))) ? 0.99 : 0) : rawEmail(String(i.text || '')) ? 0.99 : 0, extract });
+  const receiver = mail => mail.headers.filter(x => /^(?:to|delivered-to|cc)$/i.test(x[0])).flatMap(x => x[1].split(',')).slice(0, 10).map(v => window.ScamBunkerContact.parseAddress(v)).filter(Boolean);
+  SB.registerIntake({ id: 'offer-file', label: 'Letter or email file', detect: i => i.file ? (isDoc(i.file) || (isImage(i.file) && chosen.has(keyOf(i.file))) ? 0.99 : 0) /* a pasted letter comes here too, so personal details are hidden before it is saved */ : rawEmail(String(i.text || '')) || O.isLetter(String(i.text || '')) && window.ScamBunkerContact.headerScore(i.text) < 0.5 && P.standIn(i.text).total ? 0.99 : 0, extract });
 
   // ---------- Checking ----------
   const senderOf = mail => { const h = mail && mail.headers.find(x => /^from$/i.test(x[0])), a = h && window.ScamBunkerContact.parseAddress(h[1]); return a ? a.address : ''; };
@@ -126,7 +133,7 @@
     if (O.isLetter(c.text)) { apply(c, { text: c.text }, true); return; }
     // A screenshot of a letter: its text was read by the screenshot reader and is not part of the case.
     const img = c.intake && (c.intake.attachments || [])[0], M = window.ScamBunkerIntakeMedia;
-    if (img && isImage(img) && M && M.process) Promise.resolve(M.process(img)).then(r => { const t = r && r.ocr && r.ocr.text; if (t && O.isLetter(t)) apply(c, { text: O.maskIds(t) }, true); }).catch(() => { });
+    if (img && isImage(img) && M && M.process) Promise.resolve(M.process(img)).then(r => { const t = r && r.ocr && r.ocr.text; if (t && O.isLetter(t)) apply(c, { text: P.standIn(t).text }, true); }).catch(() => { });
   });
   document.addEventListener('sb:case-open', e => { const c = e.detail; if (c && !found.has(c) && O.isLetter(c.text)) apply(c, { text: c.text }, false); });
 
@@ -144,6 +151,7 @@
       ${a.kind ? `<h4 class="s-paid-sub">${esc(L('money'))}</h4>${a.money.length ? `<p>${esc(L('moneyQ'))}</p><ul class="s-offer-money">${a.money.map(x => `<li><q>${esc(x)}</q></li>`).join('')}</ul>` : half ? '' : `<p>${esc(L('moneyNone'))}</p>`}` : ''}
       ${a.mail ? sigs.length ? `<div class="s-offer-net"><button type="button" class="ghost s-btn" data-offer-sig>${esc(L('sig'))}</button><p class="s-visa-src">${esc(L('sigNote', { domain: [...new Set(sigs.map(s => s.t.d))].join(', ') }))}</p><p role="status" data-offer-sig-out>${a.sig ? esc(sigText(a.sig)) : ''}</p></div>` : `<p class="s-visa-src">${esc(L('sigNone'))}</p>` : ''}
       ${doms.map(d => `<div class="s-offer-net"><button type="button" class="ghost s-btn" data-offer-age="${esc(d)}">${esc(L('age', { domain: d }))}</button><p class="s-visa-src">${esc(L('ageNote'))}</p><p role="status">${a.ages && a.ages[d] ? esc(ageText(d, a.ages[d])) : ''}</p></div>`).join('')}
+      <form class="s-offer-hide" data-offer-hide><label for="s-offer-hide-i">${esc(L('more'))}</label><div><input id="s-offer-hide-i" type="text" autocomplete="off" maxlength="80"><button type="submit" class="ghost s-btn">${esc(L('moreDo'))}</button></div><p role="status"></p></form>
       ${a.kind ? `<h4 class="s-paid-sub">${esc(L('confirm'))}</h4><ol class="s-offer-steps"><li>${esc(L('step1'))}</li><li>${esc(L('step2'))}<blockquote>${esc(message(a))}</blockquote><button type="button" class="ghost s-btn" data-offer-copy>${esc(L('copy'))}</button></li><li>${esc(L('step3'))}</li></ol>` : ''}</section>`;
   }
   const VERDICT = { title: 'The rest of the check found warning signs', text: 'See the reasons above. Confirm the offer with the organisation before you act.' };
@@ -165,6 +173,18 @@
     return list.find(x => /(?:^|;)\s*p\s*=/.test(x)) || '';
   }
   const ageText = (d, r) => { if (!r.date) return L('ageNone', { domain: d }); return L(r.days < 183 ? 'ageNew' : 'ageOut', { domain: d, date: date(r.date) }); };
+  document.addEventListener('submit', e => {
+    const form = e.target.closest && e.target.closest('[data-offer-hide]'); if (!form) return; e.preventDefault();
+    const c = SB.current, word = form.querySelector('input').value.trim(), say = k => { const n = document.querySelector('[data-offer-hide] [role="status"]'); if (n) n.textContent = L(k); }; if (!c || word.length < 2) return;
+    const before = JSON.stringify([c.text, c.simpleReasons, found.get(c)?.money]);
+    for (const k of Object.keys(c)) if (typeof c[k] === 'string' && k !== 'id' || Array.isArray(c[k]) || c[k] && Object.getPrototypeOf(c[k]) === Object.prototype) c[k] = P.hide(c[k], word);
+    const a = found.get(c); if (a) for (const k of ['from', 'facts', 'signals', 'money', 'notes']) a[k] = P.hide(a[k], word);
+    // The text is kept in more than one place (saved cases, the index of similar scams), so every saved entry of the app is cleaned.
+    for (const k of Object.keys(localStorage).filter(k => /^scambunker\./.test(k))) { const v = SB.store.get(k, null); if (v && typeof v === 'object') { const h = P.hide(v, word); if (JSON.stringify(h) !== JSON.stringify(v)) SB.store.set(k, h); } }
+    const box = document.getElementById('s-text'); if (box) box.value = P.hide(box.value, word);
+    const hit = before !== JSON.stringify([c.text, c.simpleReasons, a?.money]); SB.addReasons(c, []); redraw();
+    const next = document.getElementById('s-offer-hide-i'); if (next) next.focus({ preventScroll: true }); say(hit ? 'moreDone' : 'moreNone');
+  });
   document.addEventListener('click', async e => {
     const t = e.target.closest && e.target.closest('[data-offer-sig],[data-offer-age],[data-offer-copy],[data-offer-open]'); if (!t) return;
     if (t.dataset.offerOpen) { open(t); return; }

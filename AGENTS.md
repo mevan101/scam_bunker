@@ -22,6 +22,7 @@ Several agents (Claude Code, Devin) and humans work on this repo in parallel. Th
 
 ## Investigation ethics (non-negotiable)
 - **No real people's personal data in the repo** — not in code, tests, fixtures, docs, screenshots or issues. Use invented examples.
+- Test with made-up people only ("John Doe"). A real letter that someone lends for testing is never committed, and its details are replaced first with `public/shared/pii.js` and checked by a person.
 - Only public profiles and public ledgers. No people-search, home addresses, family, or private-account scraping.
 - Findings are **leads, not verdicts**. Every claim must be labelled verified / contradicted by its own source / unverifiable, and motive must never be inferred.
 - Every signal carries an honest strength (proof / strong / moderate / weak). False accusations cause real harm.

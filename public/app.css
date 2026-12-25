@@ -751,6 +751,10 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 .s-offer-steps, .s-offer-how { margin: var(--s2) 0 0; padding-left: 22px; line-height: 1.5; }
 .s-offer-steps li, .s-offer-how li { margin-top: var(--s2); }
 .s-offer-steps blockquote { margin: var(--s2) 0; padding: var(--s3); border: 1px solid var(--line-2); border-radius: 8px; background: var(--subtle); }
+.s-offer-hide { margin-top: var(--s4); }
+.s-offer-hide label { display: block; line-height: 1.5; }
+.s-offer-hide div { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.s-offer-hide input { flex: 1 1 180px; min-width: 0; min-height: 44px; }
 .s-offer-money { margin: var(--s2) 0 0; padding-left: 22px; line-height: 1.5; }
 .s-offer-money li { margin-top: 6px; overflow-wrap: anywhere; }
 .s-offer-card h4 + p { margin: var(--s2) 0 0; line-height: 1.5; }

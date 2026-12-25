@@ -416,7 +416,7 @@
     if (!c || !c.id || !c.contact) return;
     const all = SB.store.get(SAVE_KEY, {}) || {};
     delete all[c.id];
-    if (c.contact.found) all[c.id] = { ...c.contact, headers: c.contact.headers && { ...c.contact.headers, body: '' } };
+    if (c.contact.found) all[c.id] = { ...c.contact, headers: c.contact.headers && { ...c.contact.headers, body: '', to: '' } };
     const keep = Object.keys(all).slice(-200); SB.store.set(SAVE_KEY, Object.fromEntries(keep.map(k => [k, all[k]])));
   }
   function apply(c, fresh) {

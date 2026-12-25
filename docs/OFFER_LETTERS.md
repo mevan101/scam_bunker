@@ -18,7 +18,15 @@ People bring us an offer letter, an admission letter or an email and ask if it i
 
 The PDF reader was run on 1,134 public test files from Mozilla's PDF.js project, most of them made to be difficult, and compared with `pdftotext`. No file makes it hang (one did, now fixed and tested). Of the files with at least 20 different words, 88 of about 120 gave more than 90% of the words. The rest use fonts without a letter table, old encodings or artificial layouts. If more than a tenth of a letter cannot be read, the app says so and does not give a clean result.
 
-All of it happens on the device. Passport numbers, national ID numbers and birth dates are hidden before the text is shown or saved, when they follow a word such as "passport".
+All of it happens on the device. 
+
+## Personal details
+
+Before a letter or email is shown, saved or checked, the reader's own details are replaced with made-up ones: "John Doe", "123 Sample Road", passport "X0000000" (`public/shared/pii.js`). This covers names, relatives, home address, passport, national ID, birth date, and the reader's phone and email. The sender's name, address, phone and email stay, because they are what is being checked. Nothing is uploaded, and nothing is collected for training.
+
+It is not perfect. On three rounds of letters it had not seen (all invented), it hid 71 of 89 details and kept 54 of 55 of the sender's. Each round's misses were then fixed, so the figure for the current version is not known. That is why the page says some can be missed, and has a box to remove anything else from the result and from every saved copy. Checks give the same outcome with real and made-up details on all practice letters.
+
+A photo or scan itself is not changed, only the text read from it.
 
 ## What we check
 
