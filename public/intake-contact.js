@@ -366,6 +366,7 @@
   const onlyPhone = t => { const s = String(t || '').trim(); return s.length <= 24 && /^[+(\d][\d\s().-]{6,}\d$/.test(s) && !!parsePhone(s); };
   const onlyEmail = t => /^\s*(?:"?[^"<>]*"?\s*<)?[\w.+-]+@[a-z0-9-]+(?:\.[a-z0-9-]+)+>?\s*$/i.test(String(t || ''));
   const notes = list => list.slice(0, 5).map(x => x.text);
+  let fileRaw = null; // the headers of a saved email (public/offer-check.js), for the next sb:case
   let lastRaw = null; // raw text read by an adapter, picked up by the next sb:case
   const ADAPTERS = [
     { id: 'email-headers', label: 'Email headers', detect: input => headerScore(input && input.text),
@@ -376,7 +377,7 @@
       async extract(input) { const r = scan(input.text); return { text: input.text, notes: notes(r.reasons), contact: r }; } },
   ];
 
-  const api = { parseHeaders, analyzeHeaders, parseAuthResults, parseReceived, parseAddress, decodeWords, analyzePhone, parsePhone, analyzeEmail, scan, regDomain, headerScore, countryOf, loadDisposableList, ADAPTERS, HEADERS_HELP, DISPOSABLE_LIST_URL, CC, BD_OPERATORS };
+  const api = { fromFile: raw => { fileRaw = raw; }, parseHeaders, analyzeHeaders, parseAuthResults, parseReceived, parseAddress, decodeWords, analyzePhone, parsePhone, analyzeEmail, scan, regDomain, headerScore, countryOf, loadDisposableList, ADAPTERS, HEADERS_HELP, DISPOSABLE_LIST_URL, CC, BD_OPERATORS };
   W.ScamBunkerContact = api;
   if (typeof document === 'undefined' || !W.ScamBunker) return;
 
@@ -420,7 +421,7 @@
   }
   function apply(c, fresh) {
     if (!c) return;
-    const raw = fresh && lastRaw && String(c.text || '').includes(lastRaw.trim()) ? lastRaw : null; lastRaw = null;
+    const raw = fresh && (fileRaw || (lastRaw && String(c.text || '').includes(lastRaw.trim()) ? lastRaw : null)); if (fresh) fileRaw = null; lastRaw = null;
     c.contact = (!fresh && !extraDisposable && saved(c.id)) || scan(raw || [c.text, c.url && !/^https?:/i.test(c.url) ? c.url : ''].filter(Boolean).join('\n'), { disposable: extraDisposable });
     if (fresh) save(c);
     c.caseExtras = { ...(c.caseExtras || {}), contact: c.contact.found ? { reasons: c.contact.reasons.slice(0, 8).map(r => `[${r.strength}] ${r.text}`), auth: c.contact.headers && c.contact.headers.auth, phones: c.contact.phones.map(p => ({ number: p.display, country: p.country, operator: p.operator })), emails: c.contact.emails.map(e => ({ address: e.address, kind: e.kind })) } : undefined };

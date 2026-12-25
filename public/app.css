@@ -736,3 +736,23 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 .s-visa-look span:not(.sr-only) { display: block; font-size: var(--fs-md); line-height: 1.45; color: var(--muted); }
 .s-visa-type, .s-visa-help { margin: var(--s2) 0 0; line-height: 1.5; }
 .s-visa-help { margin-top: var(--s4); }
+
+/* Simple mode: offer letters and saved emails (offer-check.js). Shares the .s-paid and .s-visa styles. */
+.s-offer-card .s-visa-out { margin-top: 0; }
+.s-offer-card .s-visa-out h4 { margin: 0 0 4px; font-size: 18px; }
+.s-offer-facts { margin: var(--s4) 0 0; }
+.s-offer-facts > div { display: grid; grid-template-columns: minmax(120px, 1fr) 2fr; gap: var(--s3); padding: 8px 0; border-top: 1px solid var(--line); }
+.s-offer-facts > div:first-child { border-top: 0; }
+.s-offer-facts dt { color: var(--muted); }
+.s-offer-facts dd { margin: 0; overflow-wrap: anywhere; }
+.s-offer-net { margin-top: var(--s4); }
+.s-offer-net p, .s-offer-card > .s-visa-src { margin: 6px 0 0; line-height: 1.5; }
+.s-offer .s-visa-src, .s-offer-card .s-visa-src { font-size: var(--fs-md); color: var(--muted); }
+.s-offer-steps, .s-offer-how { margin: var(--s2) 0 0; padding-left: 22px; line-height: 1.5; }
+.s-offer-steps li, .s-offer-how li { margin-top: var(--s2); }
+.s-offer-steps blockquote { margin: var(--s2) 0; padding: var(--s3); border: 1px solid var(--line-2); border-radius: 8px; background: var(--subtle); }
+.s-offer-money { margin: var(--s2) 0 0; padding-left: 22px; line-height: 1.5; }
+.s-offer-money li { margin-top: 6px; overflow-wrap: anywhere; }
+.s-offer-card h4 + p { margin: var(--s2) 0 0; line-height: 1.5; }
+.s-offer-pick { display: inline-flex; align-items: center; cursor: pointer; }
+.s-offer-pick:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }

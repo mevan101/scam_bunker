@@ -91,9 +91,9 @@ document.documentElement.dataset.mode = 'simple';
       </div>
       <div class="s-box-bar">
         <label class="s-attach">
-          <input type="file" id="s-fileinput" class="sr-only" accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.mkv,.heic">
+          <input type="file" id="s-fileinput" class="sr-only" accept="image/*,video/mp4,video/quicktime,video/webm,.mp4,.m4v,.mov,.webm,.mkv,.heic,.pdf,.docx,.eml">
           <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 4 3.5 3-2.5 4 3.5"/></svg>
-          <span data-i18n="home.attach">Add a screenshot or photo</span>
+          <span data-i18n="home.attach">Add a photo or file</span>
         </label>
         <button type="submit" class="primary s-go" id="s-go" data-i18n="home.go">Check it</button>
       </div>
@@ -362,6 +362,9 @@ document.documentElement.dataset.mode = 'simple';
 <script defer src="shared/corroborate-core.js"></script>
 <script defer src="shared/report-routes.js"></script>
 <script defer src="shared/visa-core.js"></script>
+<script defer src="shared/doc-read.js"></script>
+<script defer src="shared/eml-read.js"></script>
+<script defer src="shared/offer-core.js"></script>
 <script defer src="corroborate.js"></script>
 <script defer src="shared/feeds-core.js"></script>
 <script defer src="feeds.js"></script>
@@ -378,6 +381,7 @@ document.documentElement.dataset.mode = 'simple';
 <script defer src="report-local.js"></script>
 <script defer src="already-paid.js"></script>
 <script defer src="visa-check.js"></script>
+<script defer src="offer-check.js"></script>
 <script defer src="relevance.js"></script>
 <script defer src="recent.js"></script>
 </body>

@@ -119,7 +119,7 @@
     const text = [out.text !== undefined ? out.text : input.text].concat(out.text !== undefined && input.text.trim() && !String(out.text).includes(input.text.trim()) && adapter.id !== 'url' ? [input.text] : []).filter(Boolean).join('\n\n').trim();
     const att = (out.attachments || []).find(x => x && typeof x === 'object' && 'size' in x) || (out.attachments ? null : input.file);
     pendingIntake = { adapter: adapter.id, label: adapter.label || adapter.id, notes: out.notes || [], attachments: out.attachments || [] };
-    if (!text && !out.url && !att) { stopChecking(); showError(t('error.nothing')); return; }
+    if (!text && !out.url && !att) { stopChecking(); showError(out.error || t('error.nothing')); return; }
     feedApp({ text, url: out.url || '', file: att });
     $('#go').click();
   });

@@ -16,7 +16,7 @@ Several agents (Claude Code, Devin) and humans work on this repo in parallel. Th
 - **Design system.** Use the existing CSS custom properties and component classes (see `docs/DESIGN.md` once merged). Do not restyle globally.
 - **Security.** Any server-side fetch of a user-supplied or remote URL must go through `guardedRequest` in `server/net-guard.js` (address checked at connect time on every redirect hop, size cap, timeout). `assertPublicUrl` + `fetch()` is not enough: `fetch` resolves DNS again. Parse remote HTML with `server/html-scan.js`, not lazy `[\s\S]*?` regexes. The local API refuses foreign `Host`/`Origin` and non-JSON POSTs; send `Content-Type: application/json`. Escape all user/remote content with `esc()` before inserting HTML. Only render `http(s)` links.
 - **Content policy.** `index.html` and `guide.html` carry a Content-Security-Policy `<meta>` tag: no inline event handlers, and an inline script only runs if its hash is listed (`test/csp.test.js` prints the new one). Page scripts are `defer`.
-- **Rules must not freeze the page.** Build Bangla rules with `bn()` and keep repeats bounded (`{0,40}`, not `*`); `test/freeze.test.js` checks. Never tune a rule on `test/bench/corpus/blind.js`.
+- **Rules must not freeze the page.** Build Bangla rules with `bn()` and keep repeats bounded (`{0,40}`, not `*`); `test/freeze.test.js` checks. Never tune a rule on the blind sets (`test/bench/corpus/blind*.js`).
 - **Accessibility.** WCAG 2.2 AA: labels, keyboard access, visible focus, 4.5:1 contrast in both themes.
 - **Tests.** Add zero-dependency tests under `test/` and make sure `npm test` passes. Verify UI changes in a real browser (Playwright) before opening a PR.
 
