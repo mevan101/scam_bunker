@@ -737,6 +737,14 @@ input[type=checkbox]:disabled { opacity: .5; cursor: not-allowed; }
 .s-visa-type, .s-visa-help { margin: var(--s2) 0 0; line-height: 1.5; }
 .s-visa-help { margin-top: var(--s4); }
 
+/* Simple mode: check an agency (agency-check.js). Shares the .s-paid, .s-visa and .s-offer styles. */
+.s-agency-part { margin-top: var(--s4); }
+.s-agency-part > p { margin: var(--s2) 0; line-height: 1.5; }
+.s-agency-form label { display: block; margin-bottom: 6px; font-weight: 600; }
+.s-agency-form div { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.s-agency-form input { flex: 1 1 220px; min-width: 0; min-height: 44px; }
+.s-visa-look .s-agency-st.s-agency-st { font-weight: 600; color: var(--red); }
+.s-visa-look .s-agency-st.is-active, .s-visa-look .s-agency-st.is-old { color: var(--muted); }
 /* Simple mode: offer letters and saved emails (offer-check.js). Shares the .s-paid and .s-visa styles. */
 .s-offer-card .s-visa-out { margin-top: 0; }
 .s-offer-card .s-visa-out h4 { margin: 0 0 4px; font-size: 18px; }

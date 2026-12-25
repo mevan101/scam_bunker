@@ -114,6 +114,7 @@ public/forensics.js   image container parsers (JPEG/PNG/WebP/HEIC), EXIF/XMP/IPT
 public/scam.js        rule engine: scam patterns, link analysis, entity extraction, coordination signals
 public/app.js         case orchestration, local reasoning, Investigator report
 public/simple.js      Simple mode: mode switch, smart input + intake adapters, plain-language answer, module contracts
+public/agency-check.js  Simple mode: is this agency on the government list? (list: shared/agency-list.js, refresh: scripts/fetch-agencies.js, plan for ratings: docs/AGENCIES.md)
 public/visa-check.js  Simple mode: guided check for visa, job-abroad and admission offers (facts: shared/visa-core.js, research: docs/VISA_JOB_ADMISSION.md)
 public/offer-check.js Simple mode: reads offer letters and saved emails, checks them (shared/doc-read.js, eml-read.js, offer-core.js; docs/OFFER_LETTERS.md)
 public/provenance.js  original-source trace: perceptual hashing, copy comparison, provenance verdict, Provenance tab
