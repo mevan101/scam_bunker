@@ -40,6 +40,10 @@ Small signs, such as "Dear Sir", are shown as notes and do not change the answer
 
 Two buttons use the network, and each says what it sends: the signing key (a domain name, to Google's public DNS) and the website's age (a domain name, to rdap.org, or through the local app when it is running).
 
+- **Who sent the email.** One answer, joined from: more than one From line, a sender domain that looks like one named in the letter, what the receiving mail service wrote, the signature, and (after a button press) the domain's published rule about forged email (DMARC) and whether it can receive email. A missing signature is a doubt and not a forgery, because copying or forwarding removes it. "Confirmed" means only that the email came through that domain.
+- **A PDF's digital signature.** Whether the signed part was changed, the name in the certificate, and whether something was added later. Compared with an independent program (`pdfsig`) on 6 files we signed: the same answer each time. On 5 public signed files, 2 got the same answer, 1 we could check and it could not, and 2 it called changed while we said "cannot check here". We do not check that the certificate's issuer is trusted, and the page says so. Older kinds (SHA-1) are shown as "cannot check here".
+- **Watermarks in PDFs.** The text is shown with a note that a watermark proves nothing. Only words such as SAMPLE, SPECIMEN or DRAFT count as a point to check. On 525 public test PDFs it reported one, and that was a real watermark. A watermark that is only a picture is not read.
+
 ## How well the wording checks work
 
 Every set is 20 invented fake letters and 20 invented genuine ones, written after the checks were frozen.
@@ -58,4 +62,4 @@ On the third set the letter checks and the message rules together gave a clear w
 
 - Looking the organisation up in official registers automatically. The visa check links to them.
 - Comparing a logo or letterhead with the real one.
-- Checking who signed a digitally signed PDF. We say that a signature is there, and to open it in Adobe Reader.
+- Checking that a PDF signer's certificate comes from a trusted issuer. We name the issuer and say that Adobe Reader can check it.

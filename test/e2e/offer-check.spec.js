@@ -1,10 +1,11 @@
 // Offer letters and saved emails: from the home button to the card in the result. Files are invented (test/fixtures/letters).
 const { test, expect, openApp } = require('./fixtures');
 const path = require('path'), fs = require('fs'), dir = path.join(__dirname, '../fixtures/letters'), key = JSON.parse(fs.readFileSync(path.join(dir, 'job-email.key.json'), 'utf8'));
-let asked;
+let asked, zone;
+const eml = (...swap) => { let s = fs.readFileSync(path.join(dir, 'job-email.eml')).toString('latin1'); for (const [a, b] of swap) s = s.split(a).join(b); return { name: 'offer.eml', mimeType: 'message/rfc822', buffer: Buffer.from(s, 'latin1') }; };
 test.beforeEach(async ({ page }) => {
-  asked = [];
-  await page.route('https://dns.google/**', r => { asked.push(r.request().url()); return r.fulfill({ json: { Status: 0, Answer: [{ type: 16, data: key.txt }] } }); });
+  asked = []; zone = { TXT: { [key.name]: key.txt }, MX: { 'gmail.com': '10 mx.example.' } };
+  await page.route('https://dns.google/**', r => { const u = new URL(r.request().url()), type = u.searchParams.get('type'), hit = (zone[type] || {})[u.searchParams.get('name')]; asked.push(`${type} ${u.searchParams.get('name')}`); return r.fulfill({ json: hit ? { Status: 0, Answer: [{ type: { TXT: 16, MX: 15, A: 1 }[type], data: hit }] } : { Status: 3 } }); });
   await openApp(page, { mode: 'simple' });
 });
 const choose = async (page, f) => { await page.click('[data-offer-open="home"]'); await page.setInputFiles('[data-offer-file]', typeof f === 'string' ? path.join(dir, f) : f); };
@@ -31,7 +32,24 @@ test('the signature is looked up only after the button, and only the domain is s
   await choose(page, 'job-email.eml'); await expect(card(page)).toBeVisible(); expect(asked).toEqual([]);
   await page.click('[data-offer-sig]');
   await expect(page.locator('[data-offer-sig-out]')).toContainText('really came from a gmail.com account'); await expect(page.locator('[data-offer-sig]')).toBeFocused();
-  expect(asked).toEqual(['https://dns.google/resolve?type=TXT&name=s1._domainkey.gmail.com']);
+  expect(asked.sort()).toEqual(['MX gmail.com', 'TXT _dmarc.gmail.com', 'TXT s1._domainkey.gmail.com']);
+  await expect(card(page)).toContainText('free gmail.com account, which anyone can open');
+});
+test('a look-alike sender is caught before any lookup', async ({ page }) => {
+  await choose(page, eml(['northgate.hr@gmail.com', 'hr@northgate-marlne.example']));
+  await expect(card(page)).toContainText('looks almost the same as northgate-marine.example'); await expect(card(page)).toContainText('reason to doubt the sender'); await expect(page.locator('#s-result .s-reasons')).toContainText('Look at each letter'); expect(asked).toEqual([]);
+});
+test('a changed email from a strict domain that cannot receive mail', async ({ page }) => {
+  zone.TXT['_dmarc.northgate-marine.example'] = 'v=DMARC1; p=reject'; await choose(page, eml(['northgate.hr@gmail.com', 'hr@northgate-marine.example']));
+  await expect(card(page)).toContainText('cannot confirm the sender yet'); await page.click('[data-offer-sig]');
+  await expect(card(page)).toContainText('not set up to receive email'); await expect(card(page)).toContainText('tells mail services to stop email'); await expect(page.locator('#s-result .s-reasons')).toContainText('not set up to receive email');
+});
+test('a failed lookup says so and accuses nobody', async ({ page }) => {
+  await page.route('https://dns.google/**', r => r.abort()); await choose(page, 'job-email.eml'); await page.click('[data-offer-sig]');
+  await expect(page.locator('[data-offer-sig-out]')).toContainText('The lookup did not work'); await expect(card(page)).toContainText('cannot confirm the sender yet');
+});
+for (const [f, says] of [['signed.pdf', ['in the name of Example Registrar, Example University, issued by Example Test CA', 'has not been changed']], ['signed-self.pdf', ['made the certificate themselves']], ['signed-changed.pdf', ['changed after it was signed', 'Stop.']], ['watermark.pdf', ['SPECIMEN', 'Anyone can copy one', 'across the page']]]) test(`signature and watermark: ${f}`, async ({ page }) => {
+  await choose(page, f); for (const t of says) await expect(page.locator('#s-result')).toContainText(t);
 });
 test('a genuine Word letter is not called a scam, and not called genuine either', async ({ page }) => {
   await choose(page, 'genuine-study.docx');
