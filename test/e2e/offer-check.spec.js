@@ -17,7 +17,15 @@ test('an email with a letter: the fee, the free address and the money line are s
   await expect(card(page).locator('.s-offer-money')).toContainText('visa processing fee of £900');
   await expect(page.locator('#s-result .s-reasons')).toContainText('may be asking you to pay');
   await expect(page.locator('#s-result')).not.toContainText('AB1234567');
-  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('AB1234567');
+  const saved = await page.evaluate(() => JSON.stringify(localStorage)); for (const w of ['AB1234567', 'rahim', 'Rahim']) expect(saved).not.toContain(w); // the To line, the greeting and the passport number
+});
+test('a pasted letter: personal details are made up before anything is saved, and a missed one can be removed', async ({ page }) => {
+  await page.fill('#s-text', 'Offer of employment\n\nCandidate name: Selina Placeholder\nPassport No: EH0123456\nAddress: House 9, Nowhere Road, Sylhet\n\nDear Selina,\n\nWe are pleased to offer you the position of nurse with a monthly salary of 900 euro. Our driver Zubair Leftover will meet you.\n\nYours sincerely,\nHR'); await page.click('#s-go');
+  await expect(card(page)).toContainText('replaced with made-up ones'); const r = page.locator('#s-result'); await expect(r).toContainText('John Doe'); await expect(r).toContainText('123 Sample Road');
+  const saved = () => page.evaluate(() => JSON.stringify(localStorage)); for (const w of ['Selina', 'Placeholder', 'EH0123456', 'Nowhere Road']) { await expect(r).not.toContainText(w); expect(await saved()).not.toContain(w); }
+  await expect.poll(saved).toContain('Zubair'); await page.fill('#s-offer-hide-i', 'zubair leftover'); await page.keyboard.press('Enter');
+  await expect(page.locator('[data-offer-hide] [role="status"]')).toHaveText('Removed.'); await expect(page.locator('#s-offer-hide-i')).toBeFocused();
+  await expect(r).not.toContainText('Zubair'); expect(await saved()).not.toContain('Zubair'); await page.waitForTimeout(1500); expect(await saved()).not.toContain('Zubair');
 });
 test('the signature is looked up only after the button, and only the domain is sent', async ({ page }) => {
   await choose(page, 'job-email.eml'); await expect(card(page)).toBeVisible(); expect(asked).toEqual([]);

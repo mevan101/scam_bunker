@@ -986,5 +986,10 @@
   "offer.sig.sureVisa": "This letter promises that you will get the visa. Only the government of that country decides.",
   "offer.sig.noTest": "This letter says no interview, experience or language test is needed. Some real offers say this too.",
   "offer.out.partly.title": "We could not read all of this letter",
-  "offer.out.partly.text": "So we cannot say whether anything is wrong with it. Take a clear screenshot of each page and check that instead."
+  "offer.out.partly.text": "So we cannot say whether anything is wrong with it. Take a clear screenshot of each page and check that instead.",
+  "offer.ui.hid": "Personal details replaced with made-up ones such as John Doe: {n}. We can miss some, so check before you share.",
+  "offer.ui.more": "Did we miss a personal detail? Type it to remove it from this result and from your saved copy",
+  "offer.ui.moreDo": "Remove",
+  "offer.ui.moreDone": "Removed.",
+  "offer.ui.moreNone": "We did not find that in this result."
 }

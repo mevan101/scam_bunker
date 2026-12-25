@@ -2,7 +2,7 @@
 // Fixtures are invented (test/fixtures/letters). The signing key was made for these tests.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), file = n => new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures/letters', n)));
-globalThis.window = globalThis; for (const f of ['scam.js', 'intake-contact.js', 'shared/doc-read.js', 'shared/eml-read.js', 'shared/offer-core.js']) vm.runInThisContext(read('public/' + f), { filename: f });
+globalThis.window = globalThis; for (const f of ['scam.js', 'intake-contact.js', 'shared/doc-read.js', 'shared/eml-read.js', 'shared/pii.js', 'shared/offer-core.js']) vm.runInThisContext(read('public/' + f), { filename: f });
 const D = globalThis.ScamBunkerDoc, E = globalThis.ScamBunkerEml, O = globalThis.ScamBunkerOffer, bytes = s => new Uint8Array(Buffer.from(s, 'latin1'));
 const tests = [], test = (n, f) => tests.push([n, f]), ids = a => a.signals.map(s => s.id);
 
@@ -68,6 +68,14 @@ test('passport, ID and birth date are hidden; pay and phone numbers are not', ()
   const t = O.maskIds('Passport No: AB1234567, NID 1234567890123, date of birth: 01/02/1999, salary 12,000, phone 01700000000');
   assert.ok(!/AB1234567|1234567890123|1999/.test(t)); assert.match(t, /12,000, phone 01700000000/);
 });
+const P = globalThis.ScamBunkerPii;
+test('the reader’s details are replaced, the sender’s stay', () => {
+  for (const x of require('./fixtures/personal-details.js').letters) { const t = P.standIn(x.text).text; assert.deepStrictEqual([x.hide.filter(w => t.includes(w)), x.keep.filter(w => !t.includes(w))], [[], []]); assert.strictEqual(P.standIn(t).text, t, 'a second pass changes nothing'); }
+});
+test('replacing details does not change what the checks find', () => { const L = require('./fixtures/offer-letters.js'); for (const t of [...L.fake, ...L.genuine]) assert.strictEqual(O.analyze({ text: P.standIn(t).text }).outcome, O.analyze({ text: t }).outcome); });
+test('the To line of an email names the reader for certain', () => { const r = P.standIn('Your file, Rahim, is ready. Write to rahim.x@mail.example', { to: [{ name: 'Rahim Example', address: 'rahim.x@mail.example' }] }); assert.ok(!/rahim/i.test(r.text), r.text); });
+test('a detail typed by hand is removed everywhere, but not the case id', () => assert.deepStrictEqual(P.hide({ id: 'Zed1', text: 'zed  one', list: [{ q: 'ZED ONE' }] }, 'Zed one'), { id: 'Zed1', text: '•••', list: [{ q: '•••' }] }));
+test('hiding details in long repeated text is quick', () => { for (const u of ['Name: ', 'Dear Aa Bb ', 'To\nAa Bb\n', 'passport ', 'Aa ', 'নাম ', 'P<', '1 ', 'Mr Aa S/O ', 'Address: a\nName: Aa Bb\n', 'Dear Aa Bb,\n']) { const t = u.repeat(20000 / u.length), t0 = Date.now(); P.standIn(t); assert.ok(Date.now() - t0 < 1500, `${u} ${Date.now() - t0}`); } });
 test('practice letters: no genuine one is told to stop, and the money in fake ones is shown', () => {
   const L = require('./fixtures/offer-letters.js'), stop = l => l.filter(t => O.analyze({ text: t }).outcome === 'stop');
   assert.deepStrictEqual(stop(L.genuine), []); assert.ok(stop(L.fake).length >= 15, `${stop(L.fake).length}`);
