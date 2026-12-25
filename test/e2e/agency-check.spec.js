@@ -30,3 +30,8 @@ test('a matching name is not called proof, and does not change the answer; Bangl
 test('if the list does not load, the dialog says so', async ({ page }) => {
   await page.unroute('**/shared/agency-list.js'); await page.route('**/shared/agency-list.js', r => r.abort()); await page.click('[data-agency-open="home"]'); await look(page, '9001'); await expect(page.locator('[data-agency-out]')).toContainText('did not load');
 });
+test('the going-abroad page: linked from home, both languages, fits a phone, opens the agency check', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 }); await page.click('.s-learn'); await expect(page.locator('h1')).toContainText('Learn the tricks first'); await expect(page.locator('h3')).toHaveCount(6);
+  await page.click('[data-lang-set="bn"]'); await expect(page.locator('h1')).toContainText('ফাঁদগুলো চিনুন'); expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  await page.locator('a[href="./#agency"]').click(); await expect(page.locator('dialog.s-agency')).toBeVisible(); await expect(page.locator('#s-agency-h')).toHaveText('এজেন্সি যাচাই করুন');
+});

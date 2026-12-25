@@ -36,7 +36,7 @@ t('placeholders, HTML tags and links match between languages', () => {
 t('locale HTML is limited to safe inline tags and https or local links', () => {
   for (const [k, v] of Object.entries(en)) {
     for (const m of v.matchAll(/<\/?([a-z]+)/gi)) assert.ok(['a', 'b', 'em', 'span'].includes(m[1].toLowerCase()), `${k}: <${m[1]}>`);
-    for (const h of hrefs(v).split(' ').filter(Boolean)) assert.ok(/^(https:\/\/|#|\.\/|guide\.html)/.test(h), `${k}: ${h}`);
+    for (const h of hrefs(v).split(' ').filter(Boolean)) assert.ok(/^(https:\/\/|#|\.\/|guide\.html|tel:\+?\d+$)/.test(h), `${k}: ${h}`);
     assert.ok(!/\bon\w+=|javascript:/i.test(v), k);
   }
 });
@@ -47,14 +47,14 @@ t('Bangla text is actually Bangla, and keeps the terms people use', () => {
   assert.match(bn['plain.otp'], /OTP/);
 });
 t('every data-i18n key used in the pages exists in en.json', () => {
-  for (const f of ['index.html', 'guide.html']) {
+  for (const f of ['index.html', 'guide.html', 'going-abroad.html']) {
     const html = read(f);
     for (const m of html.matchAll(/data-i18n(?:-html)?="([^"]+)"/g)) assert.ok(m[1] in en, `${f}: ${m[1]}`);
     for (const m of html.matchAll(/data-i18n-attr="([^"]+)"/g)) m[1].split(';').forEach(p => assert.ok(p.split(':')[1] in en, `${f}: ${p}`));
   }
 });
-t('guide.html English text matches en.json, so the page reads the same without JavaScript', () => {
-  const html = read('guide.html');
+for (const page of ['guide.html', 'going-abroad.html']) t(`${page} English text matches en.json, so the page reads the same without JavaScript`, () => {
+  const html = read(page);
   for (const m of html.matchAll(/<(\w+)[^>]*data-i18n-html="([^"]+)"[^>]*>(.*?)<\/\1>/g)) assert.strictEqual(m[3], en[m[2]], m[2]);
 });
 t('every t() key used by simple.js, shared/plain-words.js and tour.js exists in en.json', () => {

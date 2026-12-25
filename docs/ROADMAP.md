@@ -51,6 +51,7 @@ Reads PDF, Word and saved emails on the device, checks the email's signature, an
 ### 0c. Agencies (December 2026)
 
 - **Done:** look up a recruiting agency in a dated copy of the government list, and compare the licence number in a message with the name it belongs to.
+- **Done:** an awareness page for people going abroad (`going-abroad.html`).
 - **Next:** ratings from verified customers. Design, law and open decisions: [AGENCIES.md](AGENCIES.md). It needs a server, a moderator and a lawyer's review before anyone can post.
 
 ### 1. Catch more Bangla scams
