@@ -18,7 +18,7 @@
     studyText: 'We found no government licence just for education agents in Bangladesh. An association’s membership shows only that a firm joined. Write to the university, using the address on its own website, and ask if this agent represents it.', studyLink: 'Look up a member of the education agents’ association (FACD-CAB)', studyPay: 'Pay tuition straight to the university, never to an agent’s own account.',
     visaText: 'No one can sell or guarantee a visa. Some countries keep an official list of people allowed to give paid immigration advice. If the adviser is not on it, do not pay.', visaGb: 'United Kingdom: find an immigration adviser', visaCa: 'Canada: licensed consultants', visaAu: 'Australia: registered migration agents',
     helpH: 'Already cheated by a recruiting agency?', help: 'You can complain to BMET through your account on the government’s overseas employment site. Keep every receipt, chat and paper. The free helpline is {phone}.', helpLink: 'Overseas employment site',
-    cardH: 'The licence number in this message', sMissing: '{no} is not on the government list of recruiting agencies we copied on {date}.', sOther: '{no} belongs to {name} on the government list. This message uses another name, {said}. Ask why.', sInactive: '{no} ({name}) was not active on the government list on {date}.', sSame: '{no} is {name} on the government list. Anyone can copy a licence number, so check that this message really comes from them.', sListed: '{no} belongs to {name} on the government list. Check that this is the agency you are dealing with.', more: 'Check this agency',
+    cardH: 'The licence number in this message', sMissing: '{no} is not on the government list of recruiting agencies we copied on {date}.', sOther: '{no} belongs to {name} on the government list. This message uses another name, {said}. Ask why.', sInactive: '{no} ({name}) was not active on the government list on {date}.', sSame: '{no} is {name} on the government list. Anyone can copy a licence number, so check that this message really comes from them.', sListed: '{no} belongs to {name} on the government list. Check that this is the agency you are dealing with.', more: 'Check this agency', learn: 'How visa and job scams work',
   };
   const LINK = { oep: 'https://www.oep.gov.bd/agencies', travel: 'https://www.regtravelagency.gov.bd/', study: 'https://www.facdcab.org/verify', gb: 'https://www.gov.uk/find-an-immigration-adviser', ca: 'https://college-ic.ca/protecting-the-public/find-an-immigration-consultant', au: 'https://portal.mara.gov.au/search-the-register-of-migration-agents/', news: 'https://www.newagebd.net/post/law-order/324817/recruiting-agency-sealed-over-alleged-migration-fraud', help: 'https://employee.oep.gov.bd/' };
   const PHONE = '16135', KINDS = ['job', 'travel', 'study', 'visa'], MAX = 8;
@@ -77,7 +77,7 @@
   }
   document.addEventListener('click', e => { const b = e.target.closest('[data-agency-open]'); if (b) open(b, b.dataset.agencyOpen === 'home' ? '' : b.dataset.agencyOpen); });
   const home = document.querySelector('#simple .s-visa-home') || document.querySelector('#simple .s-paid-home') || document.querySelector('#simple .s-privacy');
-  if (home) home.insertAdjacentHTML('afterend', `<p class="s-paid-home s-agency-home"><button type="button" class="ghost s-btn" data-agency-open="home" aria-haspopup="dialog">${esc(L('button'))}</button></p>`);
+  if (home) home.insertAdjacentHTML('afterend', `<p class="s-paid-home s-agency-home"><button type="button" class="ghost s-btn" data-agency-open="home" aria-haspopup="dialog">${esc(L('button'))}</button></p><p class="s-paid-home"><a class="s-learn" href="going-abroad.html">${esc(L('learn'))}</a></p>`);
 
   // ---------- A licence number in a checked message ----------
   const found = new WeakMap(), result = document.getElementById('s-result'), HAS = /(?:R\.?\s?L|আর\.?\s?এল|[Ll]icen[cs]e|লাইসেন্স)[^\n]{0,14}[\d০-৯]{3}/;
@@ -96,7 +96,9 @@
   }
   document.addEventListener('sb:case', e => read(e.detail, true)); document.addEventListener('sb:case-open', e => read(e.detail, false));
   if (result) new MutationObserver(place).observe(result, { childList: true });
-  const relang = () => { const h = document.querySelector('[data-agency-open="home"]'); if (h) h.textContent = L('button'); if (dlg && dlg.open) dlg.innerHTML = body(); const o = result && result.querySelector('[data-agency-card]'); if (o) { o.remove(); place(); } };
+  const relang = () => { const h = document.querySelector('[data-agency-open="home"]'); if (h) h.textContent = L('button'); const g = document.querySelector('.s-learn'); if (g) g.textContent = L('learn'); if (dlg && dlg.open) dlg.innerHTML = body(); const o = result && result.querySelector('[data-agency-card]'); if (o) { o.remove(); place(); } };
   document.addEventListener('sb:lang', relang); document.addEventListener('sb:lang-ready', relang);
+  const linked = () => { if (location.hash === '#agency') { history.replaceState(null, '', location.pathname + location.search); open(document.querySelector('[data-agency-open="home"]')); } }; // from going-abroad.html
+  addEventListener('hashchange', linked); if (document.readyState === 'complete') linked(); else addEventListener('load', linked);
   window.ScamBunkerAgencyCheck = { open, STR, LINK };
 })();

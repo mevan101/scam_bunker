@@ -1,7 +1,7 @@
 // Content policy: every inline script is listed by its hash (when you change one, copy the new hash from the failure into the
 // <meta> tag), there are no inline handlers, and scripts are deferred so the page shows before they arrive.
 const fs = require('fs'), path = require('path'), crypto = require('crypto'), assert = require('assert');
-for (const page of ['index.html', 'guide.html']) {
+for (const page of ['index.html', 'guide.html', 'going-abroad.html']) {
   const src = fs.readFileSync(path.join(__dirname, '../public', page), 'utf8');
   const csp = /<meta http-equiv="Content-Security-Policy" content="([^"]+)">/.exec(src)?.[1];
   assert(csp, `${page}: has a content policy`);
