@@ -2,7 +2,7 @@
 // Fixtures are invented (test/fixtures/letters). The signing key was made for these tests.
 const fs = require('fs'), path = require('path'), vm = require('vm'), assert = require('assert');
 const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), file = n => new Uint8Array(fs.readFileSync(path.join(__dirname, 'fixtures/letters', n)));
-globalThis.window = globalThis; for (const f of ['scam.js', 'intake-contact.js', 'shared/doc-read.js', 'shared/eml-read.js', 'shared/pii.js', 'shared/offer-core.js']) vm.runInThisContext(read('public/' + f), { filename: f });
+globalThis.window = globalThis; for (const f of ['scam.js', 'intake-contact.js', 'shared/doc-read.js', 'shared/eml-read.js', 'shared/pii.js', 'shared/pdf-sign.js', 'shared/sender-core.js', 'shared/offer-core.js']) vm.runInThisContext(read('public/' + f), { filename: f });
 const D = globalThis.ScamBunkerDoc, E = globalThis.ScamBunkerEml, O = globalThis.ScamBunkerOffer, bytes = s => new Uint8Array(Buffer.from(s, 'latin1'));
 const tests = [], test = (n, f) => tests.push([n, f]), ids = a => a.signals.map(s => s.id);
 
@@ -67,6 +67,32 @@ test('dates that can be read two ways are shown, not compared', () => { const a 
 test('passport, ID and birth date are hidden; pay and phone numbers are not', () => {
   const t = O.maskIds('Passport No: AB1234567, NID 1234567890123, date of birth: 01/02/1999, salary 12,000, phone 01700000000');
   assert.ok(!/AB1234567|1234567890123|1999/.test(t)); assert.match(t, /12,000, phone 01700000000/);
+});
+const G = globalThis.ScamBunkerPdfSign, W = globalThis.ScamBunkerSender;
+test('a PDF signature: valid, by the signer’s own certificate, changed, added to later, signed twice', async () => { // signed by an independent program (pyHanko) with made-up certificates
+  const [ok] = await G.verify(file('signed.pdf')), [self] = await G.verify(file('signed-self.pdf')), [bad] = await G.verify(file('signed-changed.pdf')), [add] = await G.verify(file('signed-then-added.pdf')), two = await G.verify(file('signed-twice.pdf'));
+  assert.deepStrictEqual([ok.state, ok.signer, ok.org, ok.issuer, ok.self, ok.whole], ['valid', 'Example Registrar', 'Example University', 'Example Test CA', false, true]);
+  assert.deepStrictEqual([self.state, self.self], ['valid', true]); assert.strictEqual(bad.state, 'changed'); assert.deepStrictEqual([add.state, add.whole], ['valid', false]);
+  assert.deepStrictEqual(two.map(x => [x.state, x.whole]), [['valid', false], ['valid', true]]); assert.deepStrictEqual(await G.verify(file('fake-job.pdf')), []);
+});
+test('any changed byte in the signed part or the signature is never valid, and a wider gap is refused', async () => {
+  const good = file('signed.pdf'), s = Buffer.from(good).toString('latin1'), r = /ByteRange\s*\[\s*(\d+) (\d+) (\d+) (\d+)/.exec(s).slice(1).map(Number), hexEnd = s.indexOf('0000000000', r[1]);
+  for (let i = 1; i < 40; i++) { const u = good.slice(), at = i % 2 ? (i * 7919) % r[1] : r[1] + 1 + (i * 104729) % (hexEnd - r[1] - 2); u[at] = u[at] === 0x31 ? 0x32 : 0x31; if (u[at] === good[at]) continue; const v = await G.verify(u); assert.ok(!v.some(x => x.state === 'valid' && at < r[1]), `byte ${at}`); }
+  const wide = s.replace(/(ByteRange\s*\[\s*\d+ )(\d+)/, (m, a, n) => a + String(n - 9).padStart(n.length, '0')); assert.notStrictEqual((await G.verify(bytes(wide)))[0].state, 'valid');
+});
+test('a watermark is read, a normal letter has none', async () => { assert.deepStrictEqual((await D.read(file('watermark.pdf'))).watermarks, ['SPECIMEN']); assert.deepStrictEqual((await D.read(file('fake-job.pdf'))).watermarks, []); });
+test('look-alike domains are found, different organisations are not', () => {
+  for (const [a, b, r] of [['northgate-marlne.example', 'northgate-marine.example', 'letters'], ['exarnple-uni.edu', 'example-uni.edu', 'letters'], ['bk\u0430sh.com', 'bkash.com', 'letters'], ['northgate-marine.test', 'northgate-marine.example', 'ending'], ['northgate-marine-hr.example', 'northgate-marine.example', 'added'],
+    ['northgate-marines.example', 'northgate-marine.example', 'close'], ['mail.northgate-marine.example', 'northgate-marine.example', ''], ['oxford.edu', 'stanford.edu', ''], ['manchester.ac.uk', 'winchester.ac.uk', ''], ['branch1.example', 'branch2.example', ''], ['gmail.com', 'northgate-marine.example', '']]) assert.strictEqual(W.lookalike(a, b), r, a + ' ' + b);
+});
+test('who sent it: one answer from all the evidence', () => {
+  const j = x => { const r = W.judge({ domain: 'uni.example', dkim: 'none', ...x }); return [r.state, ...r.why]; };
+  assert.deepStrictEqual(j({ dkim: 'pass' }), ['confirmed']); assert.deepStrictEqual(j({ dkim: 'pass', free: true }), ['free']); assert.deepStrictEqual(j({ dkim: 'error' }), ['unknown']);
+  assert.deepStrictEqual(j({ dkim: 'pass', froms: 2 }), ['forged', 'twoFrom']); assert.deepStrictEqual(j({ dmarc: 'fail' }), ['forged', 'serviceFail']);
+  assert.deepStrictEqual(j({ dkim: 'pass', dmarc: 'fail', policy: 'reject', mail: true }), ['confirmed']); // forwarding breaks the service's check, not the signature
+  assert.deepStrictEqual(j({ policy: 'reject', mail: true }), ['doubt', 'strict']); assert.deepStrictEqual(j({ policy: '', mail: true }), ['unknown', 'open']); assert.deepStrictEqual(j({ policy: 'none', mail: false }), ['doubt', 'noMail']);
+  assert.strictEqual(j({ dkim: 'pass', real: ['un1.example', 'university-example.test', 'other.example'] })[0], 'confirmed');
+  assert.strictEqual(W.policy('v=DMARC1; pct=100; p=Reject; rua=mailto:x@y.example'), 'reject'); assert.strictEqual(W.policy('v=spf1 -all'), '');
 });
 const P = globalThis.ScamBunkerPii;
 test('the reader’s details are replaced, the sender’s stay', () => {

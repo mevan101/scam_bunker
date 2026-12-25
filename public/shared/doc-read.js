@@ -200,7 +200,8 @@
       if (o.raw && nm(v.Type) === 'XRef') trailers.push(v);
     }
     const encrypted = trailers.some(t => t.Encrypt);
-    const out = { kind: 'pdf', text: '', pages: 0, links: [], images: [], meta: {}, encrypted, saves: 0, signed: false, runs: false, unreadable: 0 };
+    const out = { kind: 'pdf', text: '', pages: 0, links: [], images: [], meta: {}, encrypted, saves: 0, signed: false, runs: false, unreadable: 0, watermarks: [] };
+    const wm = []; let inMark = 0;
     const linear = /\/Linearized\b/.test(s.slice(head, head + 2048));
     out.saves = Math.max(1, (s.match(/startxref/g) || []).length - (linear ? 1 : 0));
     if (encrypted) {
@@ -273,6 +274,8 @@
           st.seen++; if (u === null || /^[\0\ufffd\ue000-\uf8ff]/.test(u)) { st.lost++; u = ''; } t += u;
           adv += ((f.w.has(c) ? f.w.get(c) : f.dw) * f.k / 1000 * size + cs + (step === 1 && c === 32 ? ws : 0)) * hz;
         }
+        // A watermark: marked as one by the program that made the file, or large text on a slant.
+        const tall = Math.hypot(at[2], at[3]) * Math.abs(size); if (t.trim() && wm.length < 400 && (inMark || tall >= 24 && Math.abs(at[1]) > 0.2 * Math.abs(at[0]) && Math.abs(at[0]) > 0.2 * Math.abs(at[1]))) wm.push(t);
         tm = mul([1, 0, 0, 1, adv, 0], tm); const to = mul(tm, ctm);
         if (actual) { if (!actual.done) { actual.done = true; t = actual.t; } else { const l = items[items.length - 1]; if (l) l.x2 = Math.max(l.x2, to[4]); return; } }
         if (t) items.push({ t, x: at[4], y: at[5], x2: to[4], h: Math.max(1, Math.hypot(at[2], at[3]) * Math.abs(size)) });
@@ -294,8 +297,8 @@
           case 'T*': nl(0, -lead); break;
           case 'TL': lead = N(0); break; case 'Tc': cs = N(0); break; case 'Tw': ws = N(0); break; case 'Tz': hz = N(0) / 100 || 1; break;
           // The program that made the PDF can give the real text of a run of glyphs. For Bangla the glyph order is often wrong without it.
-          case 'BDC': case 'BMC': { let p = a[1]; if (p instanceof Name) p = get((get(res.Properties) || {})[p.n]); marks.push(actual); if (isDict(p) && get(p.ActualText) instanceof Str) actual = { t: textOf(get(p.ActualText)).replace(/\0/g, '') }; if (marks.length > 500) marks.shift(); break; }
-          case 'EMC': actual = marks.pop() || null; break;
+          case 'BDC': case 'BMC': { let p = a[1]; if (p instanceof Name) p = get((get(res.Properties) || {})[p.n]); marks.push(actual, inMark); if (isDict(p) && nm(get(p.Subtype)) === 'Watermark') inMark = 1; if (isDict(p) && get(p.ActualText) instanceof Str) actual = { t: textOf(get(p.ActualText)).replace(/\0/g, '') }; if (marks.length > 1000) marks.splice(0, 2); break; }
+          case 'EMC': inMark = marks.pop() || 0; actual = marks.pop() || null; break;
           case 'Tj': show(a[0]); break;
           case "'": nl(0, -lead); show(a[0]); break;
           case '"': ws = N(0); cs = N(1); nl(0, -lead); show(a[2]); break;
@@ -322,8 +325,9 @@
       try { await run(src, r, [1, 0, 0, 1, 0, 0], items, 0); } catch (e) { if (e.code === 'too-big') throw e; }
       const ann = get(n.Annots); if (Array.isArray(ann)) for (const x of ann.slice(0, 200)) {
         const an = get(x); if (!isDict(an)) continue; const act = get(an.A), uri = isDict(act) && textOf(get(act.URI)); if (uri && out.links.length < 50) out.links.push(uri.trim());
-        const ap = isDict(get(an.AP)) && streamOf(get(an.AP).N), rc = get(an.Rect); if (ap && nm(an.Subtype) === 'Widget' && Array.isArray(rc)) { try { await run(latin(await data(ap)), ap.v.Resources || r, [1, 0, 0, 1, +get(rc[0]) || 0, +get(rc[1]) || 0], items, 1); } catch (e) { if (e.code === 'too-big') throw e; } }
+        const ap = isDict(get(an.AP)) && streamOf(get(an.AP).N), rc = get(an.Rect); if (ap && ['Widget', 'Watermark'].includes(nm(an.Subtype)) && Array.isArray(rc)) { inMark = nm(an.Subtype) === 'Watermark' ? 1 : 0; try { await run(latin(await data(ap)), ap.v.Resources || r, [1, 0, 0, 1, +get(rc[0]) || 0, +get(rc[1]) || 0], items, 1); } catch (e) { if (e.code === 'too-big') throw e; } }
       }
+      inMark = 0; if (wm.length) { const w = wm.splice(0).join('').replace(/\s+/g, ' ').trim().slice(0, 120); if (w && !out.watermarks.includes(w) && out.watermarks.length < 5) out.watermarks.push(w); }
       texts.push(layout(items)); if (texts.join('').length > MAX.text) break;
     }
     out.links = [...new Set(out.links)];

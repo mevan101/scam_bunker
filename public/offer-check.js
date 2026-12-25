@@ -5,7 +5,7 @@
 // age of the organisation's website.
 (function () {
   'use strict';
-  const P = window.ScamBunkerPii, O = window.ScamBunkerOffer, D = window.ScamBunkerDoc, E = window.ScamBunkerEml, SB = window.ScamBunker;
+  const P = window.ScamBunkerPii, G = window.ScamBunkerPdfSign, W = window.ScamBunkerSender, O = window.ScamBunkerOffer, D = window.ScamBunkerDoc, E = window.ScamBunkerEml, SB = window.ScamBunker;
   if (!O || !D || !E || !SB) return;
   const esc = SB.esc, $ = s => document.querySelector(s);
   const STR = {
@@ -16,12 +16,14 @@
     gmail: 'Gmail, on a computer: open the email, press ⋮ next to Reply, then “Download message”.', outlook: 'Outlook on the web: open the email, press ⋯, then “Download” or “Save as”.', apple: 'Apple Mail: File, “Save As…”, then “Raw Message Source”.',
     phone: 'On a phone: save the attached letter and choose it here, or take a screenshot of the email with the sender’s full address showing.',
     cardLetter: 'Offer letter check', cardEmail: 'About this email', cardFile: 'About this file',
-    fDate: 'Date on the letter', fSender: 'Email sent from', fEmails: 'Email addresses in it', fSites: 'Websites in it', fTool: 'File made with', fAuthor: 'Author in the file', fMade: 'File made on', fChanged: 'File changed on', fSigned: 'Digital signature', signedYes: 'The file has one. Open it in Adobe Reader to see who signed it.', none: 'None found',
+    fDate: 'Date on the letter', fSender: 'Email sent from', fEmails: 'Email addresses in it', fSites: 'Websites in it', fTool: 'File made with', fAuthor: 'Author in the file', fMade: 'File made on', fChanged: 'File changed on', fSigned: 'Digital signature', signedYes: 'The file has one of a kind we cannot check here. Open it in Adobe Reader to see who signed it.', psValid: 'Signed with a certificate in the name of {name}, issued by {issuer}. The signed part has not been changed.', psSelf: 'Signed, but the signer made the certificate themselves, with the name {name}. Anyone can do that, so the name proves nothing.', psIssuer: 'We cannot check here if {issuer} is a trusted company. Adobe Reader can.', psLater: 'Something was added to the file after it was signed, so what you see may not be what was signed.', psChanged: 'The file was changed after it was signed, or the signature is not real. The signature is in the name of {name}.', noName: 'no name', fMark: 'Watermark text', markNote: 'A watermark, logo or stamp proves nothing. Anyone can copy one.', markSample: 'The letter has “{word}” across the page. A final letter would not normally have that.', fReply: 'Replies go to', fRoute: 'Handed over by', none: 'None found',
     confirm: 'Confirm it with the organisation', step1: 'Find their official website yourself. Do not use a link, phone number or email address from the letter.', step2: 'Ask them if the offer is real. You can send this message:', step3: 'Do not pay, and do not send your passport, until they reply.',
     msg: 'Hello. I received a letter in your organisation’s name, dated {date}, offering me {what}. Could you please confirm whether you sent it? I can send you a copy. Thank you.', msgJob: 'a job', msgStudy: 'a place to study', msgPlain: 'Hello. I received a letter in your organisation’s name, offering me {what}. Could you please confirm whether you sent it? I can send you a copy. Thank you.',
     copy: 'Copy the message', copied: 'Copied', act: 'Ask the organisation if the offer is real, using contact details you find yourself, not the ones in the letter.',
     money: 'Money in this letter', moneyQ: 'We cannot always tell a fee from a benefit, so read these yourself. If any of them asks you to pay someone, stop and confirm it first.', moneyNone: 'We found no sentence about a fee. If anyone asks you to pay by phone or message, treat that as a warning sign.',
-    sig: 'Check the email’s signature', sigNote: 'This asks Google’s public DNS for the signing key of {domain}. Only that name is sent.', sigNone: 'This email has no signature to check, or it was lost when the email was saved.',
+    sndH: 'Who sent this email', sndConfirmed: 'Confirmed: it came through {domain}', sndFree: 'It came from a free {domain} account, which anyone can open', sndForged: 'The sender address looks forged', sndDoubt: 'There is a reason to doubt the sender', sndUnknown: 'We cannot confirm the sender yet',
+    byTwoFrom: 'The email has more than one “From” line. That is a trick to show you one address and hide another.', byAlikeLetters: 'It was sent from {domain}, which looks almost the same as {real}, the website in the letter. Look at each letter.', byAlikeEnding: 'It was sent from {domain}, but the letter names {real}. Same name, different ending. They can belong to different people.', byAlikeAdded: 'It was sent from {domain}, but the letter names {real}. Anyone can register a name with an extra word in it.', byNoMail: '{domain} is not set up to receive email, so a real organisation would not normally write from it.', byServiceFail: 'The mail service that received this email wrote that it failed the check for forged senders.', byStrict: '{domain} tells mail services to stop email that is not proven to be theirs, and we found no valid signature from them here. Copying or forwarding an email can also remove it.', byOpen: '{domain} has not published a rule against forged email, so other people can put this address on their email.',
+    sig: 'Check who really sent it', sigNote: 'This asks Google’s public DNS for the signing key and email rules of {domain}. Only that name is sent.', sigNone: 'This email has no signature to check, or it was lost when the email was saved.',
     sigPass: 'The signature is valid: this email really came through {domain}, and it was not changed. That does not prove the offer is real. An account can be hacked, and anyone can buy a website name.', sigFree: 'The signature is valid: this email really came from a {domain} account. Anyone can open one, so it says nothing about the organisation.',
     sigOther: 'The email is signed by {domain}, not by the address it says it is from. Mailing services do this too, so it settles nothing.', sigFail: 'The signature does not match. The email may have been changed or faked, but saving or forwarding an email can also break it.', sigNokey: 'The signing key is no longer published, so the signature cannot be checked. That is normal for older emails.', sigUnsupported: 'This kind of signature cannot be checked here.', sigError: 'The lookup did not work. Check your internet connection and try again.',
     age: 'Check how old {domain} is', ageNote: 'This sends only the website name to a public registration lookup.', ageOut: '{domain} was registered on {date}.', ageNew: '{domain} was registered on {date}, less than six months ago. An established employer or university would normally have an older one.', ageNone: 'Could not find when {domain} was registered. Many .bd names are not in the public lookup.', wait: 'Checking…',
@@ -58,7 +60,7 @@
     const r = await Media.process(file, { ocr: true }); return (r && r.ocr && r.ocr.text) || '';
   }
   async function readDoc(u8, name, notes) {
-    const doc = await D.read(u8, name); if (doc.encrypted) throw Object.assign(new Error('locked'), { code: 'locked' });
+    const doc = await D.read(u8, name); if (doc.kind === 'pdf' && doc.signed) doc.signatures = await G.verify(u8).catch(() => []); if (doc.encrypted) throw Object.assign(new Error('locked'), { code: 'locked' });
     if (words(doc.text) < 15 && doc.images.length) {
       const got = []; for (const [i, im] of doc.images.entries()) got.push(await ocr(new File([im.jpeg], `page-${i + 1}.jpg`, { type: 'image/jpeg' })));
       doc.text = [doc.text, ...got].filter(Boolean).join('\n\n'); doc.scanned = !!got.join('').trim(); if (doc.scanned) notes.push(L('scanned'));
@@ -114,7 +116,9 @@
     const a = O.analyze({ text: p.text, doc: p.doc, email, kind, asLetter: !!p.chosen });
     const cover = p.body && p.doc ? O.analyze({ text: p.body, kind }) : null; if (cover) { a.money = [...new Set([...cover.money, ...a.money])].slice(0, 8); for (const s of cover.signals) if ((s.strength === 'strong' || ['holdPassport', 'sureVisa'].includes(s.id)) && !a.signals.some(x => x.id === s.id)) a.signals.unshift(s); }
     if (a.signals.some(s => s.strength === 'strong')) a.outcome = 'stop';
-    return Object.assign(a, { from: email ? email.from : '', mail: p.mail, doc: p.doc, notes: p.notes || [] });
+    Object.assign(a, { from: email ? email.from : '', mail: p.mail, doc: p.doc, notes: p.notes || [] });
+    if (a.mail && a.from) { a.dom = a.from.split('@')[1]; a.head = window.ScamBunkerContact.analyzeHeaders(a.mail.head); who(a); }
+    return a;
   }
   const found = new WeakMap();
   function apply(c, p, fresh) {
@@ -123,6 +127,10 @@
     if (fresh) {
       // A weak sign alone is common in honest letters: it is shown, and does not change the answer.
       if (a.signals.length) SB.addReasons(c, a.signals.slice(0, 4).map(s => ({ text: s.text, key: s.key, vars: pretty(s.vars), weight: s.strength === 'weak' ? 'info' : s.strength, quote: s.quote, source: 'offer letter' })));
+      if (a.dom) sayWho(c, a);
+      const mark = a.doc && (a.doc.watermarks || []).map(w => /\b(sample|specimen|draft|void|demo|trial|not valid|unregistered|evaluation)\b|নমুনা|খসড়া/iu.exec(w)).find(Boolean), broken = a.doc && (a.doc.signatures || []).find(s => s.state === 'changed');
+      if (mark) { SB.addReasons(c, [{ text: STR.markSample.replace('{word}', mark[0]), key: 'offer.ui.markSample', vars: { word: mark[0] }, weight: 'moderate', source: 'watermark' }]); if (a.outcome === 'none') a.outcome = 'check'; }
+      if (broken) { const name = broken.signer || STR.noName; SB.addReasons(c, [{ text: STR.psChanged.replace('{name}', name), key: 'offer.ui.psChanged', vars: { name }, weight: 'strong', source: 'digital signature' }]); a.outcome = 'stop'; }
       if (a.kind) SB.addActions(c, [{ first: true, key: 'offer.ui.act', text: STR.act }]);
     }
     place();
@@ -147,9 +155,11 @@
     return `<section class="s-card s-sec s-offer-card" data-offer-card aria-labelledby="s-offer-h"><h3 id="s-offer-h">${esc(L(a.letter ? 'cardLetter' : a.mail ? 'cardEmail' : 'cardFile'))}</h3>
       ${a.kind ? `<div class="s-visa-out is-${o}"><h4>${esc(outT.title)}</h4><p>${esc(outT.text)}</p></div>` : ''}
       ${a.notes.map(n => `<p class="s-visa-src">${esc(n)}</p>`).join('')}
-      <dl class="s-offer-facts">${row('fSender', a.from)}${a.letter ? row('fDate', f.date ? date(f.date) : f.dateText || L('none')) : ''}${a.letter ? row('fEmails', f.emails.join(', ') || L('none')) + row('fSites', f.sites.join(', ') || L('none')) : ''}${row('fTool', f.tool)}${row('fAuthor', f.author)}${row('fMade', f.made && date(f.made))}${row('fChanged', f.changed && f.changed.slice(0, 10) !== f.made.slice(0, 10) ? date(f.changed) : '')}${row('fSigned', f.signed ? L('signedYes') : '')}</dl>
+      <dl class="s-offer-facts">${row('fSender', a.from)}${a.head ? row('fReply', a.head.replyTo && a.head.replyTo.address !== a.from ? a.head.replyTo.address : '') + row('fRoute', route(a.head)) : ''}${a.letter ? row('fDate', f.date ? date(f.date) : f.dateText || L('none')) : ''}${a.letter ? row('fEmails', f.emails.join(', ') || L('none')) + row('fSites', f.sites.join(', ') || L('none')) : ''}${row('fTool', f.tool)}${row('fMark', a.doc && (a.doc.watermarks || []).join(' · '))}${row('fAuthor', f.author)}${row('fMade', f.made && date(f.made))}${row('fChanged', f.changed && f.changed.slice(0, 10) !== f.made.slice(0, 10) ? date(f.changed) : '')}</dl>
       ${a.kind ? `<h4 class="s-paid-sub">${esc(L('money'))}</h4>${a.money.length ? `<p>${esc(L('moneyQ'))}</p><ul class="s-offer-money">${a.money.map(x => `<li><q>${esc(x)}</q></li>`).join('')}</ul>` : half ? '' : `<p>${esc(L('moneyNone'))}</p>`}` : ''}
-      ${a.mail ? sigs.length ? `<div class="s-offer-net"><button type="button" class="ghost s-btn" data-offer-sig>${esc(L('sig'))}</button><p class="s-visa-src">${esc(L('sigNote', { domain: [...new Set(sigs.map(s => s.t.d))].join(', ') }))}</p><p role="status" data-offer-sig-out>${a.sig ? esc(sigText(a.sig)) : ''}</p></div>` : `<p class="s-visa-src">${esc(L('sigNone'))}</p>` : ''}
+      ${a.doc && (a.doc.watermarks || []).length ? `<p class="s-visa-src">${esc(L('markNote'))}</p>` : ''}${signHTML(a.doc)}
+      ${a.mail && a.from ? `<h4 class="s-paid-sub">${esc(L('sndH'))}</h4><p><b>${esc(L('snd' + cap(a.who.state), { domain: a.sig && a.sig.domain || a.dom }))}</b></p>${a.who.why.length ? `<ul class="s-offer-money">${a.who.why.map(k => `<li>${esc(whyText(a, k).text)}</li>`).join('')}</ul>` : ''}
+      <div class="s-offer-net"><button type="button" class="ghost s-btn" data-offer-sig>${esc(L('sig'))}</button><p class="s-visa-src">${esc(L('sigNote', { domain: [...new Set([...sigs.map(s => s.t.d), a.dom])].join(', ') }))}</p><p role="status" data-offer-sig-out>${a.sig ? esc(sigText(a.sig)) : ''}</p></div>` : ''}
       ${doms.map(d => `<div class="s-offer-net"><button type="button" class="ghost s-btn" data-offer-age="${esc(d)}">${esc(L('age', { domain: d }))}</button><p class="s-visa-src">${esc(L('ageNote'))}</p><p role="status">${a.ages && a.ages[d] ? esc(ageText(d, a.ages[d])) : ''}</p></div>`).join('')}
       <form class="s-offer-hide" data-offer-hide><label for="s-offer-hide-i">${esc(L('more'))}</label><div><input id="s-offer-hide-i" type="text" autocomplete="off" maxlength="80"><button type="submit" class="ghost s-btn">${esc(L('moreDo'))}</button></div><p role="status"></p></form>
       ${a.kind ? `<h4 class="s-paid-sub">${esc(L('confirm'))}</h4><ol class="s-offer-steps"><li>${esc(L('step1'))}</li><li>${esc(L('step2'))}<blockquote>${esc(message(a))}</blockquote><button type="button" class="ghost s-btn" data-offer-copy>${esc(L('copy'))}</button></li><li>${esc(L('step3'))}</li></ol>` : ''}</section>`;
@@ -164,14 +174,42 @@
   if (result) new MutationObserver(place).observe(result, { childList: true });
 
   // ---------- The two lookups ----------
-  const sigText = r => r.result === 'pass' ? L(isFree(r.domain) ? 'sigFree' : 'sigPass', { domain: r.domain }) : L({ other: 'sigOther', fail: 'sigFail', nokey: 'sigNokey', unsupported: 'sigUnsupported', none: 'sigNone' }[r.result] || 'sigError', { domain: r.domain || '' });
-  async function txt(name) {
-    const bad = () => Object.assign(new Error('lookup'), { code: 'lookup' }); let j;
-    try { const r = await fetch(`https://dns.google/resolve?type=TXT&name=${encodeURIComponent(name)}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(9000) }); if (!r.ok) throw bad(); j = await r.json(); } catch { throw bad(); }
-    if (j.Status !== 0 && j.Status !== 3) throw bad();
-    const list = (j.Answer || []).filter(x => x.type === 16).map(x => /^"/.test(x.data) ? x.data.replace(/^"|"$/g, '').replace(/"\s*"/g, '') : x.data);
-    return list.find(x => /(?:^|;)\s*p\s*=/.test(x)) || '';
+  const cap = s => s[0].toUpperCase() + s.slice(1);
+  // The server that handed the email to the receiving service. That line is the last one written, by the receiver, so the sender cannot fake it in a fresh download.
+  const route = h => { const x = [...h.hops].reverse().find(x => x.ip && x.from && !/^(?:10|127|192\.168|172\.(?:1[6-9]|2\d|3[01])|f[cde])[.:\da-f]*/i.test(x.ip)); return x ? `${x.from} (${x.ip})`.slice(0, 160) : ''; };
+  // Where it was sent from, joined into one answer. Runs once without the network, and again after the lookup.
+  function who(a) {
+    const real = a.facts.domains.filter(d => d !== a.dom && !isFree(d));
+    a.who = W.judge({ domain: a.dom, free: isFree(a.dom), froms: E.fromOf(a.mail).length, dkim: a.sig ? a.sig.result : 'error', dmarc: a.head && a.head.auth.dmarc, policy: a.net ? a.net.policy : undefined, mail: a.net ? a.net.mail : undefined, real });
   }
+  function whyText(a, k) {
+    const id = k === 'alike' ? 'byAlike' + cap(a.who.alike.how === 'close' ? 'letters' : a.who.alike.how) : 'by' + cap(k), vars = { domain: a.dom, real: a.who.alike ? a.who.alike.real : '' };
+    return { id, vars, text: L(id, vars), en: STR[id].replace(/\{(\w+)\}/g, (m, v) => vars[v] || m), weight: { twoFrom: 'strong', serviceFail: 'moderate', noMail: 'moderate', strict: 'moderate', open: 'info' }[k] || (a.who.alike && a.who.alike.how === 'letters' ? 'strong' : 'moderate') };
+  }
+  function sayWho(c, a) { // each point reaches the main result once
+    a.said = a.said || new Set(); const fresh = a.who.why.filter(k => !a.said.has(k) && k !== 'open'); fresh.forEach(k => a.said.add(k));
+    if (a.who.state === 'forged') a.outcome = 'stop'; else if (fresh.length && a.outcome === 'none') a.outcome = 'check';
+    if (fresh.length) SB.addReasons(c, fresh.map(k => { const w = whyText(a, k); return { text: w.en, key: 'offer.ui.' + w.id, vars: w.vars, weight: w.weight, source: 'sender' }; }));
+  }
+  function signHTML(doc) {
+    const l = doc && doc.signatures || []; if (!l.length) return doc && doc.signed ? `<h4 class="s-paid-sub">${esc(L('fSigned'))}</h4><p>${esc(L('signedYes'))}</p>` : '';
+    return `<h4 class="s-paid-sub">${esc(L('fSigned'))}</h4><ul class="s-offer-money">${l.map((s, i) => { const v = { name: [...new Set([s.signer, s.org].filter(Boolean))].join(', ') || L('noName'), issuer: s.issuer || L('noName') };
+      return `<li>${esc(s.state === 'unknown' ? L('signedYes') : s.state === 'changed' ? L('psChanged', v) : s.self ? L('psSelf', v) : L('psValid', v) + ' ' + L('psIssuer', v))}${s.state === 'valid' && !s.whole && i === l.length - 1 ? ' ' + esc(L('psLater')) : ''}</li>`; }).join('')}</ul>`;
+  }
+  async function dns(name, type) {
+    const bad = () => Object.assign(new Error('lookup'), { code: 'lookup' }); let j;
+    try { const r = await fetch(`https://dns.google/resolve?type=${type}&name=${encodeURIComponent(name)}`, { credentials: 'omit', referrerPolicy: 'no-referrer', signal: AbortSignal.timeout(9000) }); if (!r.ok) throw bad(); j = await r.json(); } catch { throw bad(); }
+    if (j.Status !== 0 && j.Status !== 3) throw bad();
+    return (j.Answer || []).filter(x => x.type === { TXT: 16, MX: 15, A: 1 }[type]).map(x => type === 'TXT' && /^"/.test(x.data) ? x.data.replace(/^"|"$/g, '').replace(/"\s*"/g, '') : String(x.data));
+  }
+  // What the sender's domain has published: its rule about forged email, and whether it can receive email at all.
+  async function published(d) {
+    const top = window.ScamBunkerContact.regDomain(d), rule = async n => W.policy((await dns('_dmarc.' + n, 'TXT')).find(x => /DMARC1/i.test(x)));
+    const [policy, mx] = await Promise.all([rule(d).then(p => p || (top !== d ? rule(top) : p)), dns(d, 'MX')]), real = mx.filter(x => !/^\d+\s+\.?$/.test(x.trim()));
+    return { policy, mail: real.length > 0 || (!mx.length && (await dns(d, 'A')).length > 0) };
+  }
+  const sigText = r => r.result === 'pass' ? L(isFree(r.domain) ? 'sigFree' : 'sigPass', { domain: r.domain }) : L({ other: 'sigOther', fail: 'sigFail', nokey: 'sigNokey', unsupported: 'sigUnsupported', none: 'sigNone' }[r.result] || 'sigError', { domain: r.domain || '' });
+  const txt = async name => (await dns(name, 'TXT')).find(x => /(?:^|;)\s*p\s*=/.test(x)) || '';
   const ageText = (d, r) => { if (!r.date) return L('ageNone', { domain: d }); return L(r.days < 183 ? 'ageNew' : 'ageOut', { domain: d, date: date(r.date) }); };
   document.addEventListener('submit', e => {
     const form = e.target.closest && e.target.closest('[data-offer-hide]'); if (!form) return; e.preventDefault();
@@ -192,7 +230,7 @@
     if ('offerCopy' in t.dataset) { try { await navigator.clipboard.writeText(message(a)); t.textContent = L('copied'); } catch { SB.toast(tx('toast.copyBlocked', 'Clipboard blocked')); } return; }
     const out = t.parentElement.querySelector('[role="status"]'); if (t.getAttribute('aria-disabled') === 'true') return; t.setAttribute('aria-disabled', 'true'); out.textContent = L('wait');
     if ('offerSig' in t.dataset) {
-      try { a.sig = await E.verify(a.mail, txt); } catch { a.sig = { result: 'error' }; }
+      const [sg, net] = await Promise.all([E.verify(a.mail, txt).catch(() => ({ result: 'error' })), published(a.dom).catch(() => null)]); a.sig = sg; a.net = net; who(a); sayWho(c, a);
       if (a.sig.result === 'fail' && !a.sigSaid) { a.sigSaid = true; SB.addReasons(c, [{ text: STR.sigFail, key: 'offer.ui.sigFail', weight: 'info', source: 'email signature' }]); }
     } else {
       const d = t.dataset.offerAge, M = window.ScamBunkerIntakeMedia, r = M && M.domainAgeFor ? await M.domainAgeFor(d).catch(() => null) : null;
