@@ -1,0 +1,31 @@
+/* "Was this right?" (public/feedback.js). Uses the shared tokens and button classes only. */
+.fb { display: grid; gap: var(--s2); }
+.fb-simple { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-lg, 8px); padding: var(--s5); }
+#fb-inv { margin: var(--s4) 0 0; }
+.fb-inv { border-top: 1px solid var(--line); padding-top: var(--s3); }
+.fb-h { font-size: var(--fs-base); font-weight: 600; margin: 0; }
+.fb-opts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.fb-btn { min-height: 44px; }
+.fb-inv .fb-btn { min-height: 32px; }
+.fb-btn[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.fb-btn[aria-pressed="true"]::before { content: "✓ "; }
+.fb-note, .fb-more, .fb-adjust { margin: 0; font-size: var(--fs-md); color: var(--ink-2); line-height: 1.5; }
+.fb-quiet { color: var(--muted); }
+.fb-link { font-size: inherit; }
+.fb-adjust { border-left: 3px solid var(--accent); background: var(--accent-soft); color: var(--ink); padding: var(--s2) var(--s3); border-radius: var(--radius-sm); }
+.fb-dlg .fb-x-lede, .fb-dlg .fb-x-removed, .fb-dlg .fb-x-sends { margin: 0; font-size: var(--fs-md); color: var(--ink-2); }
+.fb-dlg label { font-size: var(--fs-md); font-weight: 500; }
+.fb-dlg .fb-x-textwrap { display: grid; gap: var(--s1); }
+.fb-dlg .fb-x-check { display: flex; gap: var(--s2); align-items: center; font-weight: 400; }
+.fb-dlg .fb-x-json { font-family: var(--mono); font-size: var(--fs-sm); background: var(--subtle); white-space: pre; overflow: auto; }
+.fb-x-actions, .fb-log-actions { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.fb-x-actions a.ghost { display: inline-flex; align-items: center; text-decoration: none; }
+.fb-log { display: grid; gap: var(--s2); border-top: 1px solid var(--line); padding-top: var(--s3); }
+.fb-log h4 { margin: 0; font-size: var(--fs-base); display: flex; gap: var(--s2); align-items: center; }
+.fb-log-sum { margin: 0; }
+.fb-log-t { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); }
+.fb-log-t caption { text-align: left; font-weight: 600; color: var(--ink-2); padding: var(--s1) 0; }
+.fb-log-t th, .fb-log-t td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--line); vertical-align: top; overflow-wrap: anywhere; }
+.fb-log-t th { color: var(--muted); font-weight: 500; }
+.fb-log-t code { font-family: var(--mono); font-size: var(--fs-xs); }
+@media (forced-colors: active) { .fb-btn[aria-pressed="true"] { border: 2px solid Highlight; } .fb-adjust { border-left-color: Highlight; } }

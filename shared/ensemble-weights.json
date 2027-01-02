@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "stub": true,
+  "generatedBy": "test/bench/fit-ensemble.js",
+  "note": "No classifier yet: rules only. Re-run with --classifier once public/ai-local.js exists.",
+  "features": {
+    "rules.flagged": 10,
+    "rules.strong": 2
+  },
+  "bias": -5,
+  "threshold": 0.5,
+  "strongThreshold": 0.995,
+  "ship": false
+}
